@@ -10,6 +10,7 @@
 	import ModalPayTable from './ModalPayTable.svelte';
 	import ModalGameRules from './ModalGameRules.svelte';
 	import ModalSettings from './ModalSettings.svelte';
+	import { stateBonus } from '../stateBonus.svelte';
 
 	type Props = {
 		version: Snippet;
@@ -22,8 +23,10 @@
 
 <ModalError />
 <ModalBetMenu />
-<ModalBuyBonus />
-<ModalBuyBonusConfirm />
+{#if !stateBonus.replaced}
+	<ModalBuyBonus />
+	<ModalBuyBonusConfirm />
+{/if}
 <ModalAutoSpin />
 <ModalAutoSpinMessage />
 <ModalPayTable>

@@ -5,6 +5,9 @@
 	import { stateMeta } from 'state-shared';
 	import Game from '../components/Game.svelte';
 	import LoaderSlapstick from '../components/LoaderSlapstick.svelte';
+	import BuyBonusModal from '../components/BuyBonusModal.svelte';
+	import '../menus.css';
+	import { panelArt } from '../game/menuArt';
 	import { setContext } from '../game/context';
 	import { betModeMeta } from '../game/betModeMeta';
 
@@ -20,12 +23,16 @@
 	stateMeta.betModeMeta = betModeMeta;
 
 	setContext();
+
+	// the shared Settings / Auto Spin modals get the Art Deco frame from menus.css
+	if (typeof document !== 'undefined') document.documentElement.style.setProperty('--sk-frame', `url(${panelArt.frame})`);
 </script>
 
 <GlobalStyle>
 	<Authenticate>
 		<LoadI18n {messagesMap}>
 			<Game />
+			<BuyBonusModal />
 		</LoadI18n>
 	</Authenticate>
 </GlobalStyle>

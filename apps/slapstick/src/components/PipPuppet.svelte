@@ -48,12 +48,14 @@
 	const HEAD_SCALE = 145 / 253;
 	const CAMERA_SCALE = 0.62 * (938 / 700); // camera_body was exported at 700px max side
 	const CAMERA_X = -340; // camera stands at Pip's screen-left, lens towards the screen
-	// Crank hub on the wooden side panel of the camera box (camera_body.png
-	// 366x700 anchored at its feet: panel centre ~(145, 225) px -> rig units),
-	// and the hub point of camera_crank.png (249x415, hub ~(80, 60) px).
-	const CRANK_HUB = { x: (145 - 183) * CAMERA_SCALE, y: (225 - 700) * CAMERA_SCALE };
-	const CRANK_PIVOT = { x: 80 / 249, y: 60 / 415 };
-	const CRANK_SCALE = 0.28;
+	// Crank axle = the round knob on the camera box's side panel
+	// (camera_body.png 366x700 anchored at its feet: knob centre ~(161, 210) px
+	// -> rig units), and the boss screw of camera_crank_arm.png (249x415, screw
+	// ~(79, 60) px; compose_rig.py removed the sheet's gear disc, which orbited
+	// the screw and sat off the knob).
+	const CRANK_HUB = { x: (161 - 183) * CAMERA_SCALE, y: (210 - 700) * CAMERA_SCALE };
+	const CRANK_PIVOT = { x: 79 / 249, y: 60 / 415 };
+	const CRANK_SCALE = 0.34;
 	// Inside the curled fist of arm_R_grip (96x351, anchored at its shoulder),
 	// and the matching handle points of the two umbrella sprites.
 	const GRIP = { x: 4, y: 316 };
@@ -223,7 +225,11 @@
 	const crankSwing = $derived(mood === 'crank' ? Math.sin(crankAngle) * 0.25 : 0);
 
 	const scale = $derived(props.height / PUPPET_HEIGHT);
-	const shoulderY = -640;
+	// Shoulder pivots sit inside the coat's shoulders (torso.png is ~±85 px
+	// wide there), so only the sleeve below the shoulder seam shows.
+	const SHOULDER_X = 90;
+	const shoulderY = -606;
+	const NECK_Y = -655;
 </script>
 
 <Container x={props.x} y={props.y} scale={scale} zIndex={2}>
@@ -253,30 +259,14 @@
 			<Sprite key="pip_boot_R" anchor={{ x: 0.4, y: 0.75 }} x={12} y={400} />
 		</Container>
 
+		<!-- both arms hang BEHIND the torso: their rounded sleeve tops hide under the coat's shoulders -->
 		<!-- crank arm (screen left): turns the camera crank, tips the hat -->
-		<Container x={-82} y={shoulderY} rotation={armCrank.current + crankSwing}>
+		<Container x={-SHOULDER_X} y={shoulderY} rotation={armCrank.current + crankSwing}>
 			<Sprite key="pip_arm_L" anchor={{ x: 0.5, y: 0.04 }} />
 		</Container>
 
-		<!-- head (behind the collar) + moustache + hat -->
-		<Container x={0} y={-668} rotation={headTilt}>
-			<Sprite key={HEADS[head]} anchor={{ x: 0.5, y: 0.97 }} scale={HEAD_SCALE} />
-			<!-- expression heads are drawn without moustache so it can twitch on its own -->
-			<Sprite key="pip_moustache" anchor={{ x: 0.5, y: 0.3 }} y={-62} rotation={moustacheRot} scale={0.95} />
-
-			<Sprite
-				key="pip_hat"
-				anchor={{ x: 0.5, y: 0.92 }}
-				x={4}
-				y={-140 - hatLift.current}
-				rotation={hatTilt.current}
-			/>
-		</Container>
-
-		<Sprite key="pip_torso" anchor={{ x: 0.5, y: 0 }} y={-700} scale={{ x: 1, y: 1 + breathe }} />
-
 		<!-- umbrella arm (screen right): umbrella behind the fist, crook in the hand -->
-		<Container x={82} y={shoulderY} rotation={armUmbrella.current}>
+		<Container x={SHOULDER_X} y={shoulderY} rotation={armUmbrella.current}>
 			{#if umbrellaOpen}
 				<!-- held aloft: canopy kept upright whatever the arm angle -->
 				<Sprite
@@ -292,5 +282,23 @@
 			{/if}
 			<Sprite key="pip_arm_R_grip" anchor={{ x: 0.5, y: 0.04 }} />
 		</Container>
+		<Sprite key="pip_torso" anchor={{ x: 0.5, y: 0 }} y={-700} scale={{ x: 1, y: 1 + breathe }} />
+
+		<!-- head in front of the torso, chin tucked into the collar (the torso piece has an empty collar) -->
+		<Container x={0} y={NECK_Y} rotation={headTilt}>
+			<Sprite key={HEADS[head]} anchor={{ x: 0.5, y: 0.97 }} scale={HEAD_SCALE} />
+			<!-- expression heads are drawn without moustache so it can twitch on its own -->
+			<Sprite key="pip_moustache" anchor={{ x: 0.5, y: 0.3 }} y={-62} rotation={moustacheRot} scale={0.95} />
+
+			<!-- pip_hat_v2.png: front view, brim seen from above (the old piece showed its inside and looked like it floated) -->
+			<Sprite
+				key="pip_hat"
+				anchor={{ x: 0.5, y: 0.88 }}
+				y={-142 - hatLift.current}
+				scale={0.46}
+				rotation={hatTilt.current}
+			/>
+		</Container>
+
 	</Container>
 </Container>
