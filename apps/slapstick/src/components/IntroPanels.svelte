@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Title-screen feature cards (like the intro screens of the big studios):
-	 * three silent-film intertitle cards, Wild multipliers, free spins and
+	 * four silent-film intertitle cards, pie gag, free spins, Premiere and
 	 * the max win, each popping in after the previous one. Values are read
 	 * from the game config, never hard-coded. Row on wide screens, column in
 	 * portrait.
@@ -24,16 +24,19 @@
 	const GAP = 36;
 
 	const cards = [
-		{ key: 'sym_W_body', title: t('WILD'), body: `${t('Free spin multipliers')}\n${WILD_MULTIPLIERS.map((m) => `×${m}`).join('  ')}` },
-		{ key: 'sym_S_body', title: `${FREE_SPINS_AWARDED} ${t('FREE SPINS')}`, body: `${t('3 Scatters anywhere')}\n${t('retrigger')} +${FREE_SPINS_RETRIGGER}` },
+		{ key: 'prop_pie', title: t('PIE GAG'), body: `${t('Pip splats the screen:')}\n${t('up to 3 Wilds')}` },
+		{ key: 'sym_S_body', title: `${FREE_SPINS_AWARDED} ${t('FREE SPINS')}`, body: `${t('Wild multipliers')} ${WILD_MULTIPLIERS.map((m) => `×${m}`).join(' ')}\n${t('retrigger')} +${FREE_SPINS_RETRIGGER}` },
+		{ key: 'sym_W_body', title: t('PREMIERE'), body: `${t('Every Wild sticks')}\n${t('until the last spin')}` },
 		{ key: '', title: t('WIN UP TO'), body: `${config.betModes.base.max_win.toLocaleString('en-US')}×` },
 	];
 
 	const step = $derived(props.vertical ? CARD_H + ICON * 0.45 + GAP : CARD_W + GAP);
-	const offset = (i: number) => (i - 1) * step;
+	const offset = (i: number) => (i - (cards.length - 1) / 2) * step;
+	// four cards: shrink the whole row/column so it keeps the old footprint
+	const fit = 3 / cards.length + 0.06;
 </script>
 
-<Container x={props.x} y={props.y}>
+<Container x={props.x} y={props.y} scale={fit}>
 	{#each cards as card, i (card.title)}
 		<PopIn x={props.vertical ? 0 : offset(i)} y={props.vertical ? offset(i) : 0} delayMs={250 + i * 220}>
 			<Sprite key="intertitle_frame" anchor={0.5} width={CARD_W} height={CARD_H} />

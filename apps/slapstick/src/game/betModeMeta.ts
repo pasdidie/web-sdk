@@ -13,7 +13,7 @@ const social = stateUrlDerived.social();
  * confirmation modal (ModalBuyBonus.svelte -> BonusCards.svelte), so left
  * untouched the modal would offer 5 fake purchases that don't exist in our
  * math. Real modes: base (not purchasable, filtered out by BonusCards
- * itself via type!=='default') + 3 real buy-bonus tiers (see
+ * itself via type!=='default') + 3 real modes (see
  * docs/DECISIONS.md -- one per organic scatter-trigger tier, each forcing
  * its exact spin count instead of the old single blended "bonus" mode's
  * random tier). Text respects social-casino wording the same way
@@ -31,11 +31,35 @@ const social = stateUrlDerived.social();
 const EMPTY_ASSETS = { icon: '', volatility: '', button: '', dialogImage: '', dialogVolatility: '' };
 const bonusIllustration = (assets as any).bonus_illustration?.src ?? '';
 
-type BonusTier = { mode: string; cost: number; maxWin: number; spins: number };
+type BonusTier = {
+	mode: 'bonus' | 'super';
+	title: string;
+	description: string;
+	dialog: string;
+	dialogSocial: string;
+};
 
-// Slapstick has a single buy mode: the 8-spin "Special Screening".
+// Math v2: two buy features. Matinee = the classic 8 free spins with Wild
+// multipliers; Premiere = 8 free spins where every Wild sticks until the end.
 const bonusTiers: BonusTier[] = [
-	{ mode: 'bonus', cost: config.betModes.bonus.cost, maxWin: config.betModes.bonus.max_win, spins: 8 },
+	{
+		mode: 'bonus',
+		title: 'Matinee',
+		description: '8 free spins, Wild multipliers ×2 to ×5.',
+		dialog:
+			'Buy the Matinee: 8 free spins straight away. Every Wild carries a ×2, ×3 or ×5 multiplier. Same return to player as the base game.',
+		dialogSocial:
+			'Play the Matinee: 8 free spins straight away. Every Wild carries a ×2, ×3 or ×5 multiplier. Same return as regular play.',
+	},
+	{
+		mode: 'super',
+		title: 'Premiere',
+		description: '8 free spins, every Wild sticks until the end.',
+		dialog:
+			'Buy the Premiere: 8 free spins where every Wild that lands stays locked in place, with its multiplier, until the last spin. Same return to player as the base game.',
+		dialogSocial:
+			'Play the Premiere: 8 free spins where every Wild that lands stays locked in place, with its multiplier, until the last spin. Same return as regular play.',
+	},
 ];
 
 export const betModeMeta: BetModeMeta = {
@@ -56,27 +80,46 @@ export const betModeMeta: BetModeMeta = {
 		},
 		maxWin: config.betModes.base.max_win,
 	},
+	// Ante-style toggle: free spins twice as likely for 1.25x, stays on until switched off.
+	ante: {
+		mode: 'ante',
+		costMultiplier: config.betModes.ante.cost,
+		type: 'activate',
+		parent: '',
+		children: '',
+		assets: { ...EMPTY_ASSETS, dialogImage: bonusIllustration },
+		text: {
+			title: 'Double Chance',
+			dialog: social
+				? `Double Chance: free spins come twice as often, for ${config.betModes.ante.cost}× the play amount. Stays on until you switch it off.`
+				: `Double Chance: free spins trigger twice as often, for ${config.betModes.ante.cost}× the bet. Stays on until you switch it off.`,
+			description: 'Free spins twice as likely.',
+			button: social ? 'ON' : 'ACTIVATE',
+			betAmountLabel: '',
+			tickerIdle: 'DOUBLE CHANCE ON',
+			tickerSpin: 'DOUBLE CHANCE ON',
+		},
+		maxWin: config.betModes.ante.max_win,
+	},
 	...Object.fromEntries(
 		bonusTiers.map((tier) => [
 			tier.mode,
 			{
 				mode: tier.mode,
-				costMultiplier: tier.cost,
+				costMultiplier: config.betModes[tier.mode].cost,
 				type: 'buy',
 				parent: '',
 				children: '',
 				assets: { ...EMPTY_ASSETS, dialogImage: bonusIllustration },
 				text: {
-					title: `${tier.spins} Free Spins`,
-					dialog: social
-						? `Skip straight to ${tier.spins} free spins. Wild multipliers (×2 to ×5) still apply. Same return as regular play.`
-						: `Buy ${tier.spins} free spins directly. Wild multipliers (×2 to ×5) still apply during the bonus. Same return to player as the base game.`,
-					description: `Guaranteed ${tier.spins} free spins.`,
+					title: tier.title,
+					dialog: social ? tier.dialogSocial : tier.dialog,
+					description: tier.description,
 					button: social ? 'GET BONUS' : 'BUY',
 					tickerIdle: '',
 					tickerSpin: 'GOOD LUCK',
 				},
-				maxWin: tier.maxWin,
+				maxWin: config.betModes[tier.mode].max_win,
 			},
 		]),
 	),

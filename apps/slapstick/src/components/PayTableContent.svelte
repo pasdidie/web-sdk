@@ -44,9 +44,12 @@
 
 	const baseRtp = (config.betModes.base.rtp * 100).toFixed(2);
 	const maxWin = config.betModes.base.max_win;
+	const pct = (rtp: number) => (rtp * 100).toFixed(2);
 	const bonusTiers = [
-		{ spins: FREE_SPINS_AWARDED, cost: config.betModes.bonus.cost, rtp: (config.betModes.bonus.rtp * 100).toFixed(2) },
+		{ name: 'Matinee', spins: FREE_SPINS_AWARDED, cost: config.betModes.bonus.cost, rtp: pct(config.betModes.bonus.rtp) },
+		{ name: 'Premiere', spins: FREE_SPINS_AWARDED, cost: config.betModes.super.cost, rtp: pct(config.betModes.super.rtp) },
 	];
+	const ante = { cost: config.betModes.ante.cost, rtp: pct(config.betModes.ante.rtp) };
 </script>
 
 <div class="pay-table">
@@ -117,9 +120,10 @@
 	<h2>{t('Info')}</h2>
 	<div class="info">
 		<span>{t('Base mode RTP:')} {baseRtp}%</span>
+		<span>{t('Double Chance:')} {ante.cost}× · {t('RTP:')} {ante.rtp}%</span>
 		{#each bonusTiers as tier}
 			<span>
-				{tier.spins} {t('free spins')} —
+				{t(tier.name)}, {tier.spins} {t('free spins')} —
 				{social() ? t('instant access:') : t('direct buy:')}
 				{tier.cost}× · {t('RTP:')} {tier.rtp}%
 			</span>

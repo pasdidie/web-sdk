@@ -7,6 +7,8 @@ import type { EmitterEventWin } from '../components/Win.svelte';
 import type { EmitterEventSound } from '../components/Sound.svelte';
 import type { EmitterEventTransition } from '../components/Transition.svelte';
 import type { EmitterEventPip } from '../components/PipPuppet.svelte';
+import type { EmitterEventPieGag } from '../components/PieGag.svelte';
+import type { EmitterEventStickyWilds } from '../components/StickyWilds.svelte';
 
 export type EmitterEventGame =
 	| EmitterEventBoard
@@ -17,4 +19,6 @@ export type EmitterEventGame =
 	| EmitterEventFreeSpinOutro
 	| EmitterEventSound
 	| EmitterEventTransition
-	| EmitterEventPip;
+	| EmitterEventPip
+	| EmitterEventPieGag
+	| EmitterEventStickyWilds;

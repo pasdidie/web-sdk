@@ -21,14 +21,28 @@
 	const numPaylines = Object.keys(config.paylines).length;
 	const baseRtp = (config.betModes.base.rtp * 100).toFixed(2);
 	const maxWin = config.betModes.base.max_win;
+	const pct = (rtp: number) => (rtp * 100).toFixed(2);
 	const bonusTiers = [
 		{
-			spins: FREE_SPINS_AWARDED,
+			name: 'Matinee',
+			text: 'free spins with Wild multipliers.',
 			cost: config.betModes.bonus.cost,
-			rtp: (config.betModes.bonus.rtp * 100).toFixed(2),
+			rtp: pct(config.betModes.bonus.rtp),
 			maxWin: config.betModes.bonus.max_win,
 		},
+		{
+			name: 'Premiere',
+			text: 'free spins where every Wild stays locked in place until the end of the round.',
+			cost: config.betModes.super.cost,
+			rtp: pct(config.betModes.super.rtp),
+			maxWin: config.betModes.super.max_win,
+		},
 	];
+	const ante = {
+		cost: config.betModes.ante.cost,
+		rtp: pct(config.betModes.ante.rtp),
+		maxWin: config.betModes.ante.max_win,
+	};
 	// Row index per reel (0 = top) -> readable name, for the payline list.
 	const ROW_NAMES = ['top', 'middle', 'bottom'];
 	const describeLine = (rows: number[]) =>
@@ -61,11 +75,24 @@
 		({WILD_MULTIPLIERS.map((m) => `×${m}`).join(', ')}){t('; multiple wild multipliers on the same line add up.')}
 	</p>
 
+	<h2>{t('Pie gag')}</h2>
+	<p>
+		{t('On any base game spin, Monsieur Pip may throw cream pies at the screen. Each splattered position (1 to 3, never a Scatter) turns into a Wild before wins are counted.')}
+	</p>
+
 	<h2>{t('Scatter and free spins')}</h2>
 	<p>
 		{t('Scatters can land anywhere on the grid and do not form lines.')}
 		{t('3 Scatters trigger')} {FREE_SPINS_AWARDED} {t('free spins. During free spins, 3 Scatters add')} +{FREE_SPINS_RETRIGGER}
 		{t('extra spins, within the same round.')}
+	</p>
+
+	<h2>{t('Double Chance')}</h2>
+	<p>
+		{t('When switched on, Double Chance makes the free spins about twice as likely to trigger, for')} {ante.cost}{social()
+			? t('× your spin.')
+			: t('× the bet.')}
+		{t('It stays on until you switch it off. RTP:')} {ante.rtp}%. {t('Max win:')} {ante.maxWin}×.
 	</p>
 
 	<h2>{social() ? t('Bonus') : t('Bonus buy')}</h2>
@@ -77,7 +104,7 @@
 	<ul>
 		{#each bonusTiers as tier}
 			<li>
-				<strong>{tier.spins} {t('free spins')}</strong> — {tier.cost}{social()
+				<strong>{t(tier.name)}</strong> — {FREE_SPINS_AWARDED} {t(tier.text)} {t('Cost:')} {tier.cost}{social()
 					? t('× your spin.')
 					: t('× the bet.')}
 				{t('RTP:')} {tier.rtp}%. {t('Max win:')} {tier.maxWin}×.
@@ -90,8 +117,9 @@
 		{t('Base mode RTP:')} {baseRtp}%. {t('Base mode max win:')} {maxWin}{social()
 			? t('× your spin.')
 			: t('× the bet.')}
+		{t('Double Chance RTP:')} {ante.rtp}%.
 		{#each bonusTiers as tier}
-			{t('Bonus mode RTP:')} {tier.rtp}%. {t('Bonus mode max win:')} {tier.maxWin}{social()
+			{t(tier.name)} {t('RTP:')} {tier.rtp}%. {t('Max win:')} {tier.maxWin}{social()
 				? t('× your spin.')
 				: t('× the bet.')}
 		{/each}
@@ -120,7 +148,7 @@
 		<li><strong>{t('Turbo')}</strong> — {t('speeds up the spin and win animations.')}</li>
 		<li>
 			<strong>{social() ? t('Bonus') : t('Buy Bonus')}</strong> — {t(
-				'opens a confirmation showing the cost before starting the bonus mode described above.',
+				'opens the bonus menu: switch Double Chance on or off, or start the Matinee or the Premiere after a confirmation showing the cost.',
 			)}
 		</li>
 		<li><strong>{t('Sound')}</strong> — {t('mutes or restores all audio, including bonus and big-win screens.')}</li>

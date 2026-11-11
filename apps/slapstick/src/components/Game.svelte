@@ -30,6 +30,7 @@
 	import FilmOverlay from './FilmOverlay.svelte';
 	import PipPuppet from './PipPuppet.svelte';
 	import MaxWinPlaque from './MaxWinPlaque.svelte';
+	import PieGag from './PieGag.svelte';
 	import { Filter } from 'pixi.js';
 
 	const context = getContext();
@@ -125,6 +126,7 @@
 
 		<MainContainer>
 			<PipPuppet {...pipPlacement} />
+			<PieGag pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
 			<!-- desktop only (landscape puts buttons there); hidden during free spins, where the spin counter takes that corner -->
 			{#if context.stateLayoutDerived.layoutType() === 'desktop' && context.stateGame.gameType !== 'freegame'}
 				{@const board = context.stateGameDerived.boardLayout()}

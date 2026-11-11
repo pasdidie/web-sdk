@@ -76,6 +76,8 @@ export type MultiplierSymbol = {
 	oncomplete: () => void;
 };
 
+export type StickyWild = Position & { multiplier: number; x: number; y: number };
+
 export const stateGame = $state({
 	board,
 	gameType: 'basegame' as GameType,
@@ -85,6 +87,10 @@ export const stateGame = $state({
 	winSpotlight: false,
 	// payline currently shown (WinLine.svelte), empty when none
 	winLine: [] as Position[],
+	// Premiere free spins: locked Wilds drawn above the reels (StickyWilds.svelte)
+	stickyWilds: [] as StickyWild[],
+	// true during a Premiere (sticky Wilds) free spin round
+	premiere: false,
 });
 
 // Landscape: the screen sits a little right of centre and above the UI bar,

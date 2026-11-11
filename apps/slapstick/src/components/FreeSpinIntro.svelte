@@ -42,12 +42,29 @@
 
 	<FreeSpinAnimation>
 		{#snippet children({ sizes })}
+			<!-- Premiere (sticky Wilds buy) gets its own billing over the count -->
+			{#if context.stateGame.premiere}
+				<Text
+					anchor={{ x: 0.5, y: 1 }}
+					y={-sizes.width * 0.16}
+					text="PREMIERE"
+					style={silverText(sizes.width * 0.05)}
+				/>
+			{/if}
 			<Text
 				anchor={{ x: 0.5, y: 1 }}
 				y={-sizes.width * 0.06}
 				text="FREE SPINS"
 				style={silverText(sizes.width * 0.07)}
 			/>
+			{#if context.stateGame.premiere}
+				<Text
+					anchor={{ x: 0.5, y: 0 }}
+					y={sizes.width * 0.13}
+					text="EVERY WILD STICKS"
+					style={silverText(sizes.width * 0.035)}
+				/>
+			{/if}
 
 			<NumberPopSprite>
 				<Text

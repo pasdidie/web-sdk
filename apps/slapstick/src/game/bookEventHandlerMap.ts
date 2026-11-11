@@ -82,6 +82,9 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		stateBet.winBookEventAmount = bookEvent.amount;
 	},
 	freeSpinTrigger: async (bookEvent: BookEventOfType<'freeSpinTrigger'>) => {
+		// Premiere = the sticky-Wild buy feature (math mode "super")
+		stateGame.premiere = stateBet.activeBetModeKey.toLowerCase() === 'super';
+		stateGame.stickyWilds = [];
 		// animate scatters
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'freeSpins' });
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_scatter_win_v2' });
@@ -158,6 +161,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 
 		await eventEmitter.broadcastAsync({ type: 'uiHide' });
 		stateGame.gameType = 'basegame';
+		stateGame.stickyWilds = [];
+		stateGame.premiere = false;
 		eventEmitter.broadcast({ type: 'boardFrameGlowHide' });
 		eventEmitter.broadcast({ type: 'freeSpinOutroShow' });
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'winBig' });
@@ -198,6 +203,17 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 	finalWin: async (bookEvent: BookEventOfType<'finalWin'>) => {
 		// Do nothing
 	},
+	// v2: base game pie gag. Pip winds up and throws; PieGag.svelte flies one
+	// pie per cell, splats it and swaps the cell to a Wild on impact.
+	pieGag: async (bookEvent: BookEventOfType<'pieGag'>) => {
+		eventEmitter.broadcast({ type: 'pipMood', mood: 'throwPie' });
+		await eventEmitter.broadcastAsync({ type: 'pieGagPlay', positions: bookEvent.positions });
+	},
+	// v2: Premiere free spins. New Wilds lock in place for the rest of the round.
+	stickyWilds: async (bookEvent: BookEventOfType<'stickyWilds'>) => {
+		stateGame.premiere = true;
+		await eventEmitter.broadcastAsync({ type: 'stickyWildsAdd', wilds: bookEvent.newWilds });
+	},
 	// customised
 	createBonusSnapshot: async (bookEvent: BookEventOfType<'createBonusSnapshot'>) => {
 		const { bookEvents } = bookEvent;
@@ -217,5 +233,15 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		if (lastUpdateFreeSpinEvent) playBookEvent(lastUpdateFreeSpinEvent, { bookEvents });
 		if (lastSetTotalWinEvent) playBookEvent(lastSetTotalWinEvent, { bookEvents });
 		if (lastUpdateGlobalMultEvent) playBookEvent(lastUpdateGlobalMultEvent, { bookEvents });
+		// resumed Premiere round: put every Wild locked so far back on the screen
+		const stickyEvents = bookEvents.filter((e) => e.type === 'stickyWilds') as BookEventOfType<'stickyWilds'>[];
+		if (stickyEvents.length) {
+			stateGame.premiere = true;
+			await eventEmitter.broadcastAsync({
+				type: 'stickyWildsAdd',
+				wilds: stickyEvents.flatMap((e) => e.newWilds),
+				instant: true,
+			});
+		}
 	},
 };

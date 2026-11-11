@@ -89,6 +89,23 @@ type BookEventWinInfo = {
 	}[];
 };
 
+// v2: base game random feature -- Monsieur Pip throws a cream pie at the
+// screen, the splattered cells (padded rows) become Wilds before any win.
+type BookEventPieGag = {
+	index: number;
+	type: 'pieGag';
+	positions: Position[];
+};
+
+// v2: Premiere free spins -- Wilds that just landed lock in place (with their
+// multiplier) for the rest of the feature. Positions use padded rows.
+type BookEventStickyWilds = {
+	index: number;
+	type: 'stickyWilds';
+	newWilds: (Position & { multiplier: number })[];
+	totalSticky: number;
+};
+
 // customised
 type BookEventCreateBonusSnapshot = {
 	index: number;
@@ -108,6 +125,8 @@ export type BookEvent =
 	| BookEventFinalWin
 	| BookEventSetWin
 	| BookEventFreeSpinEnd
+	| BookEventPieGag
+	| BookEventStickyWilds
 	// customised
 	| BookEventCreateBonusSnapshot;
 

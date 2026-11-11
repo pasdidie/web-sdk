@@ -7,7 +7,8 @@
 		| 'winMedium'
 		| 'winBig'
 		| 'freeSpins'
-		| 'shrug';
+		| 'shrug'
+		| 'throwPie';
 
 	export type EmitterEventPip = { type: 'pipMood'; mood: PipMood };
 </script>
@@ -105,7 +106,13 @@
 		winBig: { ...IDLE, head: 'ecstatic', armCrank: 2.3, armUmbrella: -2.6, hatLift: 40, hatTilt: 0.2, umbrellaOpen: true },
 		freeSpins: { ...IDLE, head: 'surprised', lean: 0.08, armUmbrella: -1.5 },
 		shrug: { ...IDLE, head: 'worried', armCrank: 0.4, armUmbrella: -0.4, holdMs: 1300 },
+		// wind-up: crank arm swung right back over the shoulder, body leaning
+		// away; THROW_RELEASE swaps to the follow-through (PieGag.svelte
+		// launches the pie at the same moment)
+		throwPie: { ...IDLE, head: 'sly', armCrank: 2.9, lean: 0.12, armUmbrella: 0.3, hatTilt: 0.15, holdMs: 0 },
 	};
+	const THROW_RELEASE_MS = 380;
+	const FOLLOW_THROUGH: Pose = { ...IDLE, head: 'ecstatic', armCrank: -1.35, lean: -0.14, armUmbrella: -0.5, hatLift: 25, hatTilt: -0.3, umbrellaOpen: false, holdMs: 900 };
 
 	// Limbs are light and snappy, the body is heavier and slower.
 	const limb = { stiffness: 0.14, damping: 0.38 };
@@ -137,6 +144,18 @@
 		hatLift.set(pose.hatLift);
 		hatTilt.set(pose.hatTilt);
 		clearTimeout(revertTimer);
+		if (next === 'throwPie') {
+			revertTimer = setTimeout(() => {
+				head = FOLLOW_THROUGH.head;
+				lean.set(FOLLOW_THROUGH.lean);
+				armCrank.set(FOLLOW_THROUGH.armCrank);
+				armUmbrella.set(FOLLOW_THROUGH.armUmbrella);
+				hatLift.set(FOLLOW_THROUGH.hatLift);
+				hatTilt.set(FOLLOW_THROUGH.hatTilt);
+				revertTimer = setTimeout(() => setMood('idle'), FOLLOW_THROUGH.holdMs);
+			}, THROW_RELEASE_MS);
+			return;
+		}
 		if (pose.holdMs) revertTimer = setTimeout(() => setMood('idle'), pose.holdMs);
 	};
 

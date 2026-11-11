@@ -1,0 +1,151 @@
+<script lang="ts" module>
+	import type { Position } from '../game/types';
+
+	export type EmitterEventPieGag = { type: 'pieGagPlay'; positions: Position[] };
+</script>
+
+<script lang="ts">
+	/**
+	 * Base game random feature (math v2 "pieGag"): Monsieur Pip throws a cream
+	 * pie per splattered cell. Each pie leaves his hand on a ballistic arc
+	 * (quadratic Bezier, spinning, growing as it flies "towards" the screen),
+	 * hits the cell with a squash, the splat pops with an elastic overshoot,
+	 * the cell turns into a Wild underneath, then the cream slides down and
+	 * fades. Main-container coordinates (Pip and the board live there).
+	 */
+	import { Container, Sprite } from 'pixi-svelte';
+	import { stateBet } from 'state-shared';
+
+	import { getContext } from '../game/context';
+	import { shakeCamera } from '../game/camera.svelte';
+	import { SYMBOL_SIZE } from '../game/constants';
+	import { getSymbolX } from '../game/utils';
+	import { prefersReducedMotion } from '../game/animationConfig';
+
+	type Props = { pipX: number; pipY: number; pipHeight: number };
+	const props: Props = $props();
+	const context = getContext();
+
+	type Pie = {
+		id: number;
+		x: number;
+		y: number;
+		rotation: number;
+		scale: number;
+		splat: number; // 0 = flying, >0 = splat phase progress (0..1]
+		splatScale: number;
+		splatAlpha: number;
+		splatDrop: number;
+	};
+	let pies = $state<Pie[]>([]);
+	let nextId = 0;
+
+	const RELEASE_DELAY_MS = 380; // Pip's wind-up (PipPuppet 'throwPie')
+	const STAGGER_MS = 230;
+	const FLIGHT_MS = 520;
+	const SPLAT_MS = 1100;
+
+	const easeOutElastic = (t: number) =>
+		t === 0 || t === 1 ? t : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1;
+
+	// Board cell (padded row) -> main-container point.
+	const cellPoint = (p: Position) => {
+		const b = context.stateGameDerived.boardLayout();
+		const bx = getSymbolX(p.reel);
+		const by = (p.row - 0.5) * SYMBOL_SIZE; // reel at rest sits one cell up (padding row)
+		return { x: b.x + (bx - b.pivot.x) * b.scale, y: b.y + (by - b.pivot.y) * b.scale, scale: b.scale };
+	};
+
+	const swapToWild = (p: Position) => {
+		const reelSymbol = context.stateGame.board[p.reel]?.reelState.symbols[p.row];
+		if (!reelSymbol) return;
+		reelSymbol.rawSymbol = { name: 'W', wild: true };
+		reelSymbol.symbolState = 'land';
+	};
+
+	const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+	const throwOne = (p: Position) =>
+		new Promise<void>((resolve) => {
+			const turbo = stateBet.isTurbo ? 0.6 : 1;
+			const from = { x: props.pipX + props.pipHeight * 0.12, y: props.pipY - props.pipHeight * 0.78 };
+			const to = cellPoint(p);
+			const apex = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 260 };
+			const pie: Pie = $state({
+				id: nextId++,
+				...from,
+				rotation: 0,
+				scale: 0.45,
+				splat: 0,
+				splatScale: 0,
+				splatAlpha: 1,
+				splatDrop: 0,
+			});
+			pies.push(pie);
+			const flight = FLIGHT_MS * turbo;
+			const splatMs = SPLAT_MS * turbo;
+			const start = performance.now();
+			let hit = false;
+			const tick = (now: number) => {
+				const t = Math.min((now - start) / flight, 1);
+				if (t < 1) {
+					const u = 1 - t;
+					pie.x = u * u * from.x + 2 * u * t * apex.x + t * t * to.x;
+					pie.y = u * u * from.y + 2 * u * t * apex.y + t * t * to.y;
+					pie.rotation = t * Math.PI * 2.2;
+					pie.scale = (0.45 + t * 0.75) * to.scale;
+					requestAnimationFrame(tick);
+					return;
+				}
+				if (!hit) {
+					hit = true;
+					pie.x = to.x;
+					pie.y = to.y;
+					shakeCamera(7, 320);
+					context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_wild_explode' });
+					swapToWild(p);
+				}
+				const s = Math.min((now - start - flight) / splatMs, 1);
+				pie.splat = Math.max(s, 0.001);
+				pie.splatScale = easeOutElastic(Math.min(s * 2.2, 1)) * 1.15 * to.scale;
+				// hold, then the cream slides down the screen and fades
+				pie.splatDrop = s < 0.45 ? 0 : ((s - 0.45) / 0.55) ** 2 * SYMBOL_SIZE * 0.55 * to.scale;
+				pie.splatAlpha = s < 0.45 ? 1 : 1 - (s - 0.45) / 0.55;
+				if (s < 1) {
+					requestAnimationFrame(tick);
+					return;
+				}
+				pies = pies.filter((x) => x.id !== pie.id);
+				resolve();
+			};
+			requestAnimationFrame(tick);
+		});
+
+	context.eventEmitter.subscribeOnMount({
+		pieGagPlay: async ({ positions }) => {
+			if (prefersReducedMotion()) {
+				positions.forEach(swapToWild);
+				await wait(300);
+				return;
+			}
+			await wait(RELEASE_DELAY_MS * (stateBet.isTurbo ? 0.6 : 1));
+			const turbo = stateBet.isTurbo ? 0.6 : 1;
+			await Promise.all(
+				positions.map(async (p, i) => {
+					await wait(i * STAGGER_MS * turbo);
+					await throwOne(p);
+				}),
+			);
+		},
+	});
+</script>
+
+{#each pies as pie (pie.id)}
+	{#if pie.splat === 0}
+		<Sprite key="prop_pie" anchor={0.5} x={pie.x} y={pie.y} rotation={pie.rotation} width={SYMBOL_SIZE * pie.scale} height={SYMBOL_SIZE * pie.scale} />
+	{:else}
+		<Container x={pie.x} y={pie.y + pie.splatDrop} alpha={pie.splatAlpha}>
+			<Sprite key="fx_splat" anchor={0.5} width={SYMBOL_SIZE * 1.25 * pie.splatScale} height={SYMBOL_SIZE * 1.25 * pie.splatScale} />
+		</Container>
+	{/if}
+{/each}

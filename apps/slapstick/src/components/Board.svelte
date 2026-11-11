@@ -20,6 +20,7 @@
 	import BoardMask from './BoardMask.svelte';
 	import BoardBase from './BoardBase.svelte';
 	import WinLine from './WinLine.svelte';
+	import StickyWilds from './StickyWilds.svelte';
 
 	const context = getContext();
 
@@ -58,6 +59,7 @@
 		<BoardContainer>
 			<WinLine />
 			<BoardBase />
+			<StickyWilds />
 		</BoardContainer>
 	</BoardContext>
 {/if}

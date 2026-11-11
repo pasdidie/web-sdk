@@ -24,6 +24,7 @@ const BOOK_EVENT_TYPES_TO_RESERVE_FOR_SNAPSHOT = [
 	'freeSpinTrigger',
 	'updateFreeSpin',
 	'setTotalWin',
+	'stickyWilds',
 ];
 
 export const convertTorResumableBet = (betToResume: Bet) => {
