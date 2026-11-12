@@ -297,6 +297,8 @@ export default {
 	prop_pie: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/prop_pie.png', import.meta.url).href },
 	fx_splat: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/fx_splat.png', import.meta.url).href },
 	sticky_frame: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sticky_frame.png', import.meta.url).href },
+	// thin-ring version (tools/assets/thin_sticky_frame.py): its opening clears the whole cell
+	sticky_frame_thin: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sticky_frame_thin.png', import.meta.url).href },
 	fx_confetti: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/fx_confetti.png', import.meta.url).href },
 	fx_particle: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/fx_confetti.png', import.meta.url).href },
 	bg_theatre: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/bg_theatre.png', import.meta.url).href },

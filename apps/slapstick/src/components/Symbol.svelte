@@ -84,7 +84,7 @@
 	<!-- a x1 plaque says nothing: those Wilds keep their WILD ribbon -->
 	<!-- small plaque on the hat's brim; badge_mult.png is a square canvas
 	     whose plaque fills ~64% x 35% of it -->
-	<NumberPopSprite x={props.x} y={(props.y ?? 0) + SYMBOL_SIZE * 0.36}>
+	<NumberPopSprite x={props.x} y={(props.y ?? 0) + SYMBOL_SIZE * 0.3}>
 		<Sprite anchor={0.5} key="badge_mult" width={SYMBOL_SIZE * 0.9} height={SYMBOL_SIZE * 0.9} />
 		<Text
 			anchor={0.5}

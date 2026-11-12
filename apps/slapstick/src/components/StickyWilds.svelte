@@ -35,6 +35,9 @@
 	let locks = $state<Lock[]>([]);
 
 	const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+	// sticky_frame_thin's opening is 78% of its side: at 1.2 cells the ring
+	// sits just outside the symbol art and never covers the Wild or its plaque
+	const FRAME_SIZE = SYMBOL_SIZE * 1.2;
 
 	context.eventEmitter.subscribeOnMount({
 		stickyWildsAdd: async ({ wilds, instant }) => {
@@ -75,9 +78,9 @@
 		<Symbol state="static" rawSymbol={{ name: 'W', wild: true, multiplier: lock.multiplier }} {x} {y} />
 	{/if}
 	<Container {x} {y} scale={lock.slam.current}>
-		<Sprite key="sticky_frame" anchor={0.5} width={SYMBOL_SIZE * 1.12} height={SYMBOL_SIZE * 1.12} />
+		<Sprite key="sticky_frame_thin" anchor={0.5} width={FRAME_SIZE} height={FRAME_SIZE} />
 		{#if lock.flash.current > 0.01}
-			<Sprite key="sticky_frame" anchor={0.5} width={SYMBOL_SIZE * 1.12} height={SYMBOL_SIZE * 1.12} alpha={lock.flash.current} blendMode="add" />
+			<Sprite key="sticky_frame_thin" anchor={0.5} width={FRAME_SIZE} height={FRAME_SIZE} alpha={lock.flash.current} blendMode="add" />
 		{/if}
 	</Container>
 {/each}
