@@ -26,7 +26,8 @@
 	const props: Props = $props();
 	const context = getContext();
 
-	const pulse = new Tween(0.35, { easing: sineInOut, duration: 500 });
+	// fades in from 0 and back out when the reel stops (no pop on / off)
+	const pulse = new Tween(0, { easing: sineInOut, duration: 500 });
 	const glow = new GlowFilter({ color: 0xf2eee4, outerStrength: 2.5 });
 
 	// See SymbolWinSprite.svelte -- Container.destroy() doesn't free attached
@@ -46,15 +47,18 @@
 	$effect(() => {
 		running = true;
 		if (!prefersReducedMotion()) runPulseLoop();
+		else pulse.set(0.6, { duration: 0 });
 		return () => {
 			running = false;
 		};
 	});
 
+	let ending = false;
 	$effect(() => {
-		if (props.reel.reelState.motion === 'stopped') {
+		if (props.reel.reelState.motion === 'stopped' && !ending) {
+			ending = true;
 			running = false;
-			props.oncomplete();
+			pulse.set(0, { duration: prefersReducedMotion() ? 0 : 220 }).then(() => props.oncomplete());
 		}
 	});
 </script>

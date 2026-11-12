@@ -47,7 +47,7 @@
 			if (!running) return;
 			t += last ? Math.min((ts - last) / 1000, 0.05) : 0;
 			last = ts;
-			if (!loop && !done && t * 1000 >= cfg.loopDurationMs * 1.5) {
+			if (!loop && !done && t * 1000 >= HOLD_MS + EXIT_MS) {
 				done = true;
 				props.oncomplete?.();
 			}
@@ -59,14 +59,22 @@
 		};
 	});
 
+	// Non-looped win: hold, then ease every offset back to rest before
+	// handing over to the static sprite, so the swap is invisible (it used to
+	// cut from ~1.1x with a lit halo straight to the plain card).
+	const HOLD_MS = cfg.loopDurationMs * 1.5;
+	const EXIT_MS = 260;
+	const exitT = $derived(props.loop ? 0 : Math.min(1, Math.max(0, (t * 1000 - HOLD_MS) / EXIT_MS)));
+	const exit = $derived(1 - exitT * exitT * (3 - 2 * exitT)); // smoothstep 1 -> 0
+
 	// Entry: damped spring 0 -> 1 with one soft overshoot (~350ms).
 	const entry = $derived(1 - Math.exp(-t * 9) * Math.cos(t * 13));
 	// Then a slow breath (one cycle per loopDurationMs * 2).
 	const breath = $derived((1 - Math.cos((t * 1000 * Math.PI) / cfg.loopDurationMs)) / 2);
 
-	const bodyScale = $derived(1 + (cfg.scaleTo - 1) * (0.6 * entry + 0.4 * breath));
-	const bodyRotation = $derived(Math.sin((t * 1000 * Math.PI) / cfg.loopDurationMs) * 0.03 * Math.min(1, t * 3));
-	const haloAlpha = $derived(Math.min(1, t * 4) * (0.35 + breath * 0.25));
+	const bodyScale = $derived(1 + (cfg.scaleTo - 1) * (0.6 * entry + 0.4 * breath) * exit);
+	const bodyRotation = $derived(Math.sin((t * 1000 * Math.PI) / cfg.loopDurationMs) * 0.03 * Math.min(1, t * 3) * exit);
+	const haloAlpha = $derived(Math.min(1, t * 4) * (0.35 + breath * 0.25) * exit);
 	const haloScale = $derived(1.2 + breath * 0.12);
 </script>
 

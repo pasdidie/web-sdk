@@ -36,6 +36,7 @@
 	import { onMount } from 'svelte';
 	import { Spring } from 'svelte/motion';
 	import { Container, Sprite } from 'pixi-svelte';
+	import { stateBet } from 'state-shared';
 
 	import { getContext } from '../game/context';
 	import { prefersReducedMotion } from '../game/animationConfig';
@@ -116,18 +117,34 @@
 	const THROW_RELEASE_MS = 380;
 	const FOLLOW_THROUGH: Pose = { ...IDLE, head: 'ecstatic', armCrank: -1.35, lean: -0.14, armUmbrella: -0.5, hatLift: 25, hatTilt: -0.3, umbrellaOpen: false, holdMs: 900 };
 
-	// Limbs are light and snappy, the body is heavier and slower.
-	const limb = { stiffness: 0.14, damping: 0.38 };
-	const body = { stiffness: 0.08, damping: 0.45 };
+	// Limbs are light and snappy, the body is heavier and slower. Damping
+	// kept high enough that a pose change reads as one gesture with a single
+	// soft overshoot, not a wobble (reviewers: "transitions not smooth").
+	const limb = { stiffness: 0.12, damping: 0.55 };
+	const body = { stiffness: 0.07, damping: 0.6 };
 	const lean = new Spring(IDLE.lean, body);
 	const armCrank = new Spring(IDLE.armCrank, limb);
 	const armUmbrella = new Spring(IDLE.armUmbrella, limb);
 	const hatLift = new Spring(IDLE.hatLift, { stiffness: 0.12, damping: 0.3 });
 	const hatTilt = new Spring(IDLE.hatTilt, limb);
 
+	const still = prefersReducedMotion();
 	let mood = $state<PipMood>('idle');
 	let head = $state<HeadKey>('neutral');
-	let umbrellaOpen = $state(false);
+	// previous expression, cross-faded out under the new one (no hard cut)
+	let prevHead = $state<HeadKey | null>(null);
+	let headFade = $state(1); // 0 -> 1 while the new head fades in
+	// 0 = closed umbrella, 1 = open canopy; eased so it blooms / folds
+	const openAmount = new Spring(0, { stiffness: 0.16, damping: 0.5 });
+	// Blend weights of the mood-specific loops (hops, kicks, crank, shrug...),
+	// eased every frame so switching mood fades one loop into the next
+	// instead of jumping (a hop at 45px used to snap back to 0 on idle).
+	let wBig = $state(0);
+	let wMed = $state(0);
+	let wCrank = $state(0);
+	let wShrug = $state(0);
+	let wExcite = $state(0);
+	let crankSpeed = 0; // rad/s, spins up and winds down
 	let time = $state(0);
 	let crankAngle = $state(0);
 	let swing = $state(0); // closed umbrella angle relative to the arm
@@ -135,11 +152,18 @@
 	let lastFlourish = 0;
 	let revertTimer: ReturnType<typeof setTimeout> | undefined;
 
+	const setHead = (next: HeadKey) => {
+		if (next === head) return;
+		prevHead = head;
+		head = next;
+		headFade = still ? 1 : 0;
+	};
+
 	const setMood = (next: PipMood) => {
 		const pose = POSES[next];
 		mood = next;
-		head = pose.head;
-		umbrellaOpen = pose.umbrellaOpen;
+		setHead(pose.head);
+		openAmount.set(pose.umbrellaOpen ? 1 : 0, still ? { instant: true } : undefined);
 		lean.set(pose.lean);
 		armCrank.set(pose.armCrank);
 		armUmbrella.set(pose.armUmbrella);
@@ -148,14 +172,14 @@
 		clearTimeout(revertTimer);
 		if (next === 'throwPie') {
 			revertTimer = setTimeout(() => {
-				head = FOLLOW_THROUGH.head;
+				setHead(FOLLOW_THROUGH.head);
 				lean.set(FOLLOW_THROUGH.lean);
 				armCrank.set(FOLLOW_THROUGH.armCrank);
 				armUmbrella.set(FOLLOW_THROUGH.armUmbrella);
 				hatLift.set(FOLLOW_THROUGH.hatLift);
 				hatTilt.set(FOLLOW_THROUGH.hatTilt);
 				revertTimer = setTimeout(() => setMood('idle'), FOLLOW_THROUGH.holdMs);
-			}, THROW_RELEASE_MS);
+			}, THROW_RELEASE_MS * (stateBet.isTurbo ? 0.6 : 1)); // same release as PieGag
 			return;
 		}
 		if (pose.holdMs) revertTimer = setTimeout(() => setMood('idle'), pose.holdMs);
@@ -165,15 +189,26 @@
 		pipMood: ({ mood: next }) => setMood(next),
 	});
 
+	// frame-rate independent exponential approach
+	const approach = (value: number, target: number, rate: number, dt: number) =>
+		still ? target : value + (target - value) * (1 - Math.exp(-rate * dt));
+
 	onMount(() => {
-		const still = prefersReducedMotion();
 		let frame = 0;
 		let last = performance.now();
 		const tick = (now: number) => {
 			const dt = Math.min((now - last) / 1000, 0.05);
 			last = now;
 			if (!still) time += dt;
-			if (mood === 'crank') crankAngle += dt * 9;
+			crankSpeed = approach(crankSpeed, mood === 'crank' ? 9 : 0, 5, dt);
+			crankAngle += dt * crankSpeed;
+			wBig = approach(wBig, mood === 'winBig' ? 1 : 0, 6, dt);
+			wMed = approach(wMed, mood === 'winMedium' ? 1 : 0, 6, dt);
+			wCrank = approach(wCrank, mood === 'crank' ? 1 : 0, 6, dt);
+			wShrug = approach(wShrug, mood === 'shrug' ? 1 : 0, 6, dt);
+			wExcite = approach(wExcite, mood === 'winBig' || mood === 'anticipation' ? 1 : 0, 8, dt);
+			if (headFade < 1) headFade = Math.min(1, headFade + dt / 0.16);
+			if (headFade >= 1 && prevHead) prevHead = null;
 			if (!still) {
 				// keep the umbrella hanging (partly) plumb whatever the arm does
 				const armWorld = armUmbrella.current + lean.current + sway;
@@ -195,34 +230,30 @@
 		};
 	});
 
-	// Continuous motion layered on top of the eased pose.
+	// Continuous motion layered on top of the eased pose. Each mood loop is
+	// computed all the time and mixed by its eased weight.
 	const breathe = $derived(Math.sin(time * 2.1) * 0.012);
-	const bob = $derived(
-		mood === 'winBig'
-			? -Math.abs(Math.sin(time * 9)) * 45
-			: mood === 'winMedium'
-				? -Math.max(0, Math.sin(time * 6)) * 30
-				: Math.sin(time * 2.1) * 3,
-	);
+	const hopBig = $derived(Math.abs(Math.sin(time * 9)));
+	const hopMed = $derived(Math.max(0, Math.sin(time * 6)));
+	const wCalm = $derived(Math.max(0, 1 - wBig - wMed));
+	const bob = $derived(-hopBig * 45 * wBig - hopMed * 30 * wMed + Math.sin(time * 2.1) * 3 * wCalm);
 	// Squash on each landing of a hop (bob back near 0), stretch at take-off.
-	const hopPhase = $derived(mood === 'winBig' ? Math.abs(Math.sin(time * 9)) : mood === 'winMedium' ? Math.max(0, Math.sin(time * 6)) : 1);
-	const squash = $derived(mood === 'winBig' || mood === 'winMedium' ? Math.max(0, 0.25 - hopPhase) * 0.32 - hopPhase * 0.03 : 0);
-	const sway = $derived(mood === 'winBig' ? Math.sin(time * 4.5) * 0.06 : Math.sin(time * 0.7) * 0.015);
-	const legKick = $derived(
-		mood === 'winBig' ? Math.sin(time * 9) * 0.3 : mood === 'winMedium' ? Math.max(0, Math.sin(time * 6)) * 0.35 : 0,
-	);
-	const headTilt = $derived(Math.sin(time * 0.9) * 0.04 + (mood === 'shrug' ? 0.12 : 0));
+	const squashOf = (phase: number) => Math.max(0, 0.25 - phase) * 0.32 - phase * 0.03;
+	const squash = $derived(squashOf(hopBig) * wBig + squashOf(hopMed) * wMed);
+	const sway = $derived(Math.sin(time * 4.5) * 0.06 * wBig + Math.sin(time * 0.7) * 0.015 * (1 - wBig));
+	const legKick = $derived(Math.sin(time * 9) * 0.3 * wBig + hopMed * 0.35 * wMed);
+	const headTilt = $derived(Math.sin(time * 0.9) * 0.04 + 0.12 * wShrug);
 	// Moustache twitch: a short burst every ~4.5s, constant when excited.
 	const twitchPhase = $derived(time % 4.5);
 	const moustacheRot = $derived(
-		mood === 'winBig' || mood === 'anticipation'
-			? Math.sin(time * 28) * 0.08
-			: twitchPhase < 0.35
-				? Math.sin(twitchPhase * 60) * 0.1
-				: 0,
+		Math.sin(time * 28) * 0.08 * wExcite + (twitchPhase < 0.35 ? Math.sin(twitchPhase * 60) * 0.1 : 0) * (1 - wExcite),
 	);
 	// The crank arm follows the crank wheel while cranking.
-	const crankSwing = $derived(mood === 'crank' ? Math.sin(crankAngle) * 0.25 : 0);
+	const crankSwing = $derived(Math.sin(crankAngle) * 0.25 * wCrank);
+	// head swap: a small nod masks the cross-fade
+	const headPop = $derived(1 + Math.sin(headFade * Math.PI) * 0.04);
+	// umbrella: canopy blooms from the fist, the closed one fades as it opens
+	const openA = $derived(Math.max(0, Math.min(1, openAmount.current)));
 
 	const scale = $derived(props.height / PUPPET_HEIGHT);
 	// Shoulder pivots sit inside the coat's shoulders (torso.png is ~±85 px
@@ -267,18 +298,20 @@
 
 		<!-- umbrella arm (screen right): umbrella behind the fist, crook in the hand -->
 		<Container x={SHOULDER_X} y={shoulderY} rotation={armUmbrella.current}>
-			{#if umbrellaOpen}
+			{#if openA > 0.01}
 				<!-- held aloft: canopy kept upright whatever the arm angle -->
 				<Sprite
 					key="pip_umbrella_open"
 					anchor={UMBRELLA_OPEN_HANDLE}
 					x={GRIP.x}
 					y={GRIP.y}
-					scale={0.55}
-					rotation={-armUmbrella.current - lean.current + 0.15 + Math.sin(time * 4.5) * 0.08}
+					scale={0.55 * Math.max(0, 0.35 + 0.65 * openAmount.current)}
+					alpha={openA}
+					rotation={-armUmbrella.current - lean.current + 0.15 + Math.sin(time * 4.5) * 0.08 * openA}
 				/>
-			{:else}
-				<Sprite key="pip_umbrella" anchor={UMBRELLA_HANDLE} x={GRIP.x} y={GRIP.y} rotation={swing} />
+			{/if}
+			{#if openA < 0.99}
+				<Sprite key="pip_umbrella" anchor={UMBRELLA_HANDLE} x={GRIP.x} y={GRIP.y} rotation={swing} alpha={1 - openA} />
 			{/if}
 			<Sprite key="pip_arm_R_grip" anchor={{ x: 0.5, y: 0.04 }} />
 		</Container>
@@ -286,7 +319,10 @@
 
 		<!-- head in front of the torso, chin tucked into the collar (the torso piece has an empty collar) -->
 		<Container x={0} y={NECK_Y} rotation={headTilt}>
-			<Sprite key={HEADS[head]} anchor={{ x: 0.5, y: 0.97 }} scale={HEAD_SCALE} />
+			{#if prevHead}
+				<Sprite key={HEADS[prevHead]} anchor={{ x: 0.5, y: 0.97 }} scale={HEAD_SCALE * headPop} alpha={1 - headFade} />
+			{/if}
+			<Sprite key={HEADS[head]} anchor={{ x: 0.5, y: 0.97 }} scale={HEAD_SCALE * headPop} alpha={headFade} />
 			<!-- expression heads are drawn without moustache so it can twitch on its own -->
 			<Sprite key="pip_moustache" anchor={{ x: 0.5, y: 0.3 }} y={-62} rotation={moustacheRot} scale={0.95} />
 

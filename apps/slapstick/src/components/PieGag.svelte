@@ -107,7 +107,9 @@
 				}
 				const s = Math.min((now - start - flight) / splatMs, 1);
 				pie.splat = Math.max(s, 0.001);
-				pie.splatScale = easeOutElastic(Math.min(s * 2.2, 1)) * 1.15 * to.scale;
+				// starts at about the pie's own size so the hit reads as the pie
+				// flattening into cream, not a sprite swap from nothing
+				pie.splatScale = (0.7 + 0.3 * easeOutElastic(Math.min(s * 2.2, 1))) * 1.15 * to.scale;
 				// hold, then the cream slides down the screen and fades
 				pie.splatDrop = s < 0.45 ? 0 : ((s - 0.45) / 0.55) ** 2 * SYMBOL_SIZE * 0.55 * to.scale;
 				pie.splatAlpha = s < 0.45 ? 1 : 1 - (s - 0.45) / 0.55;

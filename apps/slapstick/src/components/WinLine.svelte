@@ -10,10 +10,11 @@
 	 * Sits in the animated board layer: above the dimmed symbols, below the
 	 * winners stepping into the spotlight.
 	 */
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { Tween } from 'svelte/motion';
 	import { cubicOut } from 'svelte/easing';
-	import { Graphics } from 'pixi-svelte';
+	import { Container, Graphics } from 'pixi-svelte';
+	import type { Position } from '../game/types';
 
 	import { getContext } from '../game/context';
 	import { REEL_PITCH, SYMBOL_SIZE } from '../game/constants';
@@ -25,9 +26,32 @@
 
 	type Point = { x: number; y: number };
 
+	// The line on screen lags stateGame.winLine by a short fade: the old line
+	// fades out before the next one is drawn on, and the last one fades away
+	// instead of vanishing on a hard cut.
+	const FADE_MS = 160;
+	let shown = $state<Position[]>([]);
+	const fade = new Tween(1, { easing: cubicOut });
+	let swapToken = 0;
+	$effect(() => {
+		const next = [...context.stateGame.winLine];
+		const token = ++swapToken;
+		const reduced = prefersReducedMotion();
+		if (!untrack(() => shown.length) || reduced) {
+			shown = next;
+			fade.set(1, { duration: 0 });
+			return;
+		}
+		fade.set(0, { duration: FADE_MS }).then(() => {
+			if (token !== swapToken) return;
+			shown = next;
+			fade.set(1, { duration: 0 });
+		});
+	});
+
 	// Reel symbols are padded with one hidden row on top (reelY rests at -SYMBOL_SIZE).
 	const nodes = $derived(
-		[...context.stateGame.winLine]
+		[...shown]
 			.sort((a, b) => a.reel - b.reel)
 			.map((position) => ({ x: getSymbolX(position.reel), y: (position.row - 0.5) * SYMBOL_SIZE })),
 	);
@@ -148,5 +172,7 @@
 </script>
 
 {#if path.length}
-	<Graphics draw={(g) => draw(g)} />
+	<Container alpha={fade.current}>
+		<Graphics draw={(g) => draw(g)} />
+	</Container>
 {/if}

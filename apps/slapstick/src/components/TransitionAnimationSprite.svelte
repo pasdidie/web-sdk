@@ -41,13 +41,21 @@
 				radius = maxRadius * (1 - cubicIn(t / CLOSE_MS));
 			} else if (t < CLOSE_MS + HOLD_MS) {
 				radius = 0;
+				// fully black: let the caller switch state now, the hold
+				// covers whatever pops in (backdrop, plaque, counter)
+				if (!completed) {
+					completed = true;
+					props.oncomplete();
+				}
 			} else if (t < CLOSE_MS + HOLD_MS + OPEN_MS) {
 				if (!completed) {
+					// a long frame skipped the hold
 					completed = true;
 					props.oncomplete();
 				}
 				radius = maxRadius * cubicOut((t - CLOSE_MS - HOLD_MS) / OPEN_MS);
 			} else {
+				if (!completed) props.oncomplete();
 				props.onfinish();
 				return;
 			}
