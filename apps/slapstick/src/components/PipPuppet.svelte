@@ -48,7 +48,9 @@
 	const PUPPET_HEIGHT = 1000;
 	const HEAD_SCALE = 145 / 253;
 	const CAMERA_SCALE = 0.62 * (938 / 700); // camera_body was exported at 700px max side
-	const CAMERA_X = -340; // camera stands at Pip's screen-left, lens towards the screen
+	// camera stands at Pip's screen-left, lens towards the screen, close
+	// enough that his hand can follow the crank handle all the way round
+	const CAMERA_X = -290;
 	// Crank axle = the round knob on the camera box's side panel
 	// (camera_body.png 366x700 anchored at its feet: knob centre ~(161, 210) px
 	// -> rig units), and the boss screw of camera_crank_arm.png (249x415, screw
@@ -56,10 +58,22 @@
 	// the screw and sat off the knob).
 	const CRANK_HUB = { x: (161 - 183) * CAMERA_SCALE, y: (210 - 700) * CAMERA_SCALE };
 	const CRANK_PIVOT = { x: 79 / 249, y: 60 / 415 };
-	const CRANK_SCALE = 0.34;
+	const CRANK_SCALE = 0.19;
+	// handle grip of camera_crank_arm.png relative to its boss screw (px)
+	const CRANK_HANDLE = { x: 180 - 79, y: 365 - 60 };
 	// Inside the curled fist of arm_R_grip (96x351, anchored at its shoulder),
 	// and the matching handle points of the two umbrella sprites.
-	const GRIP = { x: 4, y: 316 };
+	// Arms are two pieces each (compose_rig.py split_arm): the forearm turns
+	// under the round elbow cap drawn on the sleeve, like a paper puppet's
+	// brad. Vectors in piece px: shoulder -> elbow (U_*) and elbow -> hand
+	// (F_*, palm of arm_L / fist of arm_R_grip); anchors = elbow / size.
+	const U_L = { x: 37 - 54, y: 145 - 15.76 };
+	const F_L = { x: 50 - 37, y: 335 - 145 };
+	const ELBOW_ANCHOR_L = { x: 37 / 108, y: 145 / 394 };
+	const U_R = { x: 61 - 48, y: 140 - 14.04 };
+	const ELBOW_ANCHOR_R = { x: 61 / 96, y: 140 / 351 };
+	// inside the curled fist of the grip forearm, relative to its elbow
+	const GRIP = { x: 52 - 61, y: 330 - 140 };
 	const UMBRELLA_HANDLE = { x: 49 / 77, y: 65 / 368 };
 	const UMBRELLA_OPEN_HANDLE = { x: 0.5, y: 570 / 700 };
 	// Umbrella pendulum: how much it hangs towards gravity vs follows the
@@ -77,6 +91,16 @@
 	} as const;
 	type HeadKey = keyof typeof HEADS;
 
+	// Hat tip (winSmall): the hand reaches the brim, lifts the hat, puts it
+	// back and lets go (seconds).
+	const TIP_REACH = 0.3;
+	const TIP_LIFT_END = 1.0;
+	const TIP_TOTAL = 1.3;
+	const TIP_LIFT = 55;
+	// where the hand takes the brim, relative to the hat anchor (pip_hat_v2
+	// at scale 0.46: left tip of the brim)
+	const HAT_GRAB = { x: -88, y: -6 };
+
 	// Per-mood pose targets (radians / sheet px) and how long the mood holds
 	// before Pip falls back to idle (0 = until the next mood).
 	type Pose = {
@@ -84,6 +108,8 @@
 		lean: number; // whole body rotation around the feet
 		armCrank: number; // screen-left arm, turns the camera crank / tips the hat
 		armUmbrella: number; // screen-right arm, holds the umbrella
+		elbowCrank: number; // forearm bend of each arm (relative to the upper arm)
+		elbowUmbrella: number;
 		hatLift: number;
 		hatTilt: number;
 		umbrellaOpen: boolean;
@@ -94,28 +120,33 @@
 		lean: 0,
 		armCrank: 0.1,
 		armUmbrella: -0.08,
+		elbowCrank: -0.1,
+		elbowUmbrella: 0.1,
 		hatLift: 0,
 		hatTilt: -0.1,
 		umbrellaOpen: false,
 		holdMs: 0,
 	};
 	// Rotation sign: + swings an arm towards screen-left, - towards screen-right.
+	// The crank (IK on the handle) and the hat tip (IK on the brim) are not
+	// poses: see crankIk / tip below.
 	const POSES: Record<PipMood, Pose> = {
 		idle: IDLE,
-		crank: { ...IDLE, armCrank: 0.45, lean: -0.03 },
-		anticipation: { ...IDLE, head: 'surprised', lean: 0.1, armUmbrella: -0.5 },
-		winSmall: { ...IDLE, head: 'sly', hatLift: 70, hatTilt: -0.45, armCrank: 2.75, holdMs: 1100 },
-		winMedium: { ...IDLE, head: 'sly', lean: -0.05, armCrank: 0.6, armUmbrella: -0.6, holdMs: 1600 },
-		winBig: { ...IDLE, head: 'ecstatic', armCrank: 2.3, armUmbrella: -2.6, hatLift: 40, hatTilt: 0.2, umbrellaOpen: true },
-		freeSpins: { ...IDLE, head: 'surprised', lean: 0.08, armUmbrella: -1.5 },
-		shrug: { ...IDLE, head: 'worried', armCrank: 0.4, armUmbrella: -0.4, holdMs: 1300 },
-		// wind-up: crank arm swung right back over the shoulder, body leaning
+		crank: { ...IDLE, lean: -0.05 },
+		anticipation: { ...IDLE, head: 'surprised', lean: 0.06, armUmbrella: -0.45, elbowUmbrella: -0.7 },
+		winSmall: { ...IDLE, head: 'sly', holdMs: TIP_TOTAL * 1000 },
+		// "ta-da": the umbrella hand presents the screen, the other on the hip
+		winMedium: { ...IDLE, head: 'sly', lean: 0.04, armCrank: 0.55, elbowCrank: -1.7, armUmbrella: -1.25, elbowUmbrella: -0.45, holdMs: 1600 },
+		winBig: { ...IDLE, head: 'ecstatic', armCrank: 2.3, elbowCrank: 0.55, armUmbrella: -2.6, elbowUmbrella: -0.35, umbrellaOpen: true },
+		freeSpins: { ...IDLE, head: 'surprised', lean: 0.06, armUmbrella: -1.3, elbowUmbrella: -0.6 },
+		shrug: { ...IDLE, head: 'worried', armCrank: 0.04, elbowCrank: 0.55, armUmbrella: -0.18, elbowUmbrella: -0.75, holdMs: 1300 },
+		// wind-up: crank arm cocked back over the shoulder, body leaning
 		// away; THROW_RELEASE swaps to the follow-through (PieGag.svelte
 		// launches the pie at the same moment)
-		throwPie: { ...IDLE, head: 'sly', armCrank: 2.9, lean: 0.12, armUmbrella: 0.3, hatTilt: 0.15, holdMs: 0 },
+		throwPie: { ...IDLE, head: 'sly', armCrank: 2.6, elbowCrank: 1.0, lean: 0.1, armUmbrella: 0.3, hatTilt: 0.15, holdMs: 0 },
 	};
 	const THROW_RELEASE_MS = 380;
-	const FOLLOW_THROUGH: Pose = { ...IDLE, head: 'ecstatic', armCrank: -1.35, lean: -0.14, armUmbrella: -0.5, hatLift: 25, hatTilt: -0.3, umbrellaOpen: false, holdMs: 900 };
+	const FOLLOW_THROUGH: Pose = { ...IDLE, head: 'ecstatic', armCrank: -1.25, elbowCrank: -0.35, lean: -0.12, armUmbrella: -0.4, hatTilt: -0.3, umbrellaOpen: false, holdMs: 900 };
 
 	// Limbs are light and snappy, the body is heavier and slower. Damping
 	// kept high enough that a pose change reads as one gesture with a single
@@ -125,6 +156,8 @@
 	const lean = new Spring(IDLE.lean, body);
 	const armCrank = new Spring(IDLE.armCrank, limb);
 	const armUmbrella = new Spring(IDLE.armUmbrella, limb);
+	const elbowCrank = new Spring(IDLE.elbowCrank, limb);
+	const elbowUmbrella = new Spring(IDLE.elbowUmbrella, limb);
 	const hatLift = new Spring(IDLE.hatLift, { stiffness: 0.12, damping: 0.3 });
 	const hatTilt = new Spring(IDLE.hatTilt, limb);
 
@@ -145,6 +178,7 @@
 	let wShrug = $state(0);
 	let wExcite = $state(0);
 	let crankSpeed = 0; // rad/s, spins up and winds down
+	let tipT = $state(-1); // seconds into the hat tip, -1 = not tipping
 	let time = $state(0);
 	let crankAngle = $state(0);
 	let swing = $state(0); // closed umbrella angle relative to the arm
@@ -167,8 +201,12 @@
 		lean.set(pose.lean);
 		armCrank.set(pose.armCrank);
 		armUmbrella.set(pose.armUmbrella);
+		elbowCrank.set(pose.elbowCrank);
+		elbowUmbrella.set(pose.elbowUmbrella);
 		hatLift.set(pose.hatLift);
 		hatTilt.set(pose.hatTilt);
+		// a tip in progress always finishes (the hat must go back on the head)
+		if (next === 'winSmall' && !still && (tipT < 0 || tipT > TIP_LIFT_END)) tipT = 0;
 		clearTimeout(revertTimer);
 		if (next === 'throwPie') {
 			revertTimer = setTimeout(() => {
@@ -176,8 +214,11 @@
 				lean.set(FOLLOW_THROUGH.lean);
 				armCrank.set(FOLLOW_THROUGH.armCrank);
 				armUmbrella.set(FOLLOW_THROUGH.armUmbrella);
-				hatLift.set(FOLLOW_THROUGH.hatLift);
+				elbowCrank.set(FOLLOW_THROUGH.elbowCrank);
+				elbowUmbrella.set(FOLLOW_THROUGH.elbowUmbrella);
 				hatTilt.set(FOLLOW_THROUGH.hatTilt);
+				// the throw jolts the hat: it hops off the head and lands back
+				hatLift.set(28).then(() => hatLift.set(0));
 				revertTimer = setTimeout(() => setMood('idle'), FOLLOW_THROUGH.holdMs);
 			}, THROW_RELEASE_MS * (stateBet.isTurbo ? 0.6 : 1)); // same release as PieGag
 			return;
@@ -188,6 +229,9 @@
 	context.eventEmitter.subscribeOnMount({
 		pipMood: ({ mood: next }) => setMood(next),
 	});
+
+	// dev only: window.__pip('winBig') to inspect each pose by hand
+	if (import.meta.env.DEV) (window as any).__pip = setMood;
 
 	// frame-rate independent exponential approach
 	const approach = (value: number, target: number, rate: number, dt: number) =>
@@ -208,10 +252,11 @@
 			wShrug = approach(wShrug, mood === 'shrug' ? 1 : 0, 6, dt);
 			wExcite = approach(wExcite, mood === 'winBig' || mood === 'anticipation' ? 1 : 0, 8, dt);
 			if (headFade < 1) headFade = Math.min(1, headFade + dt / 0.16);
+			if (tipT >= 0) tipT = tipT + dt > TIP_TOTAL ? -1 : tipT + dt;
 			if (headFade >= 1 && prevHead) prevHead = null;
 			if (!still) {
 				// keep the umbrella hanging (partly) plumb whatever the arm does
-				const armWorld = armUmbrella.current + lean.current + sway;
+				const armWorld = armR.a1 + armR.a2 + lean.current + sway;
 				const target = -armWorld * SWING_GRAVITY;
 				swingVelocity += (SWING_K * (target - swing) - SWING_DAMPING * swingVelocity) * dt;
 				swing += swingVelocity * dt;
@@ -241,15 +286,86 @@
 	const squashOf = (phase: number) => Math.max(0, 0.25 - phase) * 0.32 - phase * 0.03;
 	const squash = $derived(squashOf(hopBig) * wBig + squashOf(hopMed) * wMed);
 	const sway = $derived(Math.sin(time * 4.5) * 0.06 * wBig + Math.sin(time * 0.7) * 0.015 * (1 - wBig));
-	const legKick = $derived(Math.sin(time * 9) * 0.3 * wBig + hopMed * 0.35 * wMed);
+	// legs splay outwards in the air and close on landing (positive = the
+	// left leg's foot moves out to screen-left, the right one mirrors it;
+	// the old signed sine crossed the legs into an X every other hop)
+	const legKick = $derived(hopBig * 0.16 * wBig + hopMed * 0.1 * wMed);
 	const headTilt = $derived(Math.sin(time * 0.9) * 0.04 + 0.12 * wShrug);
 	// Moustache twitch: a short burst every ~4.5s, constant when excited.
 	const twitchPhase = $derived(time % 4.5);
 	const moustacheRot = $derived(
 		Math.sin(time * 28) * 0.08 * wExcite + (twitchPhase < 0.35 ? Math.sin(twitchPhase * 60) * 0.1 : 0) * (1 - wExcite),
 	);
-	// The crank arm follows the crank wheel while cranking.
-	const crankSwing = $derived(Math.sin(crankAngle) * 0.25 * wCrank);
+	const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+	// Hat tip timeline: reach (hand travels to the brim), lift and put back
+	// (hat and hand move together), release (hand goes back to its pose).
+	const tipW = $derived(tipT < 0 ? 0 : Math.min(smooth(tipT / TIP_REACH), 1 - smooth((tipT - TIP_LIFT_END) / (TIP_TOTAL - TIP_LIFT_END))));
+	const tipLift = $derived(tipT > TIP_REACH && tipT < TIP_LIFT_END ? Math.sin((Math.PI * (tipT - TIP_REACH)) / (TIP_LIFT_END - TIP_REACH)) : 0);
+	// on a big win the hat hops off the head a beat after each jump and lands back
+	const hatHop = $derived(Math.max(0, Math.sin(time * 9 - 0.9)) * 22 * wBig);
+	const hatY = $derived(-142 - hatLift.current - TIP_LIFT * tipLift - hatHop);
+	const hatRot = $derived(hatTilt.current - 0.35 * tipLift);
+
+	type Vec = { x: number; y: number };
+	type ArmAngles = { a1: number; a2: number };
+	const rot = (v: Vec, a: number): Vec => ({ x: v.x * Math.cos(a) - v.y * Math.sin(a), y: v.x * Math.sin(a) + v.y * Math.cos(a) });
+	const angleOf = (v: Vec) => Math.atan2(v.y, v.x);
+	// same angle as a, unwrapped next to ref (so blends never spin the long way)
+	const near = (a: number, ref: number) => a + Math.round((ref - a) / (2 * Math.PI)) * 2 * Math.PI;
+	const lerp = (a: number, b: number, w: number) => a + (b - a) * w;
+
+	// Two-bone IK: shoulder-relative target -> upper / forearm rotations.
+	// elbow 'down' keeps the upper arm hanging (its rounded top stays under
+	// the coat's shoulder), 'out' swings it to screen-left (hat tip).
+	const L1 = Math.hypot(U_L.x, U_L.y);
+	const L2 = Math.hypot(F_L.x, F_L.y);
+	const solveLeft = (target: Vec, ref: ArmAngles, elbowSide: 'down' | 'out'): ArmAngles => {
+		const dist = Math.min(Math.max(Math.hypot(target.x, target.y), Math.abs(L1 - L2) + 1), L1 + L2 - 1);
+		const bend = Math.acos((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist));
+		const base = angleOf(target);
+		const candidates = [base + bend, base - bend].map((upperDir) => {
+			const a1 = upperDir - angleOf(U_L);
+			const elbow = rot(U_L, a1);
+			const reach = { x: target.x - elbow.x, y: target.y - elbow.y };
+			return { a1, a2: angleOf(reach) - angleOf(F_L) - a1, score: elbowSide === 'down' ? -elbow.y : elbow.x };
+		});
+		const pick = candidates[0].score <= candidates[1].score ? candidates[0] : candidates[1];
+		const a1 = near(pick.a1, ref.a1);
+		return { a1, a2: near(pick.a2, ref.a2) };
+	};
+
+	// body container transform (puppet coords -> body coords), for IK targets
+	// that live outside it (the crank handle)
+	const toBody = (p: Vec): Vec => {
+		const local = rot({ x: p.x, y: p.y - bob }, -(lean.current + sway));
+		return { x: local.x / (1 + squash * 0.6), y: local.y / (1 - squash) };
+	};
+	const SHOULDER_L = { x: -90, y: -606 };
+	const crankHandle = $derived.by(() => {
+		const handle = rot({ x: CRANK_HANDLE.x * CRANK_SCALE, y: CRANK_HANDLE.y * CRANK_SCALE }, crankAngle);
+		return { x: CAMERA_X + CRANK_HUB.x + handle.x, y: CRANK_HUB.y + handle.y };
+	});
+	const hatGrab = $derived.by(() => {
+		const onHat = rot(HAT_GRAB, hatRot);
+		const inHead = rot({ x: onHat.x, y: hatY + onHat.y }, headTilt);
+		return { x: inHead.x, y: NECK_Y + inHead.y };
+	});
+
+	const armL = $derived.by(() => {
+		let angles: ArmAngles = { a1: armCrank.current, a2: elbowCrank.current };
+		const cranking = wCrank > 0.001 && (props.showCamera ?? true);
+		if (cranking) {
+			const h = toBody(crankHandle);
+			const ik = solveLeft({ x: h.x - SHOULDER_L.x, y: h.y - SHOULDER_L.y }, angles, 'down');
+			angles = { a1: lerp(angles.a1, ik.a1, wCrank), a2: lerp(angles.a2, ik.a2, wCrank) };
+		}
+		if (tipW > 0.001) {
+			const ik = solveLeft({ x: hatGrab.x - SHOULDER_L.x, y: hatGrab.y - SHOULDER_L.y }, angles, 'out');
+			angles = { a1: lerp(angles.a1, ik.a1, tipW), a2: lerp(angles.a2, ik.a2, tipW) };
+		}
+		return angles;
+	});
+	const armR = $derived({ a1: armUmbrella.current, a2: elbowUmbrella.current });
 	// head swap: a small nod masks the cross-fade
 	const headPop = $derived(1 + Math.sin(headFade * Math.PI) * 0.04);
 	// umbrella: canopy blooms from the fist, the closed one fades as it opens
@@ -281,25 +397,29 @@
 
 	<Container rotation={lean.current + sway} y={bob} scale={{ x: 1 + squash * 0.6, y: 1 - squash }}>
 		<!-- legs + boots -->
-		<Container x={-38} y={-448} rotation={-legKick}>
+		<Container x={-38} y={-448} rotation={legKick}>
 			<Sprite key="pip_leg_L" anchor={{ x: 0.5, y: 0 }} />
 			<Sprite key="pip_boot_L" anchor={{ x: 0.6, y: 0.75 }} x={-12} y={400} />
 		</Container>
-		<Container x={38} y={-448} rotation={legKick}>
+		<Container x={38} y={-448} rotation={-legKick}>
 			<Sprite key="pip_leg_R" anchor={{ x: 0.5, y: 0 }} />
 			<Sprite key="pip_boot_R" anchor={{ x: 0.4, y: 0.75 }} x={12} y={400} />
 		</Container>
 
 		<!-- both arms hang BEHIND the torso: their rounded sleeve tops hide under the coat's shoulders -->
 		<!-- crank arm (screen left): turns the camera crank, tips the hat -->
-		<Container x={-SHOULDER_X} y={shoulderY} rotation={armCrank.current + crankSwing}>
-			<Sprite key="pip_arm_L" anchor={{ x: 0.5, y: 0.04 }} />
+		<Container x={-SHOULDER_X} y={shoulderY} rotation={armL.a1}>
+			<Container x={U_L.x} y={U_L.y} rotation={armL.a2}>
+				<Sprite key="pip_arm_L_fore" anchor={ELBOW_ANCHOR_L} />
+			</Container>
+			<Sprite key="pip_arm_L_upper" anchor={{ x: 0.5, y: 0.04 }} />
 		</Container>
 
 		<!-- umbrella arm (screen right): umbrella behind the fist, crook in the hand -->
-		<Container x={SHOULDER_X} y={shoulderY} rotation={armUmbrella.current}>
-			{#if openA > 0.01}
-				<!-- held aloft: canopy kept upright whatever the arm angle -->
+		<Container x={SHOULDER_X} y={shoulderY} rotation={armR.a1}>
+			<Container x={U_R.x} y={U_R.y} rotation={armR.a2}>
+				<!-- held aloft: canopy kept upright whatever the arm angle; both
+				     umbrellas stay mounted (see the head slots) and cross-fade -->
 				<Sprite
 					key="pip_umbrella_open"
 					anchor={UMBRELLA_OPEN_HANDLE}
@@ -307,22 +427,23 @@
 					y={GRIP.y}
 					scale={0.55 * Math.max(0, 0.35 + 0.65 * openAmount.current)}
 					alpha={openA}
-					rotation={-armUmbrella.current - lean.current + 0.15 + Math.sin(time * 4.5) * 0.08 * openA}
+					rotation={-armR.a1 - armR.a2 - lean.current + 0.15 + Math.sin(time * 4.5) * 0.08 * openA}
+					visible={openA > 0.01}
 				/>
-			{/if}
-			{#if openA < 0.99}
-				<Sprite key="pip_umbrella" anchor={UMBRELLA_HANDLE} x={GRIP.x} y={GRIP.y} rotation={swing} alpha={1 - openA} />
-			{/if}
-			<Sprite key="pip_arm_R_grip" anchor={{ x: 0.5, y: 0.04 }} />
+				<Sprite key="pip_umbrella" anchor={UMBRELLA_HANDLE} x={GRIP.x} y={GRIP.y} rotation={swing} alpha={1 - openA} visible={openA < 0.99} />
+				<Sprite key="pip_arm_R_grip_fore" anchor={ELBOW_ANCHOR_R} />
+			</Container>
+			<Sprite key="pip_arm_R_grip_upper" anchor={{ x: 0.5, y: 0.04 }} />
 		</Container>
 		<Sprite key="pip_torso" anchor={{ x: 0.5, y: 0 }} y={-700} scale={{ x: 1, y: 1 + breathe }} />
 
 		<!-- head in front of the torso, chin tucked into the collar (the torso piece has an empty collar) -->
 		<Container x={0} y={NECK_Y} rotation={headTilt}>
-			{#if prevHead}
-				<Sprite key={HEADS[prevHead]} anchor={{ x: 0.5, y: 0.97 }} scale={HEAD_SCALE * headPop} alpha={1 - headFade} />
-			{/if}
-			<Sprite key={HEADS[head]} anchor={{ x: 0.5, y: 0.97 }} scale={HEAD_SCALE * headPop} alpha={headFade} />
+			<!-- both head slots stay mounted: pixi-svelte appends a sprite mounted
+			     later by an {#if} on top of its siblings, which drew the
+			     cross-faded head over the moustache and the hat -->
+			<Sprite key={HEADS[prevHead ?? head]} anchor={{ x: 0.5, y: 0.97 }} scale={HEAD_SCALE * headPop} alpha={prevHead ? 1 - headFade : 0} />
+			<Sprite key={HEADS[head]} anchor={{ x: 0.5, y: 0.97 }} scale={HEAD_SCALE * headPop} alpha={prevHead ? headFade : 1} />
 			<!-- expression heads are drawn without moustache so it can twitch on its own -->
 			<Sprite key="pip_moustache" anchor={{ x: 0.5, y: 0.3 }} y={-62} rotation={moustacheRot} scale={0.95} />
 
@@ -330,9 +451,9 @@
 			<Sprite
 				key="pip_hat"
 				anchor={{ x: 0.5, y: 0.88 }}
-				y={-142 - hatLift.current}
+				y={hatY}
 				scale={0.46}
-				rotation={hatTilt.current}
+				rotation={hatRot}
 			/>
 		</Container>
 

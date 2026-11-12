@@ -67,7 +67,7 @@
 	/>
 {/if}
 
-{#if SPECIAL_LABELS[props.rawSymbol.name] && !props.rawSymbol.multiplier}
+{#if SPECIAL_LABELS[props.rawSymbol.name] && !((props.rawSymbol.multiplier ?? 0) > 1)}
 	<!-- WILD / SCATTER written in code on a blank Gemini ribbon (no text baked
 	     into the art, so it stays translatable); sym_ribbon.png is ~4:1 -->
 	<Container x={props.x} y={(props.y ?? 0) + SYMBOL_SIZE * 0.4}>
@@ -80,7 +80,8 @@
 	</Container>
 {/if}
 
-{#if props.rawSymbol.multiplier}
+{#if (props.rawSymbol.multiplier ?? 0) > 1}
+	<!-- a x1 plaque says nothing: those Wilds keep their WILD ribbon -->
 	<!-- small plaque on the hat's brim; badge_mult.png is a square canvas
 	     whose plaque fills ~64% x 35% of it -->
 	<NumberPopSprite x={props.x} y={(props.y ?? 0) + SYMBOL_SIZE * 0.36}>

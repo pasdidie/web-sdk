@@ -30,23 +30,57 @@ export const getHaloTexture = () => {
 };
 
 // Beam cone pointing right, apex at the left-middle edge (anchor { x: 0, y: 0.5 }).
+// Built per pixel: the cone's edges are feathered and its far end dissolves,
+// so it reads as projector light in a dusty room, not as a lit trapezoid
+// (the old filled path + 6px blur kept hard top / bottom / end edges).
 export const getBeamTexture = () => {
 	if (cache.beam) return cache.beam;
 	const width = 256;
 	const height = 160;
 	const { element, ctx } = canvas(width, height);
-	const gradient = ctx.createLinearGradient(0, 0, width, 0);
-	gradient.addColorStop(0, `rgba(${CREAM}, 0.75)`);
-	gradient.addColorStop(0.5, `rgba(${CREAM}, 0.25)`);
+	const image = ctx.createImageData(width, height);
+	const [r, g, b] = CREAM.split(',').map((v) => Number(v));
+	const smooth = (e0: number, e1: number, v: number) => {
+		const t = Math.min(1, Math.max(0, (v - e0) / (e1 - e0)));
+		return t * t * (3 - 2 * t);
+	};
+	for (let x = 0; x < width; x++) {
+		const u = x / width;
+		const halfHeight = 3 + (height / 2 - 6) * u;
+		// bright at the lens, fading out well before the texture's end
+		const along = smooth(0, 0.04, u) * (1 - smooth(0.05, 0.95, u)) ** 1.2;
+		for (let y = 0; y < height; y++) {
+			const d = Math.abs(y + 0.5 - height / 2) / halfHeight;
+			const across = 1 - smooth(0.35, 1, d); // feathered sides
+			const core = 1 - smooth(0, 0.35, d); // a brighter axis
+			const alpha = along * (across * 0.55 + core * 0.25);
+			const i = (y * width + x) * 4;
+			image.data[i] = r;
+			image.data[i + 1] = g;
+			image.data[i + 2] = b;
+			image.data[i + 3] = Math.round(Math.min(1, alpha) * 255);
+		}
+	}
+	ctx.putImageData(image, 0, 0);
+	return (cache.beam = Texture.from(element));
+};
+
+// Soft vertical pool of light for one reel (anticipation): an elliptical
+// radial falloff with no edge at all, so it never reads as a lit rectangle.
+let columnGlow: Texture | undefined;
+export const getColumnGlowTexture = () => {
+	if (columnGlow) return columnGlow;
+	const width = 128;
+	const height = 512;
+	const { element, ctx } = canvas(width, height);
+	ctx.translate(width / 2, height / 2);
+	ctx.scale(1, height / width);
+	const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, width / 2);
+	gradient.addColorStop(0, `rgba(${CREAM}, 0.55)`);
+	gradient.addColorStop(0.45, `rgba(${CREAM}, 0.22)`);
+	gradient.addColorStop(0.8, `rgba(${CREAM}, 0.05)`);
 	gradient.addColorStop(1, `rgba(${CREAM}, 0)`);
 	ctx.fillStyle = gradient;
-	ctx.beginPath();
-	ctx.moveTo(0, height / 2 - 4);
-	ctx.lineTo(width, 0);
-	ctx.lineTo(width, height);
-	ctx.lineTo(0, height / 2 + 4);
-	ctx.closePath();
-	ctx.filter = 'blur(6px)';
-	ctx.fill();
-	return (cache.beam = Texture.from(element));
+	ctx.fillRect(-width / 2, -width / 2, width, width);
+	return (columnGlow = Texture.from(element));
 };

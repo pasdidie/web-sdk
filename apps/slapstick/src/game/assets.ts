@@ -328,6 +328,11 @@ export default {
 	pip_arm_L: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/arm_L.png', import.meta.url).href },
 	pip_arm_R: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/arm_R.png', import.meta.url).href },
 	pip_arm_R_grip: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/arm_R_grip.png', import.meta.url).href },
+	// two-piece arms (tools/assets/compose_rig.py split_arm)
+	pip_arm_L_upper: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/arm_L_upper.png', import.meta.url).href },
+	pip_arm_L_fore: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/arm_L_fore.png', import.meta.url).href },
+	pip_arm_R_grip_upper: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/arm_R_grip_upper.png', import.meta.url).href },
+	pip_arm_R_grip_fore: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/arm_R_grip_fore.png', import.meta.url).href },
 	pip_arm_R_lower: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/arm_R_lower.png', import.meta.url).href },
 	pip_arm_R_upper: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/arm_R_upper.png', import.meta.url).href },
 	pip_boot_L: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/boot_L.png', import.meta.url).href },
