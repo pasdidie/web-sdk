@@ -55,9 +55,9 @@
 					{#snippet children({ sizes })}
 						<Text
 							anchor={{ x: 0.5, y: 1 }}
-							y={-sizes.width * (isBigWin ? 0.18 : 0.12)}
+							y={-sizes.width * 0.125}
 							text={isBigWin ? 'FREE SPINS COMPLETE' : 'WIN'}
-							style={silverText(sizes.width * 0.065)}
+							style={silverText(sizes.width * (isBigWin ? 0.052 : 0.065))}
 						/>
 
 						<NumberPopSprite>

@@ -1,7 +1,7 @@
 import _ from 'lodash';
 
 import { recordBookEvent, checkIsMultipleRevealEvents, type BookEventHandlerMap } from 'utils-book';
-import { stateBet, stateUi } from 'state-shared';
+import { stateBet, stateBetDerived, stateUi, stateUrlDerived } from 'state-shared';
 import { sequence } from 'utils-shared/sequence';
 
 import { eventEmitter } from './eventEmitter';
@@ -205,7 +205,11 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		if (winLevelData?.type === 'big') eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 	},
 	finalWin: async (bookEvent: BookEventOfType<'finalWin'>) => {
-		// Do nothing
+		// A bought round (Matinee / Premiere) is over: go back to the base
+		// game, so the bar shows the spin amount again (not the bonus price)
+		// and autoplay is available. The SDK only did this on the next press.
+		// Not in a replay: the replay keeps showing the real cost (guideline 174).
+		if (!stateUrlDerived.replay() && stateBetDerived.activeBetMode()?.type === 'buy') stateBet.activeBetModeKey = 'BASE';
 	},
 	// v2: base game pie gag. Pip winds up and throws; PieGag.svelte flies one
 	// pie per cell, splats it and swaps the cell to a Wild on impact.

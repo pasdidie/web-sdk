@@ -62,6 +62,12 @@ const bonusTiers: BonusTier[] = [
 	},
 ];
 
+// Bet ticker label while a costed mode is active (a replay of a bought
+// round, Double Chance on): the applied multiplier next to the cost it
+// produces, e.g. "BET 55×" over $55.00 (guideline: replay UI shows the bet
+// cost and the applied multiplier).
+const costLabel = (cost: number) => `${social ? 'SPIN' : 'BET'} ${cost}×`;
+
 export const betModeMeta: BetModeMeta = {
 	base: {
 		mode: 'base',
@@ -95,7 +101,7 @@ export const betModeMeta: BetModeMeta = {
 				: `Double Chance: free spins trigger twice as often, for ${config.betModes.ante.cost}× the bet. Stays on until you switch it off.`,
 			description: 'Free spins twice as likely.',
 			button: social ? 'ON' : 'ACTIVATE',
-			betAmountLabel: '',
+			betAmountLabel: costLabel(config.betModes.ante.cost),
 			tickerIdle: 'DOUBLE CHANCE ON',
 			tickerSpin: 'DOUBLE CHANCE ON',
 		},
@@ -116,6 +122,7 @@ export const betModeMeta: BetModeMeta = {
 					dialog: social ? tier.dialogSocial : tier.dialog,
 					description: tier.description,
 					button: social ? 'GET BONUS' : 'BUY',
+					betAmountLabel: costLabel(config.betModes[tier.mode].cost),
 					tickerIdle: '',
 					tickerSpin: 'GOOD LUCK',
 				},

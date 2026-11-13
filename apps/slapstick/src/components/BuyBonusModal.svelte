@@ -93,6 +93,27 @@
 	};
 	const back = () => (stateModal.modal = { name: 'buyBonus' });
 
+	// The whole panel always shows at once: laid out at its natural size, then
+	// scaled down to fit the viewport (Stake's player iframe is short; the
+	// panel used to scroll and hide Double Chance and the amount stepper).
+	const fitToViewport = (node: HTMLElement) => {
+		const MARGIN = 12;
+		const update = () => {
+			const k = Math.min(1, (window.innerHeight - MARGIN) / node.offsetHeight, (window.innerWidth - MARGIN) / node.offsetWidth);
+			node.style.transform = k < 1 ? `scale(${k})` : '';
+		};
+		const observer = new ResizeObserver(update);
+		observer.observe(node);
+		window.addEventListener('resize', update);
+		update();
+		return {
+			destroy() {
+				observer.disconnect();
+				window.removeEventListener('resize', update);
+			},
+		};
+	};
+
 	const L = {
 		title: () => (social() ? t('BONUS GAMES') : t('BONUS BUY')),
 		buy: (m: BetModeData) => (social() ? t('PLAY') : t(m.text.button || 'BUY')),
@@ -113,6 +134,7 @@
 
 		{#if open}
 			<OnHotkey hotkey="Escape" onpress={close} />
+			<div class="fit" use:fitToViewport>
 			<section class="panel" style="--frame: url({panelArt.frame})" in:scale={{ start: 0.94, duration: 260, easing: cubicOut }}>
 				<button class="x" aria-label="close" onclick={close}>×</button>
 
@@ -149,7 +171,7 @@
 						<img class="ante-art" src={bonusArt.ante} alt="" />
 						<div class="ante-text">
 							<h3>{ante.text.title}</h3>
-							<p>{ante.text.description} · {times(ante.costMultiplier)} {L.perSpin()} ({money(cost(ante))})</p>
+							<p>{(ante.text.description ?? '').replace(/\.\s*$/, '')} · {times(ante.costMultiplier)} {L.perSpin()} ({money(cost(ante))})</p>
 						</div>
 						<button
 							class="switch"
@@ -173,10 +195,12 @@
 					<button class="step" aria-label="+" disabled={higher === undefined} onclick={() => step(higher)}>+</button>
 				</footer>
 			</section>
+			</div>
 		{/if}
 
 		{#if confirming && selected}
 			<OnHotkey hotkey="Escape" onpress={back} />
+			<div class="fit" use:fitToViewport>
 			<section class="panel confirm" style="--frame: url({panelArt.frame})" in:scale={{ start: 0.94, duration: 220, easing: cubicOut }}>
 				<header>
 					<span class="rule"></span>
@@ -196,6 +220,7 @@
 					<button class="buy" data-test="confirm-button" disabled={!affordable(selected)} onclick={confirm}>{L.confirm()}</button>
 				</div>
 			</section>
+			</div>
 		{/if}
 	</div>
 {/if}
@@ -232,14 +257,21 @@
 	}
 
 	/* ---------------------------------------------------------- panel */
+	.fit {
+		position: relative;
+		flex: none;
+		display: flex;
+		justify-content: center;
+		width: min(980px, 100vw);
+		transform-origin: 50% 50%;
+	}
+	.fit:has(.confirm) {
+		width: min(620px, 100vw);
+	}
 	.panel {
 		position: relative;
 		box-sizing: border-box;
-		width: min(980px, 100%);
-		max-height: calc(100vh - 20px);
-		max-height: calc(100dvh - 20px);
-		overflow-y: auto;
-		overscroll-behavior: contain;
+		width: 100%;
 		border-style: solid;
 		border-width: 72px;
 		border-image: var(--frame) 200 fill / 72px stretch;
@@ -252,9 +284,6 @@
 		filter: drop-shadow(0 26px 44px rgba(0, 0, 0, 0.8));
 		scrollbar-width: thin;
 		scrollbar-color: #cfcabf transparent;
-	}
-	.panel.confirm {
-		width: min(620px, 100%);
 	}
 	.x {
 		position: absolute;
@@ -628,7 +657,8 @@
 			font-size: 22px;
 		}
 		header {
-			padding: 0 26px;
+			/* room for the close button on the right */
+			padding: 0 44px 0 26px;
 		}
 		.tiles {
 			grid-template-columns: 1fr;

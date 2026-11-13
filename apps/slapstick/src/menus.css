@@ -530,6 +530,26 @@
 	color: #0b0b0a;
 }
 
+/* Short viewports (Stake's player iframe is ~520px tall): a thinner frame,
+   compact title bar, panel nearly full height, so the body keeps most of
+   the room instead of a thin strip between a 72px frame and the title. */
+@media (max-height: 640px) {
+	:root .sk-panel,
+	:root .ui-popup-standard-content-wrap:has(input.range),
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) {
+		border-width: 40px;
+		border-image-width: 40px;
+	}
+	:root .sk-panel {
+		height: calc(100vh - 12px);
+		height: calc(100dvh - 12px);
+	}
+	:root .sk-panel-head { padding: 0 2.2rem 0.4rem; }
+	:root .sk-panel-head h1 { font-size: 1.35rem; }
+	:root .sk-panel-body { padding-top: 0.6rem; font-size: 0.92rem; }
+	:root .sk-panel-body h2.sk-section { margin: 1.1rem 0 0.6rem; font-size: 1.1rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
 	:root .sk-panel,
 	:root .sk-pay-card,
