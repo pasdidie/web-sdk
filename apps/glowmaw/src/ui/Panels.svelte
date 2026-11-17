@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isSocial } from '../game/text';
 	/**
 	 * Bespoke HTML panels in the GLOWMAW look: buy feature (with cost
 	 * confirmation, Engine [31]), autoplay setup (confirmation, [104]), bet
@@ -28,7 +29,7 @@
 	import { assetUrl } from './assetUrl';
 
 	const { eventEmitter } = getContextEventEmitter<any>();
-	const social = $derived(stateUrlDerived.social());
+	const social = $derived(isSocial());
 	const W = (bet: string, play: string) => (social ? play : bet);
 
 	const close = () => {
@@ -256,11 +257,11 @@
 						<h4>LURE BAIT</h4>
 						<p>Turn on Lure Bait to {W('bet', 'play')} 1.25× your {W('bet', 'play')} per spin for about double the chance to trigger Feeding Frenzy. Wins are calculated on the base {W('bet', 'play')}.</p>
 						<h4>{W('BUY FEATURE', 'GET FEATURE')}</h4>
-						<p><b>Feeding Frenzy</b>: {config.betModes.bonus.cost}× the {W('bet', 'play')}, starts the free spins straight away (12, 15 or 20 spins). <b>Super Frenzy</b>: {config.betModes.super.cost}× the {W('bet', 'play')}, same free spins with the Lure starting at ×25. A confirmation showing the cost is always displayed first.</p>
+						<p><b>Feeding Frenzy</b>: {config.betModes.bonus.cost}× the {W('bet', 'play')}, starts the free spins straight away (12, 15 or 20 spins). <b>Super Frenzy</b>: {config.betModes.super.cost}× the {W('bet', 'play')}, same free spins with the Lure starting at ×25. {W('A confirmation showing the cost is always displayed first.', 'A confirmation is always shown first.')}</p>
 					{:else if tab === 'rules'}
 						<h4>RETURN TO PLAYER AND MAX WIN</h4>
 						<table>
-							<thead><tr><th>Mode</th><th>{W('Cost', 'Price')}</th><th>RTP</th><th>Max win</th></tr></thead>
+							<thead><tr><th>Mode</th><th>{W('Cost', 'Play ×')}</th><th>RTP</th><th>Max win</th></tr></thead>
 							<tbody>
 								{#each modes as m}
 									<tr><td>{m.name}</td><td>{m.cost}×</td><td>{pct(config.betModes[m.key].rtp)}</td><td>{config.betModes[m.key].max_win.toLocaleString('en-US')}×</td></tr>
@@ -288,7 +289,7 @@
 								<tr><td>AUTOPLAY</td><td>Opens the autoplay setup (number of spins and stop limits); press again to stop autoplay.</td></tr>
 								<tr><td>TURBO</td><td>Faster reels and animations.</td></tr>
 								<tr><td>LURE BAIT</td><td>Toggles the 1.25× mode with about double free-spin chance.</td></tr>
-								<tr><td>{W('BUY', 'GET')} FEATURE</td><td>Opens the feature menu; a cost confirmation is always shown.</td></tr>
+								<tr><td>{W('BUY', 'GET')} FEATURE</td><td>Opens the feature menu; {W('a cost confirmation', 'a confirmation')} is always shown.</td></tr>
 								<tr><td>SOUND</td><td>Mutes or restores all sound and music.</td></tr>
 								<tr><td>MENU</td><td>Settings: volume of music and effects, turbo, reduce motion, game info.</td></tr>
 								<tr><td>INFO</td><td>This game information.</td></tr>
@@ -319,6 +320,9 @@
 		position: relative;
 		width: min(92vw, 820px);
 		max-height: 90vh;
+		/* tiny popout views (Popout S ~400x225): panels must scroll instead of clipping their buttons */
+		overflow-y: auto;
+		overscroll-behavior: contain;
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
@@ -433,6 +437,10 @@
 		.panel.wide { height: 96vh; }
 		.buy-art { aspect-ratio: 16 / 6; }
 		.cta, .ghost { padding: 9px; }
+		/* very short views: both feature cards side by side, text only, so prices and buttons stay visible */
+		.buy-grid { grid-template-columns: 1fr 1fr; }
+		.buy-card { display: block; text-align: center; }
+		.buy-art, .buy-card p { display: none; }
 	}
 	@keyframes fade { from { opacity: 0; } }
 	@keyframes pop { from { transform: scale(0.85); opacity: 0; } }

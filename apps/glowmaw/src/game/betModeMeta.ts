@@ -1,8 +1,9 @@
-import { stateUrlDerived, type BetModeMeta } from 'state-shared';
+import { isSocial } from './text';
+import { type BetModeMeta } from 'state-shared';
 
 import config from './config';
 
-const social = () => stateUrlDerived.social();
+const social = () => isSocial();
 const EMPTY_ASSETS = { icon: '', volatility: '', button: '', dialogImage: '', dialogVolatility: '' };
 const text = (title: string, dialog: string, button = '') => ({ title, dialog, button, betAmountLabel: '', tickerIdle: '', tickerSpin: '', description: dialog });
 

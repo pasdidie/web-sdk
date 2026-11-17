@@ -11,7 +11,7 @@
 	import { getContext } from '../game/context';
 	import { sceneRef } from '../game/sceneRef';
 	import { formatCurrency, bookToCurrency, formatBook } from '../game/format';
-	import { t } from '../game/text';
+	import { t, isSocial as socialText } from '../game/text';
 	import { stateUiGame } from '../game/stateUiGame.svelte';
 	import config from '../game/config';
 	import { Scene } from '../scene/Scene';
@@ -115,7 +115,7 @@
 			layout: scene!.layoutType,
 			balance: formatCurrency(stateBet.balanceAmount),
 			bet: isReplay() ? formatCurrency(stateBet.betAmount * replayCost()) : formatCurrency(stateUiGame.anteOn ? cost : stateBet.betAmount),
-			betLabel: isReplay() ? (replayCost() > 1 ? `REAL COST · ${replayCost()}×` : t.bet()) : t.bet(),
+			betLabel: isReplay() ? (replayCost() > 1 ? `${socialText() ? 'TOTAL PLAY' : 'REAL COST'} · ${replayCost()}×` : t.bet()) : t.bet(),
 			win: formatBook(stateBet.winBookEventAmount),
 			idle: isIdle,
 			canBet: stateBetDerived.isBetCostAvailable(),
@@ -135,7 +135,7 @@
 			minBet: stateBet.betAmount <= min + 1e-9,
 			maxBet: stateBet.betAmount >= max - 1e-9,
 			message: isReplay()
-				? `REPLAY · ${t.bet()} ${formatCurrency(stateBet.betAmount)}${replayCost() > 1 ? ` · REAL COST ${formatCurrency(stateBet.betAmount * replayCost())}` : ''}`
+				? `REPLAY · ${t.bet()} ${formatCurrency(stateBet.betAmount)}${replayCost() > 1 ? ` · ${socialText() ? 'TOTAL PLAY' : 'REAL COST'} ${formatCurrency(stateBet.betAmount * replayCost())}` : ''}`
 				: stateUiGame.message,
 			replay: isReplay(),
 			freeSpins: scene!.inFreeSpins,

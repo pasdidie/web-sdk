@@ -1,7 +1,7 @@
 import { stateBet } from 'state-shared';
 import { numberToCurrencyString, bookEventAmountToNormalisedAmount } from 'utils-shared/amount';
 
-const SOCIAL_CODES: Record<string, string> = { XSC: 'SC', XGC: 'GC', XEC: 'SC' };
+const SOCIAL_CODES: Record<string, string> = { XSC: 'SC', XGC: 'GC', XEC: 'EC' };
 
 /** Currency text. Social coins read "10.00 SC" (code after the amount, Engine [78]). */
 export const formatCurrency = (v: number) => {

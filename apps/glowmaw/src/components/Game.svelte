@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { App } from 'pixi-svelte';
 	import { EnablePixiExtension } from 'components-pixi';
-	import { stateBet } from 'state-shared';
+	import { stateBet, stateConfig } from 'state-shared';
 
 	import { getContext } from '../game/context';
 	import { stateUiGame } from '../game/stateUiGame.svelte';
@@ -27,6 +27,7 @@
 		const onKey = (e: KeyboardEvent) => {
 			if (e.code !== 'Space') return;
 			e.preventDefault();
+			if (stateConfig.jurisdiction?.disabledSpacebar) return;
 			if (e.repeat || !stateUiGame.started || stateUiGame.modal) return;
 			stateUiGame.spin();
 		};

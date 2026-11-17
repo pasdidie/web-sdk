@@ -1,7 +1,9 @@
-import { stateUrlDerived } from 'state-shared';
+import { stateUrlDerived, stateConfig } from 'state-shared';
 
 /** Player-facing strings, with the Stake.US social wording when social=true. */
-const S = () => stateUrlDerived.social();
+// social wording when the URL says so OR the RGS jurisdiction flags a social casino
+const S = () => stateUrlDerived.social() || !!stateConfig.jurisdiction?.socialCasino;
+export const isSocial = S;
 export const t = {
 	bet: () => (S() ? 'PLAY' : 'BET'),
 	balance: () => 'BALANCE',
