@@ -3,7 +3,7 @@ import * as PIXI from 'pixi.js';
 import { anim, ease, clamp, rand } from './anim';
 import { ParticleSystem } from './particles';
 import { COLORS } from './theme';
-import { fx, tex, hasArt } from './textures';
+import { fx, tex, hasArt, symbolAnim } from './textures';
 
 /**
  * Maw, the anglerfish: one illustration rendered as a deformable mesh, driven like a puppet.
@@ -49,6 +49,8 @@ export type Rig = {
 	tailStart: number;
 	tailU: number;
 	hit: { x: number; y: number; rx: number; ry: number }; // px, relative to the pivot
+	/** fish bounding box in the canvas (px): authored clips are registered onto it via their `ref` box */
+	bbox: { x: number; y: number; w: number; h: number } | null;
 	stalkW: W2;
 	dorsalW: W2;
 	ventralW: W2;
@@ -82,6 +84,7 @@ const RIG_V1: Rig = {
 	tailStart: 0.72,
 	tailU: 0.8,
 	hit: { x: -84, y: 22, rx: 476, ry: 263 },
+	bbox: null, // clips are drawn from the v2 art, they don't match this one
 	stalkW: (u, v) => Math.max(smooth(0.29, 0.15, v), smooth(0.2, 0.12, u) * smooth(0.5, 0.42, v)) * smooth(0.35, 0.105, u),
 	dorsalW: (u, v) => smooth(0.34, 0.12, v) * smooth(0.42, 0.48, u) * smooth(0.8, 0.72, u),
 	ventralW: (u, v) => smooth(0.62, 0.8, v) * smooth(0.6, 0.66, u) * smooth(0.8, 0.74, u),
@@ -115,6 +118,7 @@ const RIG_V2: Rig = {
 	tailStart: 0.72,
 	tailU: 0.77,
 	hit: { x: -33, y: 37, rx: 375, ry: 262 },
+	bbox: { x: 196, y: 77, w: 1074, h: 613 },
 	// stalk: arc above the head (v < 0.22) + the hanging part left of the snout; 0 at the stalk base
 	stalkW: (u, v) => Math.max(smooth(0.25, 0.15, v), smooth(0.235, 0.2, u) * smooth(0.56, 0.5, v)) * smooth(0.37, 0.3, u),
 	// main dorsal (u .44-.61, v < .29) + rear dorsal (u .64-.72, v .29-.40)
@@ -156,6 +160,14 @@ export class Mascot {
 	private fin = new PIXI.Sprite();
 	private irisPatch = new PIXI.Graphics();
 	private finPhase = 0;
+	/** everything procedural (mesh, fin, face, lure glow); hidden while an authored clip plays */
+	private rigLayer = new PIXI.Container();
+	private clip = new PIXI.Sprite();
+	private clipFrames: PIXI.Texture[] | null = null;
+	private clipT = -1; // ms into the clip, -1 = none
+	private clipFps = 10;
+	private clipFade = -1; // ms into the crossfade back to the rig, -1 = none
+	private clipDone: (() => void) | null = null;
 	private lastDt = 16;
 	private base!: Float32Array;
 	private VX = 44;
@@ -231,7 +243,9 @@ export class Mascot {
 		this.bulbCore.tint = 0xfff0c0;
 		this.eyeGlow.tint = COLORS.cyan;
 		this.glint.tint = 0xffffff;
-		this.body.addChild(this.mesh, this.fin, this.irisPatch, this.eyeGlow, this.pupil, this.glint, this.lid, this.bulbGlow, this.bulbCore);
+		this.rigLayer.addChild(this.mesh, this.fin, this.irisPatch, this.eyeGlow, this.pupil, this.glint, this.lid, this.bulbGlow, this.bulbCore);
+		this.clip.visible = false;
+		this.body.addChild(this.rigLayer, this.clip);
 		this.applyRig();
 		this.root.addChild(this.body, this.sparks.container);
 		// interaction: hover notice, tap reactions, gaze follows the pointer. The hit area is the body
@@ -300,10 +314,10 @@ export class Mascot {
 	refreshArt() {
 		const texture = this.pickArt();
 		if (texture === this.mesh.texture) return;
-		this.body.removeChild(this.mesh);
+		this.rigLayer.removeChild(this.mesh);
 		this.mesh.destroy();
 		this.mesh = new PIXI.MeshPlane({ texture, verticesX: this.VX, verticesY: this.VY });
-		this.body.addChildAt(this.mesh, 0);
+		this.rigLayer.addChildAt(this.mesh, 0);
 		this.captureBase();
 		this.applyRig();
 		this.setHeight(this.height);
@@ -486,6 +500,13 @@ export class Mascot {
 		this.bubbles(12, 1.4);
 		this.later(1100, () => this.relax());
 	}
+	/** body push toward the grid while a clip carries the face (springs only, no jaw / lure change) */
+	lungeKick() {
+		this.ox.v -= 380;
+		this.tilt.v -= 1.2;
+		this.sx.v += 1.0;
+		this.later(900, () => this.relax());
+	}
 	/** big-win tier i (0 = big .. 4 = max): escalating celebration */
 	celebrate(tier: number) {
 		const a = 0.7 + tier * 0.25;
@@ -513,6 +534,82 @@ export class Mascot {
 			this.eyeWideTarget = 1;
 			this.oy.v -= 120;
 			this.later(400, () => (this.eyeWideTarget = 0));
+		}
+	}
+
+	// --- authored clips ----------------------------------------------------------
+	/**
+	 * Swap the rig for an authored clip (Veo video cut into a sprite sheet, `anim_maw_<name>`) drawn in
+	 * the same `body` container, so the springs (tilt / squash / offsets) still move it. The clip's
+	 * `ref` box (fish bbox in its first frame) is mapped onto the rig art's fish bbox: frame 0 lands
+	 * on the rest pose (120 ms crossfade in). At the end it crossfades back to the rig (150 ms). Resolves when the
+	 * clip has finished (or at once when the clip / matching art is missing). Ignored while one plays.
+	 */
+	playClip(name = 'roar', speed = 1.2): Promise<void> {
+		const bb = this.rig.bbox;
+		const a = bb ? symbolAnim('maw', name) : null;
+		if (!a || !bb || this.reduced) return Promise.resolve();
+		if (this.clipT >= 0) return Promise.resolve();
+		const [rx, ry, rw, rh] = a.meta.ref;
+		const sx = bb.w / rw;
+		const sy = bb.h / rh;
+		this.clipFrames = a.frames;
+		this.clipFps = a.meta.fps * speed;
+		this.clip.texture = a.frames[0];
+		this.clip.anchor.set(0);
+		this.clip.scale.set(sx, sy);
+		// canvas px -> body space is (px - mesh pivot); the clip's ref corner lands on the bbox corner
+		this.clip.position.set(bb.x - rx * sx - this.mesh.pivot.x, bb.y - ry * sy - this.mesh.pivot.y);
+		// the video's first frame is a separate render of the same pose (lure a bit lower, unlit):
+		// a 120 ms crossfade hides the pop instead of a hard cut
+		this.clip.alpha = 0;
+		this.clip.visible = true;
+		this.clipT = 0;
+		this.clipFade = -1;
+		this.busy(a.frames.length * (1000 / this.clipFps) + 400);
+		return new Promise((ok) => (this.clipDone = ok));
+	}
+
+	/** cut the clip at once (scene change behind the transition veil) */
+	stopClip() {
+		if (this.clipT < 0 && this.clipFade < 0) return;
+		this.clipT = -1;
+		this.clipFade = -1;
+		this.clip.visible = false;
+		this.rigLayer.alpha = 1;
+		this.clipDone?.();
+		this.clipDone = null;
+	}
+
+	get clipPlaying() {
+		return this.clipT >= 0;
+	}
+
+	private updateClip(dt: number) {
+		if (this.clipT >= 0 && this.clipFrames) {
+			this.clipT += dt;
+			const n = this.clipFrames.length;
+			const f = Math.floor((this.clipT / 1000) * this.clipFps);
+			const kin = Math.min(1, this.clipT / 120);
+			this.clip.alpha = kin;
+			this.rigLayer.alpha = 1 - kin;
+			if (f >= n - 1) {
+				this.clip.texture = this.clipFrames[n - 1];
+				this.clipT = -1;
+				this.clipFade = 0;
+			} else this.clip.texture = this.clipFrames[f];
+		}
+		if (this.clipFade >= 0) {
+			this.clipFade += dt;
+			const k = Math.min(1, this.clipFade / 150);
+			this.clip.alpha = 1 - k;
+			this.rigLayer.alpha = k;
+			if (k >= 1) {
+				this.clipFade = -1;
+				this.clip.visible = false;
+				this.clipDone?.();
+				this.clipDone = null;
+			}
 		}
 	}
 
@@ -713,6 +810,7 @@ export class Mascot {
 		this.lureX += (this.lureV * dt) / 1000;
 		this.flareLevel = Math.max(0, this.flareLevel - dt * 0.0012);
 
+		this.updateClip(dt);
 		this.deform(t, amp);
 		this.face(t, amp, dt);
 

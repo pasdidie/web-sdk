@@ -171,6 +171,8 @@ export class Scene {
 			shake: (a, ms) => this.shake(a, ms),
 			onTier: (i) => {
 				this.mascot.celebrate(i);
+				// from MEGA up Maw roars for real (authored clip; ignored while one is playing)
+				if (i >= 2) void this.mascot.playClip('roar', 1.2);
 				this.bg.erupt(1 + i * 0.5);
 			},
 			flash: (c) => this.flash(c, 0.35),
@@ -542,12 +544,19 @@ export class Scene {
 		const dx = (this.place.board.x - p.x) * 0.2;
 		const dy = (this.place.board.y - p.y) * 0.12;
 		this.mascot.excitement = 1;
-		// rear back (mouth shut, lure blazing), then lunge with the jaws wide
-		this.mascot.rearBack();
+		const turbo = this.hooks.turbo();
 		this.hooks.sfx('sfx_maw_open');
-		await sleep(this.hooks.turbo() ? 140 : 300);
-		this.mascot.lungeWide();
-		this.mascot.roar(1100);
+		// authored roar clip (jaws wide, head shake, lure flares into a star); it keeps playing through
+		// the lunge and is cut behind the transition veil (mawSettle). Rig fallback when it's missing.
+		void this.mascot.playClip('roar', turbo ? 1.8 : 1.3);
+		const clip = this.mascot.clipPlaying;
+		if (!clip) this.mascot.rearBack();
+		this.mascot.flare(2);
+		await sleep(turbo ? 160 : 360);
+		if (!clip) {
+			this.mascot.lungeWide();
+			this.mascot.roar(1100);
+		} else this.mascot.lungeKick();
 		this.hooks.sfx('sfx_fs_dive');
 		await anim.tween({ duration: 420, ease: ease.outBack }, (t) => {
 			m.position.set(p.x + dx * t, p.y + dy * t);
@@ -555,9 +564,12 @@ export class Scene {
 		});
 		this.shake(7, 450);
 		this.bg.erupt(1.5);
-		await sleep(480);
+		// hold on the roar peak (the lure star) before the dive
+		await sleep(clip ? (turbo ? 380 : 700) : 480);
 	}
 	private mawSettle() {
+		this.mascot.stopClip();
+		this.mascot.relax();
 		const p = this.place.mascot;
 		this.mascot.root.position.set(p.x, p.y);
 		this.mascot.setHeight(p.h);
