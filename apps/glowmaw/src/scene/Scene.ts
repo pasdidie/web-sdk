@@ -567,6 +567,8 @@ export class Scene {
 		this.superMode = superMode;
 		this.hooks.sfx('sfx_scatter_win');
 		this.board.visible((s) => s.setDim(s.raw.name !== 'S'));
+		// the clams burst open (authored video clip) while they pulse
+		for (const p of ev.positions) this.board.symbolAt(p)?.win(0);
 		// pearls pulse while Maw charges at the grid, jaws wide, and roars
 		await Promise.all([...ev.positions.map((p) => this.board.symbolAt(p)?.pulse(3)), this.mawCharge()]);
 		// softer, tinted flash (a 70 % white flash read as a glitch) leading into the dive
