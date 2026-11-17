@@ -34,7 +34,7 @@
 			"volume": 1
 		},
 		"sfx_btn_general": {
-			"volume": 0.6
+			"volume": 1
 		},
 		"sfx_btn_spin": {
 			"volume": 1
@@ -82,7 +82,7 @@
 			"volume": 1
 		},
 		"sfx_reel_stop": {
-			"volume": 0.8
+			"volume": 1
 		},
 		"sfx_scatter_land": {
 			"volume": 1
@@ -91,10 +91,10 @@
 			"volume": 1
 		},
 		"sfx_spin_start": {
-			"volume": 0.7
+			"volume": 1
 		},
 		"sfx_tumble_land": {
-			"volume": 0.7
+			"volume": 1
 		},
 		"sfx_win_medium": {
 			"volume": 1
@@ -109,138 +109,138 @@
 	"sprite": {
 		"bgm_bigwin": [
 			0,
-			7500.0,
+			20841.1,
 			true
 		],
 		"bgm_freespin": [
-			8500,
-			16271.2,
+			21341,
+			80276.8,
 			true
 		],
 		"bgm_main": [
-			25771,
-			22857.1,
+			102118,
+			90807.7,
 			true
 		],
 		"sfx_anticipation": [
-			49628,
-			3300.0
+			193426,
+			3020.0
 		],
 		"sfx_anticipation_start": [
-			53928,
-			3200.0
+			196946,
+			2259.2
 		],
 		"sfx_bigwin_end": [
-			58128,
-			6400.0
-		],
-		"sfx_bigwin_loop": [
-			65528,
-			2700.0
-		],
-		"sfx_bigwin_start": [
-			69228,
-			5000.0
-		],
-		"sfx_bigwin_tier": [
-			75228,
-			4600.0
-		],
-		"sfx_btn_general": [
-			80828,
-			850.0
-		],
-		"sfx_btn_spin": [
-			82678,
-			1600.0
-		],
-		"sfx_explode": [
-			85278,
-			2000.0
-		],
-		"sfx_fs_dive": [
-			88278,
-			4400.0
-		],
-		"sfx_fs_intro": [
-			93678,
-			6000.0
-		],
-		"sfx_fs_outro": [
-			100678,
-			6000.0
-		],
-		"sfx_fs_retrigger": [
-			107678,
-			3900.0
-		],
-		"sfx_lure_beam": [
-			112578,
-			2200.0
-		],
-		"sfx_maw_chomp": [
-			115778,
-			1700.0
-		],
-		"sfx_maw_gulp": [
-			118478,
-			1550.0
-		],
-		"sfx_maw_open": [
-			121028,
-			2700.0
-		],
-		"sfx_maxwin": [
-			124728,
-			7300.0
-		],
-		"sfx_mult_slam": [
-			133028,
-			3700.0
-		],
-		"sfx_orb_add": [
-			137728,
-			2100.0
-		],
-		"sfx_orb_charge": [
-			140828,
-			2400.0
-		],
-		"sfx_orb_land": [
-			144228,
-			2700.0
-		],
-		"sfx_reel_stop": [
-			147928,
-			1100.0
-		],
-		"sfx_scatter_land": [
-			150028,
-			4400.0
-		],
-		"sfx_scatter_win": [
-			155428,
+			199705,
 			5600.0
 		],
+		"sfx_bigwin_loop": [
+			205805,
+			7500.0
+		],
+		"sfx_bigwin_start": [
+			213805,
+			2088.0
+		],
+		"sfx_bigwin_tier": [
+			216393,
+			1783.7
+		],
+		"sfx_btn_general": [
+			218677,
+			193.2
+		],
+		"sfx_btn_spin": [
+			219370,
+			870.0
+		],
+		"sfx_explode": [
+			220740,
+			1012.2
+		],
+		"sfx_fs_dive": [
+			222252,
+			2250.0
+		],
+		"sfx_fs_intro": [
+			225002,
+			6600.0
+		],
+		"sfx_fs_outro": [
+			232102,
+			4345.1
+		],
+		"sfx_fs_retrigger": [
+			236947,
+			1800.0
+		],
+		"sfx_lure_beam": [
+			239247,
+			1400.0
+		],
+		"sfx_maw_chomp": [
+			241147,
+			1191.3
+		],
+		"sfx_maw_gulp": [
+			242838,
+			721.6
+		],
+		"sfx_maw_open": [
+			244060,
+			3367.0
+		],
+		"sfx_maxwin": [
+			247927,
+			9700.0
+		],
+		"sfx_mult_slam": [
+			258127,
+			2088.0
+		],
+		"sfx_orb_add": [
+			260715,
+			686.4
+		],
+		"sfx_orb_charge": [
+			261901,
+			2300.0
+		],
+		"sfx_orb_land": [
+			264701,
+			540.5
+		],
+		"sfx_reel_stop": [
+			265742,
+			526.8
+		],
+		"sfx_scatter_land": [
+			266769,
+			697.3
+		],
+		"sfx_scatter_win": [
+			267966,
+			1448.2
+		],
 		"sfx_spin_start": [
-			162028,
-			1500.0
+			269914,
+			1300.0
 		],
 		"sfx_tumble_land": [
-			164528,
-			1100.0
+			271714,
+			227.2
 		],
 		"sfx_win_medium": [
-			166628,
-			3400.0
+			272441,
+			1950.0
 		],
 		"sfx_win_small": [
-			171028,
-			2400.0
+			274891,
+			1054.6
 		],
 		"sfx_win_swarm": [
-			174428,
-			3400.0
+			276446,
+			950.0
 		]
 	}
 }
