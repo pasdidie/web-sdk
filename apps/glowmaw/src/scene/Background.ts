@@ -17,6 +17,11 @@ export class Background {
 	private near = new PIXI.Sprite();
 	private shafts: PIXI.Sprite[] = [];
 	private tintLayer = new PIXI.Sprite(fx.softGlow());
+	/** violet glow from above in free spins (with tintLayer: the frenzy colour grade) */
+	private tintTop = new PIXI.Sprite(fx.softGlow());
+	/** parallax drift clock: runs faster in free spins */
+	private drift = 0;
+	private gradeDirty = true;
 	private snow = new ParticleSystem(180);
 	private bubbles = new ParticleSystem(80);
 	private glowFish: { s: PIXI.Container; vx: number; phase: number }[] = [];
@@ -36,6 +41,10 @@ export class Background {
 		this.tintLayer.blendMode = 'add';
 		this.tintLayer.tint = COLORS.magenta;
 		this.tintLayer.alpha = 0;
+		this.tintTop.anchor.set(0.5);
+		this.tintTop.blendMode = 'add';
+		this.tintTop.tint = COLORS.violet;
+		this.tintTop.alpha = 0;
 		this.root.addChild(this.base, this.far);
 		for (let i = 0; i < 4; i++) {
 			const s = new PIXI.Sprite(fx.beam());
@@ -46,7 +55,7 @@ export class Background {
 			this.shafts.push(s);
 			this.root.addChild(s);
 		}
-		this.root.addChild(this.snow.container, this.near, this.bubbles.container, this.tintLayer, this.vignette);
+		this.root.addChild(this.snow.container, this.near, this.bubbles.container, this.tintLayer, this.tintTop, this.vignette);
 		this.vignette.anchor.set(0.5);
 	}
 
@@ -88,6 +97,9 @@ export class Background {
 		this.tintLayer.position.set(w / 2, h * 0.7);
 		this.tintLayer.width = w * 1.6;
 		this.tintLayer.height = h * 1.3;
+		this.tintTop.position.set(w / 2, -h * 0.05);
+		this.tintTop.width = w * 1.4;
+		this.tintTop.height = h * 0.9;
 		this.vignette.position.set(w / 2, h / 2);
 		this.vignette.width = w * 1.15;
 		this.vignette.height = h * 1.15;
@@ -95,8 +107,18 @@ export class Background {
 		for (let i = 0; i < 70; i++) this.spawnSnow(true);
 	}
 
-	setFrenzy(on: boolean) {
+	/** instant: swap the grade at once (used under the dive transition) instead of drifting over ~1 s */
+	setFrenzy(on: boolean, instant = false) {
 		this.frenzyTarget = on ? 1 : 0;
+		if (instant) {
+			this.frenzy = this.frenzyTarget;
+			this.gradeDirty = true;
+		}
+	}
+
+	/** 0 = abyss, 1 = full frenzy grade (animated); the scene tints the frame and tiles from it */
+	get frenzyLevel() {
+		return this.frenzy;
 	}
 
 	/** One-off: vents erupt (free spins trigger, big win). */
@@ -128,12 +150,12 @@ export class Background {
 			count: 1,
 			angle: Math.PI / 2,
 			cone: 0.6,
-			speed: [8, 26],
+			speed: this.frenzy > 0.5 ? [20, 60] : [8, 26],
 			life: [9000, 16000],
 			size: [2, 5],
 			endSizeRatio: 0.7,
-			tint: [0xbfe9ff, 0x9ffcf0, 0xffffff],
-			alpha: 0.55,
+			tint: this.frenzy > 0.5 ? [0xff9be8, 0xc79bff, 0xffffff] : [0xbfe9ff, 0x9ffcf0, 0xffffff],
+			alpha: 0.55 + this.frenzy * 0.2,
 			fadeIn: 0.15,
 		});
 	}
@@ -145,7 +167,7 @@ export class Background {
 			const d = new PIXI.Sprite(fx.spark());
 			d.anchor.set(0.5);
 			d.blendMode = 'add';
-			d.tint = Math.random() < 0.5 ? COLORS.cyan : 0x7ab8ff;
+			d.tint = this.frenzy > 0.5 ? (Math.random() < 0.5 ? COLORS.magenta : 0xc79bff) : Math.random() < 0.5 ? COLORS.cyan : 0x7ab8ff;
 			d.scale.set(rand(0.12, 0.22));
 			d.x = i * rand(10, 18);
 			d.y = rand(-8, 8);
@@ -162,18 +184,32 @@ export class Background {
 	update(dt: number) {
 		this.t += dt;
 		const s = this.t / 1000;
+		const prevF = this.frenzy;
 		this.frenzy += (this.frenzyTarget - this.frenzy) * Math.min(1, dt * 0.002);
+		if (Math.abs(this.frenzy - this.frenzyTarget) < 0.002) this.frenzy = this.frenzyTarget;
+		const f = this.frenzy;
+		// frenzy drift: the water moves ~2.5x faster
+		this.drift += (dt / 1000) * (1 + 1.5 * f);
+		const d = this.drift;
 		if (!this.reduced) {
-			this.far.x = this.w / 2 + Math.sin(s * 0.07) * this.w * 0.012;
-			this.far.y = this.h / 2 + Math.sin(s * 0.05) * this.h * 0.008;
-			this.near.x = this.w / 2 + Math.sin(s * 0.09 + 1) * this.w * 0.02;
+			this.far.x = this.w / 2 + Math.sin(d * 0.07) * this.w * 0.012;
+			this.far.y = this.h / 2 + Math.sin(d * 0.05) * this.h * 0.008;
+			this.near.x = this.w / 2 + Math.sin(d * 0.09 + 1) * this.w * 0.02;
+		}
+		if (f !== prevF || this.gradeDirty) {
+			this.gradeDirty = false;
+			// colour grade by tint only (no filters): painted layers go magenta-violet
+			this.far.tint = lerpColor(0xffffff, 0xd78cff, f);
+			this.near.tint = lerpColor(0xffffff, 0xc070ff, f);
+			this.base.tint = lerpColor(0xffffff, 0xd070ff, f);
 		}
 		this.shafts.forEach((sh, i) => {
 			sh.alpha = (0.05 + 0.05 * Math.sin(s * (0.3 + i * 0.07) + i * 2)) * (1 + this.frenzy * 0.6);
 			sh.tint = this.frenzy > 0.5 ? (i % 2 ? COLORS.magenta : COLORS.violet) : i % 2 ? 0x4fd8ff : COLORS.cyan;
 		});
-		this.tintLayer.alpha = this.frenzy * (0.22 + 0.06 * Math.sin(s * 1.3));
-		if (Math.random() < dt * 0.006) this.spawnSnow();
+		this.tintLayer.alpha = f * (0.3 + 0.08 * Math.sin(s * 1.3));
+		this.tintTop.alpha = f * (0.22 + 0.06 * Math.sin(s * 0.9 + 1));
+		if (Math.random() < dt * 0.006 * (1 + 2 * f)) this.spawnSnow();
 		if (Math.random() < dt * (0.0025 + this.frenzy * 0.006)) {
 			const v = this.vents[Math.floor(Math.random() * this.vents.length)];
 			this.bubbles.spawn({
@@ -215,3 +251,8 @@ export class Background {
 		anim.tween({ duration: ms, ease: ease.outCubic }, (t) => (f.alpha = 0.8 * (1 - t))).then(() => f.destroy());
 	}
 }
+
+const lerpColor = (a: number, b: number, t: number) => {
+	const ch = (sh: number) => Math.round(((a >> sh) & 255) + (((b >> sh) & 255) - ((a >> sh) & 255)) * t);
+	return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+};

@@ -26,7 +26,7 @@
 	let bar: UiBar | null = null;
 	let attached: PIXI.Ticker | null = null;
 
-	const sfx = (name: string) => context.eventEmitter.broadcast({ type: 'soundOnce', name });
+	const sfx = (name: string, o?: { volume?: number; rate?: number }) => context.eventEmitter.broadcast({ type: 'soundOnce', name, rate: o?.rate });
 	const reduced = () => stateUiGame.reducedMotion;
 
 	const idle = () => context.stateXstateDerived.isIdle();
@@ -138,6 +138,9 @@
 				? `REPLAY · ${t.bet()} ${formatCurrency(stateBet.betAmount)}${replayCost() > 1 ? ` · REAL COST ${formatCurrency(stateBet.betAmount * replayCost())}` : ''}`
 				: stateUiGame.message,
 			replay: isReplay(),
+			freeSpins: scene!.inFreeSpins,
+			fsLeft: scene!.fsLeft,
+			dim: !!stateUiGame.modal || !stateUiGame.uiVisible,
 		};
 	};
 
@@ -151,6 +154,8 @@
 		if (bar) {
 			bar.root.visible = props.started;
 			bar.update(uiState(), Math.min(ticker.deltaMS, 50));
+			// the win transfer flies to wherever the bar put its WIN value
+			scene.place.winReadout = bar.winAnchor();
 		}
 	};
 
@@ -158,7 +163,7 @@
 		const app = context.stateApp.pixiApplication;
 		if (!app || scene || !context.stateApp.loaded) return;
 		scene = new Scene({
-			sfx: (name, o) => sfx(name),
+			sfx: (name, o) => sfx(name, o),
 			music: (name) => context.eventEmitter.broadcast({ type: 'soundMusic', name }),
 			formatAmount: formatBook,
 			formatCurrency,

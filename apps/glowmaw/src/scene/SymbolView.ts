@@ -19,6 +19,10 @@ export class SymbolView {
 	readonly root = new PIXI.Container();
 	private body = new PIXI.Container();
 	private glow = new PIXI.Sprite(fx.glow());
+	/** bright ring behind a winning symbol (spins slowly, pulses) */
+	private winRing = new PIXI.Sprite(fx.ring());
+	/** white-hot burst when the win lands (0..1, decays) */
+	private hot = 0;
 	private art = new PIXI.Sprite();
 	/** vertical motion-blur copy of the art, crossfaded in while the reel moves fast */
 	private blurArt = new PIXI.Sprite();
@@ -49,6 +53,9 @@ export class SymbolView {
 	constructor(raw: RawSymbol) {
 		this.glow.anchor.set(0.5);
 		this.glow.blendMode = 'add';
+		this.winRing.anchor.set(0.5);
+		this.winRing.blendMode = 'add';
+		this.winRing.visible = false;
 		this.art.anchor.set(0.5);
 		this.blurArt.anchor.set(0.5);
 		this.blurArt.visible = false;
@@ -63,7 +70,7 @@ export class SymbolView {
 		this.shine.visible = false;
 		this.shineMask.anchor.set(0.5);
 		this.shine.mask = this.shineMask;
-		this.body.addChild(this.glow, this.art, this.blurArt, this.flash, this.shineMask, this.shine);
+		this.body.addChild(this.glow, this.winRing, this.art, this.blurArt, this.flash, this.shineMask, this.shine);
 		this.root.addChild(this.body);
 		this.set(raw);
 	}
@@ -76,6 +83,7 @@ export class SymbolView {
 		this.raw = raw;
 		this.taken = false;
 		this.highlight = 0;
+		this.hot = 0;
 		this.winT = -1;
 		this.pop = 1;
 		this.root.alpha = 1;
@@ -101,6 +109,7 @@ export class SymbolView {
 		this.flash.scale.set(s);
 		this.shineMask.scale.set(s);
 		this.glow.tint = tint;
+		this.winRing.tint = tint;
 		this.glow.scale.set((C * 1.25) / 256);
 		this.glow.alpha = raw.name === 'S' || raw.name === 'M' ? 0.55 : 0.18;
 		if (raw.name === 'M') {
@@ -159,9 +168,24 @@ export class SymbolView {
 		this.body.rotation = rot + this.exRot;
 		this.body.position.set(wx + this.exX, wy + this.bounceY + this.exY);
 		this.glow.scale.set(((C * 1.25) / 256) * (1 + this.highlight * 0.35));
-		this.flash.alpha = this.highlight * (0.35 + Math.sin(this.phase * 9) * 0.15);
-		const k = 1 - this.dimmed * 0.62;
-		const tint = (Math.round(255 * k) << 16) | (Math.round(255 * k) << 8) | Math.round(255 * (k * 0.9 + 0.1));
+		// dimmed symbols lose their glow too, so the lit swarm owns the board
+		this.glow.alpha *= 1 - this.dimmed * 0.85;
+		if (this.hot > 0) this.hot = Math.max(0, this.hot - dt * 0.0035);
+		// white-hot burst on the hit, then a steady shimmer while the win holds
+		this.flash.alpha = Math.min(1, this.highlight * (0.3 + Math.sin(this.phase * 9) * 0.12) + this.hot * 0.9);
+		const ringOn = this.highlight > 0.02 && this.winT >= 0;
+		this.winRing.visible = ringOn;
+		if (ringOn) {
+			const rp = (this.winT % 900) / 900;
+			this.winRing.rotation = this.winT * 0.0012;
+			// sized to the cell so neighbouring rings touch but do not merge into one blob
+			this.winRing.scale.set((C / 140) * (0.74 + 0.04 * Math.sin(rp * Math.PI * 2)) * (1 + this.hot * 0.3));
+			this.winRing.alpha = this.highlight * (0.5 + 0.2 * Math.sin(rp * Math.PI * 2)) + this.hot * 0.45;
+		}
+		// non-winners drop to ~34 % brightness with a cold cast (reads as desaturated; tint only, no filter)
+		const k = 1 - this.dimmed * 0.66;
+		const kb = Math.min(1, k + this.dimmed * 0.1);
+		const tint = (Math.round(255 * k * (1 - this.dimmed * 0.08)) << 16) | (Math.round(255 * k) << 8) | Math.round(255 * kb);
 		this.art.tint = tint;
 		const mb = this.motionBlur;
 		if (this.taken) this.art.alpha = 0.28;
@@ -190,13 +214,17 @@ export class SymbolView {
 	}
 
 	/** Win highlight: pop + glow, holds until clearHighlight. */
-	async win() {
+	async win(delay = 0) {
 		this.setDim(false);
+		if (delay > 0) await anim.wait(delay);
 		if (this.winT < 0) this.winT = 0;
-		await anim.tween({ duration: 380, ease: ease.outBack }, (t) => {
-			this.highlight = t;
-			this.pop = 1 + 0.16 * Math.sin(t * Math.PI) + 0.06 * t;
+		this.hot = 1;
+		// punch to ~124 %, settle and hold at 112 %
+		await anim.tween({ duration: 380, ease: ease.linear }, (t) => {
+			this.highlight = Math.min(1, t * 2.5);
+			this.pop = 1 + 0.12 * ease.outCubic(t) + 0.12 * Math.sin(Math.min(1, t * 1.6) * Math.PI);
 		});
+		this.pop = 1.12;
 	}
 
 	get artTexture() {
@@ -270,6 +298,7 @@ export class SymbolView {
 
 	clearHighlight() {
 		this.highlight = 0;
+		this.hot = 0;
 		this.winT = -1;
 		this.pop = 1;
 	}

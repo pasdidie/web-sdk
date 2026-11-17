@@ -23,6 +23,18 @@ const aqua = () => {
 	return g;
 };
 
+/** Bevel-like vertical gradient: white highlight, tier colour body, pale bottom edge. */
+const tierFill = (color: number) => {
+	const r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
+	const mix = (k: number, to: number) => (Math.round(r + (to - r) * k) << 16) | (Math.round(g + (to - g) * k) << 8) | Math.round(b + (to - b) * k);
+	const f = new PIXI.FillGradient(0, 0, 0, 1, 'local');
+	f.addColorStop(0, 0xffffff);
+	f.addColorStop(0.42, mix(0.45, 255));
+	f.addColorStop(0.56, color);
+	f.addColorStop(1, mix(0.7, 255));
+	return f;
+};
+
 export const makeText = (text: string, size: number, opts: Parameters<typeof textStyle>[1] & { gold?: boolean; aqua?: boolean } = {}) => {
 	const style = textStyle(size, opts);
 	if (opts.gold) (style as any).fill = gold();
@@ -62,10 +74,19 @@ export class WinBanner {
 	private label = makeText('WIN', 20, { weight: '700', glow: COLORS.cyan });
 	private amount: CountText;
 	private mult = makeText('', 54, { gold: true, glow: COLORS.amber });
+	/** additive flare behind the plaque: flashes on every count-up, hotter each tumble */
+	private flare = new PIXI.Sprite(fx.glow());
 	visible = false;
+	/** called the instant a multiplier stamps onto the banner (shake, flash, sparks) */
+	onImpact?: () => void;
 	constructor(fmt: (v: number) => string, private sfx: (n: string) => void) {
 		this.amount = new CountText(44, fmt, { aqua: true });
-		this.root.addChild(this.plaque, this.label, this.amount.text, this.mult);
+		this.flare.anchor.set(0.5);
+		this.flare.blendMode = 'add';
+		this.flare.tint = COLORS.cyan;
+		this.flare.scale.set(520 / 256, 200 / 256);
+		this.flare.alpha = 0;
+		this.root.addChild(this.flare, this.plaque, this.label, this.amount.text, this.mult);
 		this.plaque.resize(340, 96);
 		this.label.y = -22;
 		this.amount.text.y = 10;
@@ -83,7 +104,7 @@ export class WinBanner {
 		this.visible = true;
 		await anim.tween({ duration: 220, ease: ease.outBack }, (t) => {
 			this.root.alpha = t;
-			this.root.scale.set(0.8 + 0.2 * t);
+			this.root.scale.set(this.baseScale * (0.8 + 0.2 * t));
 		});
 	}
 	async hide() {
@@ -92,18 +113,27 @@ export class WinBanner {
 		await anim.tween({ duration: 200 }, (t) => (this.root.alpha = 1 - t));
 		this.amount.set(0);
 	}
-	async setAmount(v: number, animate = true) {
+	/** Count up to the running tumble total; `step` (tumble index) makes each punch a bit bigger. */
+	async setAmount(v: number, animate = true, step = 0) {
 		await this.show();
 		if (!animate) {
 			this.amount.set(v);
 			this.amount.fitWidth(300, 1);
 			return;
 		}
-		const p = this.amount.countTo(v, 380);
-		anim.tween({ duration: 300, ease: ease.outBack }, (t) => this.amount.text.scale.set(1 + 0.18 * Math.sin(t * Math.PI)));
+		const lvl = Math.min(4, step);
+		this.flare.tint = lvl >= 3 ? COLORS.magenta : lvl >= 1 ? COLORS.violet : COLORS.cyan;
+		const p = this.amount.countTo(v, 420 + lvl * 40);
+		anim.tween({ duration: 420, ease: ease.outCubic }, (t) => {
+			const k = Math.sin(t * Math.PI);
+			this.amount.text.scale.set(1 + (0.22 + 0.05 * lvl) * k);
+			this.root.scale.set(this.baseScale * (1 + 0.05 * k));
+			this.flare.alpha = (0.55 + 0.1 * lvl) * (1 - t);
+		});
 		await p;
 		this.amount.fitWidth(300, 1);
 	}
+	baseScale = 1;
 	/** "×N" stamps onto the banner then the amount jumps to the multiplied win. */
 	async slam(mult: number, total: number, from: { x: number; y: number } | null) {
 		await this.show();
@@ -117,13 +147,24 @@ export class WinBanner {
 			this.mult.scale.set(1.6 - 0.6 * t);
 		});
 		this.sfx('sfx_mult_slam');
-		anim.tween({ duration: 380, ease: ease.outQuad }, (t) => this.root.scale.set(1 + 0.12 * Math.sin(t * Math.PI)));
-		await this.amount.countTo(total, 520, ease.outQuart);
+		this.onImpact?.();
+		this.flare.tint = COLORS.amber;
+		anim.tween({ duration: 420, ease: ease.outQuad }, (t) => {
+			this.root.scale.set(this.baseScale * (1 + 0.16 * Math.sin(t * Math.PI)));
+			this.flare.alpha = 0.9 * (1 - t);
+			this.mult.scale.set(1 + 0.35 * Math.sin(Math.min(1, t * 2) * Math.PI));
+		});
+		await this.amount.countTo(total, 620, ease.outQuart);
+		await anim.tween({ duration: 260, ease: ease.outQuad }, (t) => this.amount.text.scale.set(1 + 0.2 * Math.sin(t * Math.PI)));
 		this.amount.fitWidth(300, 1);
 		await anim.tween({ duration: 260 }, (t) => (this.mult.alpha = 1 - t));
 	}
 	get value() {
 		return this.amount.value;
+	}
+	/** the amount Text (for the fly-to-readout ghost) */
+	get amountText() {
+		return this.amount.text;
 	}
 }
 
@@ -248,6 +289,13 @@ export class BigWin {
 	private halo = new PIXI.Sprite(fx.glow());
 	private plaque = new Plaque(COLORS.amber, 'ui_bigwin', { left: 330, right: 330, top: 150, bottom: 150, uniform: true });
 	private title = makeText('BIG WIN', 96, { gold: true, glow: COLORS.amber });
+	/** one pre-built title per tier (own colour gradient + glow): swapped, never restyled */
+	private titles = new Map<string, PIXI.Text>();
+	private shock = new PIXI.Sprite(fx.ring());
+	private shock2 = new PIXI.Sprite(fx.ring());
+	/** current tier index during play (drives rays, halo and shower intensity) */
+	private level = 0;
+	private grow = 1;
 	private amount: CountText;
 	private fountain = new ParticleSystem(240);
 	/** Maw swims across the screen behind the plaque during the count */
@@ -276,7 +324,20 @@ export class BigWin {
 		this.mawGlow.blendMode = 'add';
 		this.mawGlow.tint = COLORS.magenta;
 		this.mawGlow.alpha = 0;
-		this.root.addChild(this.veil, this.halo, this.rays, this.rays2, this.maw, this.mawGlow, this.fountain.container, this.plaque, this.title, this.amount.text);
+		const tiers = [...WIN_TIERS, { key: 'max', title: 'MAX WIN', min: 0, color: COLORS.amber }];
+		for (const t of tiers) {
+			const goldTier = t.key === 'epic' || t.key === 'max';
+			const txt = makeText(t.title, 104, { glow: t.color, strokeWidth: 12, gold: goldTier, fill: goldTier ? undefined : tierFill(t.color) });
+			txt.visible = false;
+			this.titles.set(t.key, txt);
+		}
+		this.title.visible = false;
+		for (const r of [this.shock, this.shock2]) {
+			r.anchor.set(0.5);
+			r.blendMode = 'add';
+			r.alpha = 0;
+		}
+		this.root.addChild(this.veil, this.halo, this.rays, this.rays2, this.maw, this.mawGlow, this.fountain.container, this.shock, this.shock2, this.plaque, ...this.titles.values(), this.amount.text);
 		this.root.visible = false;
 		this.root.eventMode = 'static';
 		this.root.on('pointertap', () => (this.skip = true));
@@ -310,12 +371,16 @@ export class BigWin {
 		this.w = w;
 		this.h = h;
 		this.veil.clear().rect(0, 0, w, h).fill({ color: 0x00030a, alpha: 0.72 });
-		for (const c of [this.halo, this.rays, this.rays2, this.plaque, this.title, this.amount.text]) {
+		for (const c of [this.halo, this.rays, this.rays2, this.plaque, this.title, this.amount.text, this.shock, this.shock2, ...this.titles.values()]) {
 			c.x = cx;
 		}
-		this.halo.y = this.rays.y = this.rays2.y = cy;
+		this.halo.y = this.rays.y = this.rays2.y = this.shock.y = this.shock2.y = cy;
 		this.plaque.y = cy + 10 * scale;
 		this.title.y = cy - 150 * scale;
+		for (const t of this.titles.values()) {
+			t.y = cy - 150 * scale;
+			t.scale.set(scale);
+		}
 		this.amount.text.y = cy + 10 * scale;
 		this.plaque.scale.set(scale);
 		this.title.scale.set(scale);
@@ -335,27 +400,54 @@ export class BigWin {
 		this.skip = false;
 		this.amount.set(0);
 		this.root.alpha = 0;
-		await anim.tween({ duration: 260 }, (t) => (this.root.alpha = t));
+		// fade in while the first title slams (no beat with an empty plaque)
+		anim.tween({ duration: 260 }, (t) => (this.root.alpha = t));
 		const tiers = maxWin ? [...WIN_TIERS, { key: 'max', title: 'MAX WIN', min: amountX, color: COLORS.amber }] : WIN_TIERS.filter((t) => amountX >= t.min);
 		const finalTier = tiers.length - 1;
 		const segs = Math.max(1, tiers.length);
 		let tierIdx = -1;
 		const total = Math.min(9000, (2400 + segs * 1800) * durationScale);
+		this.level = 0;
+		this.grow = 1;
+		for (const t of this.titles.values()) t.visible = false;
+		let prevTitle: PIXI.Text | null = null;
 		const setTier = (i: number) => {
 			if (i <= tierIdx) return;
 			tierIdx = i;
+			this.level = i;
 			const tier = tiers[i];
-			this.title.text = tier.title;
 			this.tierColor = tier.color;
 			this.rays.tint = tier.color;
-			this.rays2.tint = 0xffffff;
+			this.rays2.tint = i >= 3 ? 0xffe9b0 : 0xffffff;
 			this.halo.tint = tier.color;
 			this.hooks.onTier(i);
 			this.hooks.sfx(i === 0 ? 'sfx_bigwin_start' : 'sfx_bigwin_tier');
-			this.hooks.shake(5 + i * 2, 300);
+			this.hooks.shake(5 + i * 3, 300 + i * 80);
 			this.hooks.flash(tier.color);
-			anim.tween({ duration: 520, ease: ease.outBackBig }, (t) => this.title.scale.set(this.scale * (0.4 + 0.6 * t)));
-			this.burst(28 + i * 10);
+			// the old title blows outward and fades; the new one slams down from 2.4x with overshoot
+			const old = prevTitle;
+			if (old) {
+				anim.tween({ duration: 260, ease: ease.outCubic }, (t) => {
+					old.scale.set(this.scale * (1 + 0.6 * t));
+					old.alpha = 1 - t;
+				}).then(() => {
+					old.visible = false;
+					old.alpha = 1;
+				});
+			}
+			const title = this.titles.get(tier.key) ?? this.title;
+			title.visible = true;
+			title.alpha = 1;
+			prevTitle = title;
+			const punch = 1 + i * 0.06;
+			anim.tween({ duration: 560, ease: ease.outBackBig }, (t) => title.scale.set(this.scale * punch * (2.4 - 1.4 * t)));
+			// plaque and amount thump with the title
+			anim.tween({ duration: 420, ease: ease.outQuad }, (t) => this.plaque.scale.set(this.scale * (1 + (0.1 + 0.03 * i) * Math.sin(t * Math.PI))));
+			this.grow = 1 + 0.06 * i;
+			// two shockwave rings in the tier colour
+			this.shockwave(this.shock, tier.color, 900 + i * 250, 0);
+			this.shockwave(this.shock2, 0xffffff, 700 + i * 200, 90);
+			this.burst(30 + i * 22);
 		};
 		setTier(0);
 		this.swim(total + 900);
@@ -372,10 +464,14 @@ export class BigWin {
 				const i = Math.min(segs - 1, Math.floor(seg));
 				const lo = i === 0 ? 0 : thresholds[i];
 				const hi = i + 1 < segs ? thresholds[i + 1] : amountX;
-				const local = ease.outQuad(seg - i);
+				// heavy count: slow start into each segment, eases into the next threshold
+				const local = ease.inOutQuad(seg - i);
 				const x = lo + (hi - lo) * Math.min(1, local);
-				this.amount.set((amountCurrency * Math.min(x, amountX)) / amountX);
-				this.amount.fitWidth(470 * this.scale, this.scale);
+				// whole cents only: the slow start of the count must not print "$0.0033"
+				this.amount.set(Math.floor(((amountCurrency * Math.min(x, amountX)) / amountX) * 100) / 100);
+				// the number swells as it climbs, with a heartbeat
+				const g = this.grow * (1 + 0.06 * (seg - i)) * (1 + 0.025 * Math.max(0, Math.sin(elapsed * 0.012)));
+				this.amount.fitWidth(470 * this.scale * g, this.scale * g);
 				for (let k = finalTier; k >= 0; k--) if (x >= thresholds[k] - 1e-9) {
 					setTier(k);
 					break;
@@ -387,34 +483,48 @@ export class BigWin {
 			});
 		});
 		this.amount.set(amountCurrency);
-		this.amount.fitWidth(470 * this.scale, this.scale);
+		this.amount.fitWidth(470 * this.scale * this.grow, this.scale * this.grow);
 		this.hooks.sfx('sfx_bigwin_end');
-		this.burst(60);
-		this.hooks.shake(8, 400);
-		anim.tween({ duration: 500, ease: ease.outBack }, (t) => this.amount.text.scale.set(this.amount.text.scale.x * (1 + 0.004 * Math.sin(t * Math.PI))));
+		this.burst(60 + this.level * 20);
+		this.hooks.shake(8 + this.level * 2, 400);
+		this.shockwave(this.shock, 0xffffff, 1100, 0);
+		const base = this.amount.text.scale.x;
+		anim.tween({ duration: 520, ease: ease.outQuad }, (t) => this.amount.text.scale.set(base * (1 + 0.18 * Math.sin(t * Math.PI))));
 		await sleep(this.skip ? 600 : 1600);
 		await anim.tween({ duration: 320 }, (t) => (this.root.alpha = 1 - t));
 		stop();
 		this.fountain.clear();
+		for (const t of this.titles.values()) t.visible = false;
 		this.root.visible = false;
 		this.active = false;
+	}
+	private shockwave(r: PIXI.Sprite, tint: number, size: number, delay: number) {
+		r.tint = tint;
+		anim.tween({ duration: 620, delay, ease: ease.outCubic }, (t) => {
+			r.scale.set(((0.15 + 0.85 * t) * size * this.scale) / 140);
+			r.alpha = 0.95 * (1 - t);
+		});
 	}
 	private burst(n: number) {
 		this.fountain.spawn({ texture: fx.spark(), x: this.cx, y: this.cy, count: n, speed: [300, 900], drag: 0.15, gravity: 500, life: [900, 1700], size: [14, 34], tint: [this.tierColor, 0xffffff, COLORS.amber] });
 		this.fountain.spawn({ texture: tex('orb_1'), x: this.cx, y: this.cy, count: Math.round(n / 4), speed: [250, 700], gravity: 700, life: [1200, 2000], size: [26, 48], endSizeRatio: 0.9, spin: [-4, 4], blend: 'normal' });
 	}
 	private tick(dt: number) {
-		this.rays.rotation += dt * 0.0004;
-		this.rays2.rotation -= dt * 0.00025;
+		const L = this.level;
+		this.rays.rotation += dt * 0.0004 * (1 + 0.5 * L);
+		this.rays2.rotation -= dt * 0.00025 * (1 + 0.5 * L);
 		const k = this.scale;
-		this.rays.scale.set((1100 * k) / 512);
-		this.rays2.scale.set((800 * k) / 512);
-		this.rays.alpha = 0.22;
-		this.rays2.alpha = 0.12;
-		this.halo.scale.set((900 * k) / 256);
-		this.halo.alpha = 0.35;
-		if (Math.random() < dt * 0.02)
-			this.fountain.spawn({ texture: fx.spark(), x: this.cx + rand(-300, 300) * k, y: this.cy + 80 * k, count: 2, angle: -Math.PI / 2, cone: 1.2, speed: [300, 700], gravity: 600, life: [900, 1500], size: [10, 24], tint: [this.tierColor, 0xffffff] });
+		this.rays.scale.set(((1100 + 120 * L) * k) / 512);
+		this.rays2.scale.set(((800 + 90 * L) * k) / 512);
+		this.rays.alpha = 0.22 + 0.07 * L;
+		this.rays2.alpha = 0.12 + 0.04 * L;
+		this.halo.scale.set(((900 + 100 * L) * k) / 256);
+		this.halo.alpha = 0.35 + 0.08 * L;
+		// sparks fountain + a shower of glow orbs from the top, both denser every tier
+		if (Math.random() < dt * 0.02 * (1 + 0.8 * L))
+			this.fountain.spawn({ texture: fx.spark(), x: this.cx + rand(-300, 300) * k, y: this.cy + 80 * k, count: 2 + L, angle: -Math.PI / 2, cone: 1.2, speed: [300, 700 + 80 * L], gravity: 600, life: [900, 1500], size: [10, 24 + 4 * L], tint: [this.tierColor, 0xffffff] });
+		if (L >= 1 && Math.random() < dt * 0.004 * L)
+			this.fountain.spawn({ texture: tex(`orb_${1 + Math.min(3, Math.floor(Math.random() * (L + 1)))}`), x: rand(0, this.w), y: -40, count: 1, angle: Math.PI / 2, cone: 0.3, speed: [250, 450], gravity: 500, life: [1800, 2600], size: [30, 52], endSizeRatio: 1, spin: [-3, 3], blend: 'normal' });
 		this.fountain.update(dt);
 	}
 	get isActive() {
@@ -434,6 +544,10 @@ export class FsPanel {
 	private sub = makeText('', 30, { weight: '800', glow: COLORS.magenta });
 	private hint = makeText('', 22, { weight: '700', italic: false, glow: COLORS.cyan });
 	private amount: CountText;
+	/** plaque + every line: scaled as one so the award pops in with overshoot */
+	private content = new PIXI.Container();
+	private burstFx = new ParticleSystem(140);
+	private shock = new PIXI.Sprite(fx.ring());
 	private skip = false;
 	private cx = 0;
 	private cy = 0;
@@ -448,7 +562,12 @@ export class FsPanel {
 		this.rays.tint = 0xff7ad0;
 		this.rays.alpha = 0.16;
 		this.plaque.resize(820, 520);
-		this.root.addChild(this.veil, this.halo, this.rays, this.plaque, this.title, this.big, this.amount.text, this.sub, this.hint);
+		this.content.addChild(this.plaque, this.title, this.big, this.amount.text, this.sub, this.hint);
+		this.shock.anchor.set(0.5);
+		this.shock.blendMode = 'add';
+		this.shock.tint = 0xff7ad0;
+		this.shock.alpha = 0;
+		this.root.addChild(this.veil, this.halo, this.rays, this.shock, this.content, this.burstFx.container);
 		this.root.visible = false;
 		this.root.eventMode = 'static';
 		this.root.on('pointertap', () => (this.skip = true));
@@ -462,6 +581,9 @@ export class FsPanel {
 		this.cy = cy;
 		this.k = k;
 		this.arrange(this.withHint);
+		this.content.pivot.set(cx, cy);
+		this.content.position.set(cx, cy);
+		this.shock.position.set(cx, cy);
 		this.halo.position.set(cx, cy);
 		this.rays.position.set(cx, cy);
 		this.halo.scale.set((1000 * k) / 256);
@@ -501,15 +623,47 @@ export class FsPanel {
 		this.skip = false;
 		this.arrange(!!this.hint.text);
 		this.root.visible = true;
-		this.root.alpha = 0;
-		const p = anim.tween({ duration: 300 }, (t) => (this.root.alpha = t));
-		this.plaque.scale.set(0.3 * this.k);
-		await anim.tween({ duration: 520, ease: ease.outBackBig }, (t) => this.plaque.scale.set(this.k * (0.3 + 0.7 * t)));
-		await p;
+		this.root.alpha = 1;
+		this.veil.alpha = 0;
+		this.halo.alpha = 0;
+		this.content.alpha = 0;
+		this.content.scale.set(0.15);
+		const fxOff = anim.onFrame((dt) => this.burstFx.update(dt));
+		this.fxOff = fxOff;
+		anim.tween({ duration: 260 }, (t) => (this.veil.alpha = t));
+		// pop: 15 % -> ~118 % -> settle 100 %, with a little rotational wobble on the way
+		const pop = anim.tween({ duration: 620, ease: ease.linear }, (t) => {
+			const e = ease.outBackBig(Math.min(1, t * 1.05));
+			this.content.scale.set(0.15 + 0.85 * e);
+			this.content.rotation = Math.sin(t * Math.PI * 2) * 0.05 * (1 - t);
+			this.content.alpha = Math.min(1, t * 4);
+			this.halo.alpha = Math.min(1, t * 2) * (1 + 0.6 * (1 - t));
+		});
+		// on the overshoot peak: shockwave + spark burst
+		anim.wait(200).then(() => {
+			this.burstFx.spawn({ texture: fx.spark(), x: this.cx, y: this.cy, count: 46, speed: [300, 900], drag: 0.12, gravity: 300, life: [700, 1300], size: [12 * this.k, 30 * this.k], tint: [0xff7ad0, 0xffffff, COLORS.amber] });
+			this.burstFx.spawn({ texture: fx.bubble(), x: this.cx, y: this.cy, count: 18, speed: [150, 450], drag: 0.1, gravity: -120, life: [900, 1600], size: [14 * this.k, 34 * this.k], alpha: 0.8, blend: 'normal' });
+			anim.tween({ duration: 650, ease: ease.outCubic }, (t) => {
+				this.shock.scale.set(((0.2 + 0.8 * t) * 1100 * this.k) / 140);
+				this.shock.alpha = 0.9 * (1 - t);
+			});
+		});
+		await pop;
+		this.content.rotation = 0;
+		this.content.scale.set(1);
 	}
+	private fxOff: (() => void) | null = null;
 	private async close() {
-		await anim.tween({ duration: 300 }, (t) => (this.root.alpha = 1 - t));
+		await anim.tween({ duration: 280, ease: ease.inBack }, (t) => {
+			this.content.scale.set(1 - 0.25 * t);
+			this.root.alpha = 1 - t;
+		});
 		this.root.visible = false;
+		this.root.alpha = 1;
+		this.content.scale.set(1);
+		this.fxOff?.();
+		this.fxOff = null;
+		this.burstFx.clear();
 	}
 	private async hold(ms: number) {
 		const spin = anim.onFrame((dt) => (this.rays.rotation += dt * 0.0003));

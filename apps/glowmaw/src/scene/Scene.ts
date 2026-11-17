@@ -14,7 +14,7 @@ import type { RawSymbol } from './SymbolView';
 export type LayoutType = 'desktop' | 'landscape' | 'portrait' | 'tablet';
 
 export type SceneHooks = {
-	sfx: (name: string, opts?: { volume?: number }) => void;
+	sfx: (name: string, opts?: { volume?: number; rate?: number }) => void;
 	music: (name: 'bgm_main' | 'bgm_freespin' | 'bgm_bigwin') => void;
 	formatAmount: (bookAmount: number) => string; // book amount (x100 of bet) -> currency text
 	formatCurrency: (v: number) => string;
@@ -133,10 +133,19 @@ export class Scene {
 	inFreeSpins = false;
 	private fsTotal = 0;
 	private fsCurrent = 0;
+	/** free spins still to play (UI bar FS mode) */
+	get fsLeft() {
+		return Math.max(0, this.fsTotal - this.fsCurrent);
+	}
 	private lastSpinWin = 0;
 	private deadStreak = 0;
 	private anticipation: number[] = [];
 	private superMode = false;
+	/** tumble index within the current spin (pitch + punch escalation) */
+	private tumbleStep = 0;
+	/** scatters landed in the current spin (escalating land cue) */
+	private scatterSeen = 0;
+	private frenzyShown = -1;
 
 	constructor(private hooks: SceneHooks) {
 		this.board = new BoardView({
@@ -150,6 +159,12 @@ export class Scene {
 		});
 		this.mascot.onTap = (kind) => hooks.sfx(kind === 'snap' ? 'sfx_maw_chomp' : kind === 'bubbles' ? 'sfx_maw_gulp' : 'sfx_maw_open', { volume: 0.45 });
 		this.banner = new WinBanner(hooks.formatCurrency, hooks.sfx);
+		this.banner.onImpact = () => {
+			this.shake(6, 300);
+			this.flash(COLORS.amber, 0.28);
+			const at = this.root.toLocal(this.banner.root.toGlobal(new PIXI.Point(0, 0)));
+			this.flyFx.spawn({ texture: fx.spark(), x: at.x, y: at.y, spreadX: 120 * this.k, count: 26, speed: [160, 460], drag: 0.1, life: [400, 800], size: [12 * this.k, 28 * this.k], tint: [COLORS.amber, 0xffffff, COLORS.cyan] });
+		};
 		this.maxWin = new MaxWinPlaque(hooks.maxWin, hooks.betWord);
 		this.bigWin = new BigWin(hooks.formatCurrency, {
 			sfx: hooks.sfx,
@@ -234,6 +249,7 @@ export class Scene {
 			c.scale.set(q.s);
 		};
 		set(this.banner.root, p.banner);
+		this.banner.baseScale = p.banner.s;
 		set(this.lure.root, p.lure);
 		this.lure.baseScale = p.lure.s;
 		set(this.fsCounter.root, p.fsCounter);
@@ -259,6 +275,14 @@ export class Scene {
 		this.lure.update(real);
 		this.maxWin.update(real);
 		this.flyFx.update(real);
+		// free-spins mood follows the background grade: frame and tiles tint magenta-violet
+		const fz = this.bg.frenzyLevel;
+		if (fz !== this.frenzyShown) {
+			this.frenzyShown = fz;
+			const ch = (a: number, b: number) => Math.round(a + (b - a) * fz);
+			this.frameArt.tint = (ch(255, 0xff) << 16) | (ch(255, 0x9a) << 8) | ch(255, 0xf0);
+			this.board.setMood(fz);
+		}
 		// screen shake
 		if (this.shakeT > 0 && !this.hooks.reducedMotion()) {
 			this.shakeT -= real;
@@ -302,10 +326,14 @@ export class Scene {
 	private onSpecialLand(raw: RawSymbol, reel: number, row: number) {
 		this.mascot.spotted(this.cellGlobal(reel, row), raw.name === 'M' ? 1 : 0.6);
 		if (raw.name === 'S') {
-			this.hooks.sfx('sfx_scatter_land');
+			// each further pearl lands a step higher and louder, and every pearl already down pulses with it
+			const n = this.scatterSeen++;
+			this.hooks.sfx('sfx_scatter_land', { rate: Math.min(1.6, 1 + 0.12 * n) });
 			this.board.columnFlash(reel, 0xbff9ff);
 			this.board.specialImpact(reel, row, 'pearl');
-			this.mascot.flare(0.6);
+			if (n > 0) this.board.visible((s, r, rw) => s.raw.name === 'S' && !(r === reel && rw === row) && s.pulse(1));
+			this.shake(1.2 + n * 0.8, 160);
+			this.mascot.flare(0.6 + n * 0.15);
 		} else if (raw.name === 'M') {
 			this.hooks.sfx('sfx_orb_land');
 			this.board.columnFlash(reel, COLORS.violet);
@@ -328,6 +356,8 @@ export class Scene {
 
 	async reveal(ev: RevealEvent) {
 		this.lastSpinWin = 0;
+		this.tumbleStep = 0;
+		this.scatterSeen = 0;
 		this.banner.hide();
 		if (ev.gameType === 'freegame' && !this.inFreeSpins) this.enterFreeSpinsVisual();
 		this.mascot.excitement = ev.anticipation?.some(Boolean) ? 0.8 : this.inFreeSpins ? 0.5 : 0.1;
@@ -346,7 +376,7 @@ export class Scene {
 		const first = ev.wins[0]?.positions[0];
 		this.mascot.snap(first ? this.cellGlobal(first.reel, first.row) : undefined);
 		if (isBig) this.shake(3, 200);
-		await this.board.showWins(ev.wins);
+		await this.board.showWins(ev.wins, this.tumbleStep);
 	}
 
 	async updateTumbleWin(amount: number) {
@@ -356,7 +386,8 @@ export class Scene {
 		const target = this.board.topLayer.toLocal(this.banner.root.toGlobal(new PIXI.Point(0, 0)));
 		const fly = this.board.flyLabels(target, this.hooks.turbo() ? 220 : 340);
 		await sleep(this.hooks.turbo() ? 120 : 200);
-		await Promise.all([fly, this.banner.setAmount(this.hooks.bookToCurrency(amount), true)]);
+		const step = this.tumbleStep++;
+		await Promise.all([fly, this.banner.setAmount(this.hooks.bookToCurrency(amount), true, step)]);
 	}
 
 	async tumbleBoard(ev: { explodingSymbols: Position[]; newSymbols: RawSymbol[][] }) {
@@ -367,11 +398,14 @@ export class Scene {
 	async boardMultiplier(ev: { multInfo: { positions: (Position & { multiplier: number })[] }; winInfo: { tumbleWin: number; boardMult: number; totalWin: number } }) {
 		const pos = ev.multInfo.positions;
 		const k = this.hooks.turbo() ? 0.5 : 1;
-		const target = this.root.toLocal(this.banner.root.toGlobal(new PIXI.Point(0, -70)));
+		// the sum builds in the middle of the board, over the dimmed grid, so it reads on its own
+		const target = this.boardToRoot({ x: BOARD_W / 2, y: BOARD_H / 2 });
 		this.orbSumText.position.copyFrom(target);
+		this.board.visible((s) => s.setDim(!s.isOrb));
 		let sum = 0;
 		this.hooks.sfx('sfx_orb_charge');
-		for (const p of pos) {
+		for (let i = 0; i < pos.length; i++) {
+			const p = pos[i];
 			const s = this.board.symbolAt(p);
 			if (!s) continue;
 			s.pulse(1);
@@ -379,14 +413,18 @@ export class Scene {
 			sum += p.multiplier;
 			this.orbSumText.text = `×${sum}`;
 			this.orbSumText.alpha = 1;
-			this.hooks.sfx('sfx_orb_add');
-			anim.tween({ duration: 240, ease: ease.outBack }, (t) => this.orbSumText.scale.set(this.k * (1.3 - 0.3 * t)));
+			this.hooks.sfx('sfx_orb_add', { rate: Math.min(1.5, 1 + 0.1 * i) });
+			// every addition thumps a bit harder
+			const big = 1.5 + 0.12 * i;
+			anim.tween({ duration: 260, ease: ease.outBack }, (t) => this.orbSumText.scale.set(this.k * (big - (big - 1.1) * t)));
+			this.shake(1.5 + i * 0.6, 120);
 		}
-		await sleep(200 * k);
+		await sleep(260 * k);
+		// the sum itself flies down and stamps onto the banner; the win then counts up to the multiplied total
+		const from = this.root.toGlobal(this.orbSumText.position);
 		this.orbSumText.alpha = 0;
-		this.shake(5, 260);
-		this.flash(COLORS.amber, 0.25);
-		await this.banner.slam(ev.winInfo.boardMult, this.hooks.bookToCurrency(ev.winInfo.totalWin), null);
+		await this.banner.slam(ev.winInfo.boardMult, this.hooks.bookToCurrency(ev.winInfo.totalWin), from);
+		this.board.visible((s) => s.setDim(false));
 	}
 
 	/** Free spins: every orb on the board flies into Maw's mouth; the Lure grows. */
@@ -480,7 +518,7 @@ export class Scene {
 
 	private enterFreeSpinsVisual() {
 		this.inFreeSpins = true;
-		this.bg.setFrenzy(true);
+		this.bg.setFrenzy(true, true);
 		this.lure.root.visible = true;
 		this.fsCounter.root.visible = true;
 		this.maxWin.root.visible = false;
@@ -489,7 +527,7 @@ export class Scene {
 
 	private exitFreeSpinsVisual() {
 		this.inFreeSpins = false;
-		this.bg.setFrenzy(false);
+		this.bg.setFrenzy(false, true);
 		this.lure.root.visible = false;
 		this.fsCounter.root.visible = false;
 		this.maxWin.root.visible = !!this.place.maxWin;
@@ -631,6 +669,26 @@ export class Scene {
 		const jobs: Promise<void>[] = [];
 		this.banner.root.scale.set(this.place.banner.s * 1.08);
 		anim.tween({ duration: 260, ease: ease.outQuad }, (t) => this.banner.root.scale.set(this.place.banner.s * (1.08 - 0.08 * t)));
+		// a copy of the banner amount rides the stream and lands in the console WIN readout
+		const src = this.banner.amountText;
+		const ghost = makeText(src.text, 44, { aqua: true });
+		// GText is pivoted by its padding: start from the visible glyphs' centre, not the local origin
+		const gb = src.getBounds();
+		const g0 = this.root.toLocal(new PIXI.Point(gb.x + gb.width / 2, gb.y + gb.height / 2));
+		const s0 = this.k * this.place.banner.s;
+		ghost.position.copyFrom(g0);
+		ghost.scale.set(s0);
+		this.flyLayer.addChild(ghost);
+		const gctrl = new PIXI.Point((g0.x + to.x) / 2, Math.min(g0.y, to.y) - 140 * this.k);
+		const ghostFly = anim
+			.tween({ duration: dur + 80, delay: turbo ? 40 : 90, ease: ease.inOutCubic }, (t) => {
+				const u = 1 - t;
+				ghost.x = u * u * g0.x + 2 * u * t * gctrl.x + t * t * to.x;
+				ghost.y = u * u * g0.y + 2 * u * t * gctrl.y + t * t * to.y;
+				ghost.scale.set(s0 * (1 + 0.25 * Math.sin(t * Math.PI) - 0.45 * t));
+				ghost.alpha = t > 0.8 ? (1 - t) / 0.2 : 1;
+			})
+			.then(() => ghost.destroy());
 		for (let i = 0; i < count; i++) {
 			const sp = new PIXI.Sprite(i % 3 ? fx.spark() : fx.glow());
 			sp.anchor.set(0.5);
@@ -653,7 +711,8 @@ export class Scene {
 					.then(() => sp.destroy()),
 			);
 		}
-		await Promise.all(jobs);
+		await Promise.all([...jobs, ghostFly]);
+		this.banner.hide();
 		// arrival flash on the readout
 		this.flyFx.spawn({ texture: fx.spark(), x: to.x, y: to.y, count: 10, speed: [60, 180], life: [250, 450], size: [10, 20].map((v) => v * this.k) as [number, number], tint: [COLORS.cyan, 0xffffff] });
 	}

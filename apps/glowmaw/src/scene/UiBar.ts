@@ -1,14 +1,12 @@
 import * as PIXI from 'pixi.js';
-import { GText } from './theme';
+import { COLORS, FONT } from './theme';
 
 import { anim, ease } from './anim';
-import { COLORS, textStyle } from './theme';
-import { fx, hasArt, tex } from './textures';
 import type { LayoutType } from './Scene';
 
 export type UiIcon = 'menu' | 'sound' | 'mute' | 'info' | 'turbo' | 'auto' | 'plus' | 'minus' | 'spin' | 'stop' | 'close' | 'settings';
 
-/** Crisp vector icons (UI glyphs), stroked in the bio-cyan with a soft glow. */
+/** Crisp vector icons (UI glyphs). */
 export const drawIcon = (g: PIXI.Graphics, icon: UiIcon, s: number, color = 0xe9fbff, wk = 1) => {
 	g.clear();
 	const w = Math.max(2, s * 0.12) * wk;
@@ -69,16 +67,40 @@ export const drawIcon = (g: PIXI.Graphics, icon: UiIcon, s: number, color = 0xe9
 	}
 };
 
-const label = (text: string, size: number, color = 0x8fe9ff, weight = '700') => {
-	const t = new GText({ text, style: { ...textStyle(size, { weight, italic: false, glow: COLORS.cyan, strokeWidth: 0 }), fill: color, letterSpacing: size * 0.18 } as any });
+
+/* ------------------------------------------------------------------------------------------------
+ * Flat bet bar (Valkyrie / Hacksaw pattern, see docs/research/APPROVAL_PATTERN.md pillar 6):
+ * dark translucent pills drawn in code, small-caps labels + white bold values in one sans,
+ * a plain white round spin button, small turbo/autoplay discs, a bright separate BUY BONUS
+ * button and a clear LURE BAIT ON/OFF toggle. No painted console art.
+ * ---------------------------------------------------------------------------------------------- */
+
+/** bar palette: neutral darks + the game's cyan as the only accent */
+const UI = {
+	pill: 0x0e1117,
+	pillAlpha: 0.84,
+	inset: 0x000000,
+	insetAlpha: 0.42,
+	edge: 0xffffff,
+	label: 0x8b98a8,
+	accent: COLORS.cyan,
+	value: 0xffffff,
+	buy: 0xffb22e,
+	buyHi: 0xffc85a,
+	buyText: 0x1a0d00,
+	fs: 0xff5cc4,
+};
+
+const flat = (text: string, size: number, fill: number = UI.value, weight = '800', spacing = 0) => {
+	const t = new PIXI.Text({
+		text,
+		style: { fontFamily: FONT, fontSize: size, fontWeight: weight as any, fontStyle: 'normal', fill, letterSpacing: spacing, align: 'center' },
+	});
 	t.anchor.set(0.5);
 	return t;
 };
-const valueText = (size: number) => {
-	const t = new GText({ text: '', style: textStyle(size, { glow: COLORS.cyan, strokeWidth: size * 0.08 }) });
-	t.anchor.set(0.5);
-	return t;
-};
+/** small-caps style label */
+const capLabel = (text: string, size: number, fill: number = UI.label) => flat(text, size, fill, '700', size * 0.14);
 
 /** A press-able UI element with hover / press / disabled feedback. */
 class Pressable extends PIXI.Container {
@@ -103,55 +125,50 @@ class Pressable extends PIXI.Container {
 		});
 		this.on('pointerupoutside', () => (this.pressed = false));
 	}
-	tickPress() {
-		const target = this.disabled ? 1 : this.pressed ? 0.9 : this.hovered ? 1.07 : 1;
+	tickPress(dimTo = 0.38) {
+		const target = this.disabled ? 1 : this.pressed ? 0.92 : this.hovered ? 1.05 : 1;
 		const cur = this.scale.x / this.scaleBase;
 		const n = cur + (target - cur) * 0.35;
 		this.scale.set(n * this.scaleBase);
-		this.alpha += ((this.disabled ? 0.55 : 1) - this.alpha) * 0.3;
+		this.alpha += ((this.disabled ? dimTo : 1) - this.alpha) * 0.3;
+		this.cursor = this.disabled ? 'default' : 'pointer';
 	}
 }
 
-/** Small round glass button with a vector glyph. */
+/**
+ * Small round icon button. 'ghost' = glyph only (a faint disc appears on hover), 'disc' = dark
+ * translucent disc with a hairline rim. Active (turbo / autoplay running) = cyan disc, dark glyph.
+ */
 export class RoundButton extends Pressable {
 	private disc = new PIXI.Graphics();
-	private art = new PIXI.Sprite();
-	private glow = new PIXI.Sprite(fx.glow());
 	readonly glyph = new PIXI.Graphics();
-	/** soft wide stroke of the same glyph behind it: keeps the icon legible on the glass at any size */
-	private glyphGlow = new PIXI.Graphics();
 	active = false;
 	private r: number;
-	constructor(public icon: UiIcon, r = 34, private accent = COLORS.cyan) {
+	private shown = -1;
+	constructor(public icon: UiIcon, r = 22, private variant: 'ghost' | 'disc' = 'disc') {
 		super();
 		this.r = r;
-		this.glow.anchor.set(0.5);
-		this.glow.blendMode = 'add';
-		this.glow.tint = accent;
-		this.art.anchor.set(0.5);
-		this.glyphGlow.blendMode = 'add';
-		this.addChild(this.glow, this.disc, this.art, this.glyphGlow, this.glyph);
-		this.hitArea = new PIXI.Circle(0, 0, r * 1.15);
+		this.addChild(this.disc, this.glyph);
+		this.hitArea = new PIXI.Circle(0, 0, r * 1.25);
 		this.redraw();
 	}
 	redraw() {
+		this.drawDisc();
+		drawIcon(this.glyph, this.icon, this.r * (this.variant === 'ghost' ? 1.25 : 1.05), this.active ? 0x04131a : UI.value, 0.85);
+	}
+	private drawDisc() {
 		const r = this.r;
-		this.art.texture = hasArt('ui_btn') ? tex('ui_btn') : PIXI.Texture.EMPTY;
-		this.disc.clear();
-		if (this.art.texture !== PIXI.Texture.EMPTY) {
-			this.art.scale.set((r * 2.3) / this.art.texture.width);
-		} else {
-			const grad = new PIXI.FillGradient(0, 0, 0, 1);
-			grad.addColorStop(0, 0x174a63);
-			grad.addColorStop(1, 0x041526);
-			this.disc.circle(0, 0, r).fill(grad);
-			this.disc.circle(0, 0, r).stroke({ color: this.accent, width: 2.5, alpha: 0.9 });
-			this.disc.circle(0, 0, r - 5).stroke({ color: 0xffffff, width: 1, alpha: 0.15 });
+		const state = this.active ? 2 : this.hovered && !this.disabled ? 1 : 0;
+		if (state === this.shown) return;
+		this.shown = state;
+		const g = this.disc.clear();
+		if (this.active) {
+			g.circle(0, 0, r).fill(UI.accent);
+		} else if (this.variant === 'disc') {
+			g.circle(0, 0, r).fill({ color: 0x000000, alpha: state ? 0.6 : 0.45 }).stroke({ color: UI.edge, width: 1.5, alpha: state ? 0.55 : 0.22 });
+		} else if (state) {
+			g.circle(0, 0, r).fill({ color: 0xffffff, alpha: 0.1 });
 		}
-		drawIcon(this.glyph, this.icon, r * 1.05, this.active ? COLORS.amber : 0xffffff);
-		drawIcon(this.glyphGlow, this.icon, r * 1.05, this.active ? COLORS.amber : this.accent, 2.8);
-		this.glyphGlow.alpha = 0.3;
-		this.glow.scale.set((r * 3.2) / 256);
 	}
 	setIcon(icon: UiIcon) {
 		if (icon === this.icon) return;
@@ -161,80 +178,67 @@ export class RoundButton extends Pressable {
 	setActive(a: boolean) {
 		if (a === this.active) return;
 		this.active = a;
-		this.glow.tint = a ? COLORS.amber : this.accent;
+		this.shown = -1;
 		this.redraw();
 	}
 	update() {
 		this.tickPress();
-		this.glow.alpha = this.disabled ? 0.05 : this.active ? 0.7 : this.hovered ? 0.5 : 0.2;
-		// disabled: glyph dims to a cool grey-blue (reads "not now", not "broken")
-		this.glyph.tint = this.disabled ? 0x7f9db0 : 0xffffff;
-		this.glyphGlow.alpha = this.disabled ? 0 : this.active ? 0.55 : this.hovered ? 0.45 : 0.3;
+		this.drawDisc();
 	}
 }
 
-/** The big spin button: pearl/orb disc with an orbiting light ring that spins up during a round. */
+/** The big spin button: plain near-white disc, dark glyph (spin arrows / stop square / autoplay count). */
 export class SpinButton extends Pressable {
-	private halo = new PIXI.Sprite(fx.glow());
+	private shadow = new PIXI.Graphics();
 	private disc = new PIXI.Graphics();
-	private art = new PIXI.Sprite();
-	private ring = new PIXI.Sprite(fx.ring());
-	private orbit = new PIXI.Container();
+	private ring = new PIXI.Graphics();
 	private glyph = new PIXI.Graphics();
-	private counter = valueText(34);
-	private spinAngle = 0;
-	private speed = 0.4;
+	private counter = flat('', 34, 0x0b1118, '900');
 	playing = false;
 	mode: 'spin' | 'stop' = 'spin';
 	autoCount = 0;
 	private r: number;
-	private t = 0;
-	constructor(r = 72) {
+	private spinAngle = 0;
+	private speed = 0;
+	private shownDisabled: boolean | null = null;
+	private shownHover: boolean | null = null;
+	constructor(r = 60) {
 		super();
 		this.r = r;
-		for (const s of [this.halo, this.ring]) {
-			s.anchor.set(0.5);
-			s.blendMode = 'add';
-		}
-		this.halo.tint = COLORS.cyan;
-		this.ring.tint = COLORS.cyan;
-		this.art.anchor.set(0.5);
-		for (let i = 0; i < 3; i++) {
-			const d = new PIXI.Sprite(fx.spark());
-			d.anchor.set(0.5);
-			d.blendMode = 'add';
-			d.tint = i === 1 ? COLORS.magenta : 0xffffff;
-			d.rotation = (i / 3) * Math.PI * 2;
-			this.orbit.addChild(d);
-		}
-		this.addChild(this.halo, this.disc, this.art, this.ring, this.orbit, this.glyph, this.counter);
-		this.hitArea = new PIXI.Circle(0, 0, r * 1.1);
+		this.counter.style.fontSize = r * 0.62;
+		this.addChild(this.shadow, this.disc, this.ring, this.glyph, this.counter);
+		this.hitArea = new PIXI.Circle(0, 0, r * 1.08);
 		this.redraw();
 	}
 	redraw() {
 		const r = this.r;
-		this.art.texture = hasArt('ui_spin') ? tex('ui_spin') : PIXI.Texture.EMPTY;
-		this.disc.clear();
-		if (this.art.texture !== PIXI.Texture.EMPTY) {
-			this.art.scale.set((r * 2.25) / this.art.texture.width);
-		} else {
-			const grad = new PIXI.FillGradient(0, 0, 0, 1);
-			grad.addColorStop(0, 0x29d9d0);
-			grad.addColorStop(0.5, 0x0b6f86);
-			grad.addColorStop(1, 0x052b45);
-			this.disc.circle(0, 0, r).fill(grad);
-			this.disc.circle(0, 0, r).stroke({ color: 0xbff9ff, width: 4 });
-			this.disc.circle(0, 0, r * 0.82).stroke({ color: 0x02121f, width: 3, alpha: 0.6 });
-		}
-		this.ring.scale.set((r * 2.5) / 256);
-		this.halo.scale.set((r * 4.2) / 256);
+		this.shadow.clear().circle(0, 3, r + 5).fill({ color: 0x000000, alpha: 0.38 });
+		this.shownDisabled = null;
+		this.drawDisc();
+		// thin cyan arc that turns while a round plays: the only theme accent on the button
+		this.ring.clear().arc(0, 0, r + 4.5, -0.9, 0.9).stroke({ color: UI.accent, width: 3.5, cap: 'round' });
+		this.ring.arc(0, 0, r + 4.5, Math.PI - 0.9, Math.PI + 0.9).stroke({ color: UI.accent, width: 3.5, cap: 'round' });
 		this.drawGlyph();
 	}
+	private drawDisc() {
+		const dis = this.disabled;
+		const hov = this.hovered && !dis;
+		if (dis === this.shownDisabled && hov === this.shownHover) return;
+		this.shownDisabled = dis;
+		this.shownHover = hov;
+		const r = this.r;
+		this.disc.clear().circle(0, 0, r).fill(dis ? 0x5d6672 : hov ? 0xffffff : 0xeef3f7);
+		this.disc.circle(0, 0, r).stroke({ color: dis ? 0x3b424b : 0x0b1118, width: 3, alpha: 0.35 });
+		this.glyph.tint = this.counter.tint = dis ? 0x2a3038 : 0xffffff;
+	}
 	private drawGlyph() {
-		drawIcon(this.glyph, this.mode === 'stop' ? 'stop' : 'spin', this.r * 1.1, 0xffffff);
+		drawIcon(this.glyph, this.mode === 'stop' ? 'stop' : 'spin', this.r * 1.05, 0x0b1118, 1.05);
 		this.glyph.visible = this.autoCount === 0;
 		this.counter.visible = this.autoCount !== 0;
 		this.counter.text = Number.isFinite(this.autoCount) ? `${this.autoCount}` : '∞';
+		this.counter.scale.set(1);
+		const mw = this.r * 1.4;
+		if (this.counter.width > mw) this.counter.scale.set(mw / this.counter.width);
 	}
 	set(mode: 'spin' | 'stop', playing: boolean, autoCount: number) {
 		const changed = mode !== this.mode || autoCount !== this.autoCount;
@@ -244,30 +248,24 @@ export class SpinButton extends Pressable {
 		if (changed) this.drawGlyph();
 	}
 	update(dt: number) {
-		this.tickPress();
-		this.t += dt / 1000;
-		const target = this.playing ? 9 : 0.5;
-		this.speed += (target - this.speed) * Math.min(1, dt * (this.playing ? 0.004 : 0.002));
+		this.tickPress(0.85);
+		this.drawDisc();
+		const target = this.playing ? 7 : 0;
+		this.speed += (target - this.speed) * Math.min(1, dt * 0.004);
 		this.spinAngle += (this.speed * dt) / 1000;
 		this.ring.rotation = this.spinAngle;
-		this.orbit.rotation = this.spinAngle * 1.4;
-		this.orbit.children.forEach((c) => {
-			c.x = Math.cos(c.rotation) * this.r * 1.02;
-			c.y = Math.sin(c.rotation) * this.r * 1.02;
-			c.scale.set((this.r * 0.42) / 64);
-		});
-		this.art.rotation = this.playing ? this.spinAngle * 0.15 : 0;
-		const breathe = 0.5 + 0.5 * Math.sin(this.t * 2.4);
-		this.halo.alpha = this.disabled ? 0.05 : this.playing ? 0.55 : 0.25 + breathe * 0.25;
-		this.ring.alpha = this.disabled ? 0.1 : 0.55 + breathe * 0.2;
+		this.ring.alpha += ((this.playing && !this.disabled ? 0.95 : 0) - this.ring.alpha) * 0.15;
+		// the counter always stays upright (only the arrows glyph may turn)
+		this.counter.rotation = 0;
 	}
-	/** little "kick" on press */
+	/** little "kick" on press (arrows only; the stop square and autoplay counter stay still) */
 	kick() {
-		anim.tween({ duration: 300, ease: ease.outBack }, (t) => (this.glyph.rotation = t * Math.PI * 2)).then(() => (this.glyph.rotation = 0));
+		if (this.mode !== 'spin' || this.autoCount !== 0) return;
+		anim.tween({ duration: 300, ease: ease.outBack }, (t) => (this.glyph.rotation = t * Math.PI)).then(() => (this.glyph.rotation = 0));
 	}
 }
 
-/** Amount readout (BALANCE / BET / WIN). */
+/** Amount readout (BALANCE / BET / WIN / FREE SPINS): small grey label over a white bold value. */
 export class Readout extends PIXI.Container {
 	readonly title: PIXI.Text;
 	readonly value: PIXI.Text;
@@ -275,36 +273,50 @@ export class Readout extends PIXI.Container {
 	private chevron?: PIXI.Graphics;
 	private fit = 1;
 	private popT = 1;
-	constructor(title: string, public maxW = 220, private size = 28, chevron = false) {
+	align: 'left' | 'center' = 'center';
+	constructor(title: string, public maxW = 190, private size = 28, chevron = false) {
 		super();
-		this.title = label(title, size * 0.5);
-		this.value = valueText(size);
-		this.title.y = -size * 0.62;
-		this.value.y = size * 0.25;
+		this.title = capLabel(title, Math.round(size * 0.5));
+		this.value = flat('', size, UI.value, '800');
+		this.title.y = -size * 0.52;
+		this.value.y = size * 0.32;
 		this.addChild(this.title, this.value);
 		if (chevron) {
 			this.chevron = new PIXI.Graphics();
 			this.addChild(this.chevron);
-			this.placeChevron();
 		}
+		this.setAlign('center');
 	}
-	private placeChevron() {
+	setAlign(a: 'left' | 'center') {
+		this.align = a;
+		const ax = a === 'left' ? 0 : 0.5;
+		this.title.anchor.set(ax, 0.5);
+		this.value.anchor.set(ax, 0.5);
+		this.placeChevron();
+	}
+	setAccent(labelColor: number, valueColor: number = UI.value) {
+		this.title.style.fill = labelColor;
+		this.value.style.fill = valueColor;
+		if (this.chevron) this.placeChevron(labelColor);
+	}
+	private placeChevron(color = UI.label) {
 		if (!this.chevron) return;
 		const k = this.size * 0.5;
-		this.chevron.clear().moveTo(-k * 0.32, -k * 0.16).lineTo(0, k * 0.16).lineTo(k * 0.32, -k * 0.16).stroke({ color: 0x8fe9ff, width: Math.max(2, k * 0.16), cap: 'round', join: 'round' });
-		this.chevron.position.set(this.title.width / 2 + k * 0.62, this.title.y + k * 0.02);
+		this.chevron.clear().moveTo(-k * 0.3, -k * 0.14).lineTo(0, k * 0.16).lineTo(k * 0.3, -k * 0.14).stroke({ color, width: Math.max(2, k * 0.15), cap: 'round', join: 'round' });
+		const right = this.align === 'left' ? this.title.width : this.title.width / 2;
+		this.chevron.position.set(right + k * 0.55, this.title.y + k * 0.02);
 	}
 	setTitle(text: string) {
 		if (this.title.text === text) return;
 		this.title.text = text;
-		this.placeChevron();
+		this.placeChevron(this.title.style.fill as number);
 	}
 	set(text: string) {
 		if (this.value.text === text) return;
 		this.value.text = text;
 		this.value.scale.set(1);
 		this.fit = this.value.width > this.maxW ? this.maxW / this.value.width : 1;
-		this.value.scale.set(this.fit * (this.popT < 1 ? 1 + 0.2 * Math.sin(Math.PI * this.popT) : 1));
+		this.value.scale.set(this.fit * (this.popT < 1 ? 1 + 0.18 * Math.sin(Math.PI * this.popT) : 1));
 	}
 	/** quick swell when a win lands on the meter */
 	pop() {
@@ -313,90 +325,142 @@ export class Readout extends PIXI.Container {
 	tick(dt: number) {
 		if (this.popT >= 1) return;
 		this.popT = Math.min(1, this.popT + dt / 420);
-		this.value.scale.set(this.fit * (1 + 0.2 * Math.sin(Math.PI * this.popT)));
+		this.value.scale.set(this.fit * (1 + 0.18 * Math.sin(Math.PI * this.popT)));
 	}
 }
 
-/** Feature button (BUY FEATURE / LURE BAIT toggle). */
-export class FeatureButton extends Pressable {
+/** BUY BONUS: bright warm pill with dark bold text, separate from the bar. */
+export class BuyButton extends Pressable {
 	private plate = new PIXI.Graphics();
-	private art = new PIXI.Sprite();
-	private glow = new PIXI.Sprite(fx.glow());
-	readonly top: PIXI.Text;
-	readonly bottom: PIXI.Text;
-	private pip = new PIXI.Graphics();
-	/** ON / OFF word inside the toggle track */
-	private pipText = new GText({ text: 'OFF', style: textStyle(13, { weight: '900', italic: false, strokeWidth: 0 }) });
-	active = false;
-	private t = Math.random() * 6;
-	constructor(private artKey: string, topText: string, bottomText: string, private w = 210, private h = 92, private accent = COLORS.magenta, private toggle = false) {
+	readonly top = flat('BUY', 30, UI.buyText, '900', 1);
+	readonly bottom = flat('BONUS', 30, UI.buyText, '900', 1);
+	private shownHover: boolean | null = null;
+	constructor(private w = 220, private h = 84) {
 		super();
-		this.glow.anchor.set(0.5);
-		this.glow.blendMode = 'add';
-		this.glow.tint = accent;
-		this.art.anchor.set(0.5);
-		this.top = new GText({ text: topText, style: textStyle(26, { glow: accent }) });
-		this.top.anchor.set(0.5);
-		this.bottom = new GText({ text: bottomText, style: textStyle(18, { weight: '700', italic: false, glow: accent, strokeWidth: 3 }) });
-		this.bottom.anchor.set(0.5);
-		this.pipText.anchor.set(0.5);
-		this.pipText.style.dropShadow = false;
-		this.pipText.visible = toggle;
-		this.addChild(this.glow, this.plate, this.art, this.top, this.bottom, this.pip, this.pipText);
-		this.hitArea = new PIXI.Rectangle(-w / 2, -h / 2, w, h);
+		this.addChild(this.plate, this.top, this.bottom);
+		this.redraw();
+	}
+	resize(w: number, h: number) {
+		this.w = w;
+		this.h = h;
 		this.redraw();
 	}
 	redraw() {
 		const { w, h } = this;
-		this.art.texture = hasArt(this.artKey) ? tex(this.artKey) : PIXI.Texture.EMPTY;
-		this.plate.clear();
-		if (this.art.texture !== PIXI.Texture.EMPTY) {
-			this.art.scale.set(Math.max(w / this.art.texture.width, h / this.art.texture.height) * 1.05);
-		} else {
-			const grad = new PIXI.FillGradient(0, 0, 0, 1);
-			grad.addColorStop(0, this.active ? 0x5a1a52 : 0x2a0f3d);
-			grad.addColorStop(1, 0x0a0418);
-			this.plate.roundRect(-w / 2, -h / 2, w, h, 22).fill(grad);
-			this.plate.roundRect(-w / 2, -h / 2, w, h, 22).stroke({ color: this.accent, width: 3 });
-		}
-		this.top.y = -h * 0.14;
-		this.bottom.y = h * 0.24;
-		this.glow.scale.set((w * 1.6) / 256, (h * 2) / 256);
-		this.pip.clear();
-		const fit = (t: PIXI.Text, mw: number) => {
+		this.hitArea = new PIXI.Rectangle(-w / 2, -h / 2, w, h);
+		this.shownHover = null;
+		this.drawPlate();
+		// one line when the pill is wide and short (portrait/tablet), two lines otherwise
+		const oneLine = w / h > 3.2;
+		const size = oneLine ? h * 0.4 : h * 0.3;
+		for (const t of [this.top, this.bottom]) {
+			t.style.fontSize = size;
 			t.scale.set(1);
-			if (t.width > mw) t.scale.set(mw / t.width);
-		};
-		fit(this.top, w * 0.8);
-		if (this.toggle) {
-			// bottom row = cost hint (left) + a real ON/OFF switch (right): the state reads at a glance
-			const tw = 52;
-			const th = 24;
-			const tx = w * 0.29;
-			const ty = h * 0.24;
-			const on = this.active;
-			this.pip.roundRect(tx - tw / 2, ty - th / 2, tw, th, th / 2).fill({ color: on ? COLORS.amber : 0x0b1626 }).stroke({ color: on ? 0xffe2a0 : 0x5d7a92, width: 2 });
-			this.pip.circle(on ? tx + tw / 2 - th / 2 : tx - tw / 2 + th / 2, ty, th / 2 - 3.5).fill(0xffffff);
-			this.pipText.text = on ? 'ON' : 'OFF';
-			this.pipText.style.fill = on ? 0x3a1800 : 0xa9c4d6;
-			this.pipText.position.set(on ? tx - 7 : tx + 7, ty);
-			this.bottom.anchor.set(0.5);
-			fit(this.bottom, w * 0.5);
-			this.bottom.x = -w * 0.14;
-			this.bottom.alpha = on ? 1 : 0.85;
-		} else {
-			fit(this.bottom, w * 0.84);
 		}
+		if (oneLine) {
+			const gap = size * 0.3;
+			const tw = this.top.width + gap + this.bottom.width;
+			this.top.position.set(-tw / 2 + this.top.width / 2, 1);
+			this.bottom.position.set(tw / 2 - this.bottom.width / 2, 1);
+		} else {
+			this.top.position.set(0, -h * 0.17);
+			this.bottom.position.set(0, h * 0.19);
+			for (const t of [this.top, this.bottom]) if (t.width > w * 0.84) t.scale.set((w * 0.84) / t.width);
+		}
+	}
+	private drawPlate() {
+		const hov = this.hovered && !this.disabled;
+		if (hov === this.shownHover) return;
+		this.shownHover = hov;
+		const { w, h } = this;
+		const r = Math.min(20, h / 2);
+		this.plate.clear().roundRect(-w / 2, -h / 2 + 3, w, h, r).fill({ color: 0x000000, alpha: 0.35 });
+		this.plate.roundRect(-w / 2, -h / 2, w, h, r).fill(hov ? UI.buyHi : UI.buy);
+		this.plate.roundRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, r - 2).stroke({ color: 0xffffff, width: 1.5, alpha: 0.35 });
+	}
+	setText(top: string) {
+		if (this.top.text === top) return;
+		this.top.text = top;
+		this.redraw();
+	}
+	update() {
+		this.tickPress();
+		this.drawPlate();
+	}
+}
+
+/** LURE BAIT: dark pill with title, "+25% BET" hint and a real ON/OFF switch. */
+export class AnteToggle extends Pressable {
+	private plate = new PIXI.Graphics();
+	private sw = new PIXI.Graphics();
+	readonly top = flat('LURE BAIT', 22, UI.value, '800', 1.5);
+	readonly bottom = capLabel('+25% BET', 15);
+	private swText = flat('OFF', 13, 0xa9b4c2, '900');
+	active = false;
+	private shownHover: boolean | null = null;
+	constructor(private w = 220, private h = 72) {
+		super();
+		this.addChild(this.plate, this.top, this.bottom, this.sw, this.swText);
+		this.redraw();
+	}
+	resize(w: number, h: number) {
+		this.w = w;
+		this.h = h;
+		this.redraw();
+	}
+	redraw() {
+		const { w, h } = this;
+		this.hitArea = new PIXI.Rectangle(-w / 2, -h / 2, w, h);
+		this.shownHover = null;
+		this.drawPlate();
+		const on = this.active;
+		const tw = h * 0.78;
+		const th = h * 0.4;
+		const tx = w / 2 - h * 0.25 - tw / 2;
+		this.sw.clear().roundRect(tx - tw / 2, -th / 2, tw, th, th / 2).fill(on ? UI.accent : 0x2a313b);
+		this.sw.circle(on ? tx + tw / 2 - th / 2 : tx - tw / 2 + th / 2, 0, th / 2 - 3).fill(on ? 0x04131a : 0xd9e0e8);
+		this.swText.text = on ? 'ON' : 'OFF';
+		this.swText.style.fontSize = th * 0.5;
+		this.swText.style.fill = on ? 0x04131a : 0xa9b4c2;
+		this.swText.position.set(on ? tx - th * 0.32 : tx + th * 0.32, 1);
+		const textW = w - tw - h * 0.8;
+		const lx = -w / 2 + h * 0.28;
+		this.top.anchor.set(0, 0.5);
+		this.bottom.anchor.set(0, 0.5);
+		this.top.style.fontSize = h * 0.3;
+		this.bottom.style.fontSize = h * 0.2;
+		this.top.position.set(lx, -h * 0.14);
+		this.bottom.position.set(lx, h * 0.2);
+		for (const t of [this.top, this.bottom]) {
+			t.scale.set(1);
+			if (t.width > textW) t.scale.set(textW / t.width);
+		}
+		this.top.style.fill = UI.value;
+		this.bottom.style.fill = on ? UI.accent : UI.label;
+	}
+	private drawPlate() {
+		const hov = this.hovered && !this.disabled;
+		if (hov === this.shownHover) return;
+		this.shownHover = hov;
+		const { w, h } = this;
+		const r = Math.min(18, h / 2);
+		this.plate.clear().roundRect(-w / 2, -h / 2, w, h, r).fill({ color: UI.pill, alpha: hov ? 0.94 : UI.pillAlpha });
+		this.plate.roundRect(-w / 2, -h / 2, w, h, r).stroke({ color: this.active ? UI.accent : UI.edge, width: this.active ? 2 : 1.5, alpha: this.active ? 0.9 : 0.14 });
 	}
 	setActive(a: boolean) {
 		if (a === this.active) return;
 		this.active = a;
 		this.redraw();
 	}
-	update(dt: number) {
+	setText(top: string, bottom: string) {
+		if (this.top.text === top && this.bottom.text === bottom) return;
+		this.top.text = top;
+		this.bottom.text = bottom;
+		this.redraw();
+	}
+	update() {
 		this.tickPress();
-		this.t += dt / 1000;
-		this.glow.alpha = (this.active ? 0.55 : 0.22) + Math.sin(this.t * 2.5) * 0.1;
+		this.drawPlate();
 	}
 }
 
@@ -425,6 +489,11 @@ export type UiState = {
 	maxBet: boolean;
 	message: string;
 	replay: boolean;
+	/** free-spins mode: the bar shows TOTAL WIN + FREE SPINS LEFT instead of bet/buy controls */
+	freeSpins?: boolean;
+	fsLeft?: number;
+	/** a popup / panel is up: the bar dims back */
+	dim?: boolean;
 };
 
 export type UiActions = {
@@ -441,42 +510,41 @@ export type UiActions = {
 	ante: () => void;
 };
 
-/**
- * Bespoke console: a carved abyssal-glass bar with bio-cyan inlay, the pearl
- * spin button, readouts and round glass buttons, and the two feature buttons.
- */
-/** design-space scale of the desktop/landscape/portrait console art: rims ~26 px, end caps ~71 px */
-const CONSOLE_K = 0.3;
+type Rect = { x: number; y: number; w: number; h: number; r: number; inset?: boolean };
 
+/**
+ * Flat bet bar. Desktop/landscape/tablet: one translucent pill
+ * [menu sound info | BALANCE | WIN | BET - value +] + the white spin disc + turbo/autoplay discs;
+ * BUY BONUS / LURE BAIT stand apart. Portrait: feature row, spin row (hero), readout pill.
+ */
 export class UiBar {
 	readonly root = new PIXI.Container();
-	private consoleG = new PIXI.Graphics();
-	/** group furniture drawn over the console channel: separators + the recessed BET pod */
-	private decor = new PIXI.Graphics();
-	private consoleArt?: PIXI.NineSliceSprite;
-	/** dedicated two-channel tablet console (upper/lower channel split by a cyan divider at mid height) */
-	private consoleTabletArt?: PIXI.NineSliceSprite;
-	private spin = new SpinButton(72);
-	private plus = new RoundButton('plus', 26);
-	private minus = new RoundButton('minus', 26);
-	private turbo = new RoundButton('turbo', 30);
-	private auto = new RoundButton('auto', 30);
-	private menu = new RoundButton('menu', 28);
-	private sound = new RoundButton('sound', 28);
-	private info = new RoundButton('info', 28);
-	private balance = new Readout('BALANCE');
-	private bet = new Readout('BET', 150, 30, true);
-	private win = new Readout('WIN', 230, 32);
+	/** everything that belongs to the bar row: scaled as one block per layout */
+	private group = new PIXI.Container();
+	private pills = new PIXI.Graphics();
+	private spin = new SpinButton(58);
+	private plus = new RoundButton('plus', 21);
+	private minus = new RoundButton('minus', 21);
+	private turbo = new RoundButton('turbo', 23);
+	private auto = new RoundButton('auto', 23);
+	private menu = new RoundButton('menu', 22, 'ghost');
+	private sound = new RoundButton('sound', 22, 'ghost');
+	private info = new RoundButton('info', 22, 'ghost');
+	private balance = new Readout('BALANCE', 180);
+	private bet = new Readout('BET', 140, 28, true);
+	private win = new Readout('WIN', 190);
+	private fsLeft = new Readout('FREE SPINS LEFT', 140);
 	private lastWin = '';
-	private buy = new FeatureButton('ui_feature', 'BUY', 'FEATURE');
-	private ante = new FeatureButton('ui_feature', 'LURE BAIT', '', 210, 92, COLORS.cyan, true);
-	private msg = valueText(22);
-	/** dark pill behind the message: it sits on the console rim like a tab */
+	private buy = new BuyButton();
+	private ante = new AnteToggle();
+	private msg = flat('', 20, UI.value, '700');
+	/** dark pill behind the message line */
 	private msgTab = new PIXI.Graphics();
 	private layoutType: LayoutType | null = null;
-	private pod: { x: number; y: number; w: number; h: number } | null = null;
-	private seps: number[] = [];
-	private sepY: [number, number] = [0, 0];
+	private rects: Rect[] = [];
+	private betInset: Rect | null = null;
+	private fsShown: boolean | null = null;
+	private winAnchorPt = { x: 0, y: 0 };
 
 	constructor(private actions: UiActions) {
 		this.spin.onPress = () => {
@@ -492,69 +560,46 @@ export class UiBar {
 		this.info.onPress = actions.info;
 		this.buy.onPress = actions.buy;
 		this.ante.onPress = actions.ante;
+		// the whole BET value (title + amount) opens the bet menu
 		const betHit = new Pressable();
-		betHit.hitArea = new PIXI.Rectangle(-85, -36, 170, 72);
+		betHit.hitArea = new PIXI.Rectangle(-80, -30, 160, 60);
 		betHit.onPress = actions.betMenu;
 		this.bet.addChild(betHit);
+		this.fsLeft.setAccent(UI.fs);
+		this.fsLeft.visible = false;
 		this.msg.alpha = 0;
 		this.msgTab.alpha = 0;
-		this.root.addChild(this.consoleG, this.decor, this.balance, this.bet, this.win, this.minus, this.plus, this.menu, this.sound, this.info, this.turbo, this.auto, this.buy, this.ante, this.spin, this.msgTab, this.msg);
+		this.group.addChild(this.pills, this.balance, this.win, this.bet, this.fsLeft, this.minus, this.plus, this.menu, this.sound, this.info, this.turbo, this.auto, this.spin);
+		this.root.addChild(this.group, this.buy, this.ante, this.msgTab, this.msg);
 	}
 
+	/** kept for SceneHost: the bar no longer uses painted art, only re-runs its layout */
 	refreshArt() {
-		if (hasArt('ui_console') && !this.consoleArt) {
-			this.consoleArt = new PIXI.NineSliceSprite({ texture: tex('ui_console'), leftWidth: 236, rightWidth: 236, topHeight: 88, bottomHeight: 86 });
-			this.root.addChildAt(this.consoleArt, 0);
-		}
-		if (hasArt('ui_console_tablet') && !this.consoleTabletArt) {
-			this.consoleTabletArt = new PIXI.NineSliceSprite({ texture: tex('ui_console_tablet'), leftWidth: 210, rightWidth: 210, topHeight: 100, bottomHeight: 100 });
-			this.consoleTabletArt.visible = false;
-			this.root.addChildAt(this.consoleTabletArt, 0);
-		}
-		for (const b of [this.plus, this.minus, this.turbo, this.auto, this.menu, this.sound, this.info]) b.redraw();
-		this.spin.redraw();
-		this.buy.redraw();
-		this.ante.redraw();
 		this.layoutType = null;
 	}
 
-	private drawConsole(x: number, y: number, w: number, h: number, tablet = false) {
-		const g = this.consoleG;
-		g.clear();
-		const useTablet = tablet && !!this.consoleTabletArt;
-		if (this.consoleTabletArt) this.consoleTabletArt.visible = useTablet;
-		if (this.consoleArt) this.consoleArt.visible = !useTablet;
-		if (useTablet) {
-			// scale so the art height maps 1:1 (no vertical stretch: the divider stays a crisp line);
-			// only the plain middle stretches horizontally
-			const a = this.consoleTabletArt!;
-			const k = h / a.texture.height;
-			a.scale.set(k);
-			a.width = w / k;
-			a.height = h / k;
-			a.position.set(x, y);
-			return;
-		}
-		if (this.consoleArt) {
-			// slices measured on the art (1600x444): rims 88/86 px, ornate end caps 236 px. Fixed scale so
-			// the rims stay slim and only the plain channel stretches (a height-derived scale crushed the
-			// channel to a few px and pushed the readouts onto the inlay lines).
-			const k = CONSOLE_K;
-			this.consoleArt.scale.set(k);
-			this.consoleArt.width = w / k;
-			this.consoleArt.height = h / k;
-			this.consoleArt.position.set(x, y);
-			return;
-		}
-		const grad = new PIXI.FillGradient(0, 0, 0, 1);
-		grad.addColorStop(0, 0x0c2c42);
-		grad.addColorStop(0.35, 0x051726);
-		grad.addColorStop(1, 0x01060e);
-		g.roundRect(x, y, w, h, 28).fill({ color: 0x000000, alpha: 0.5 });
-		g.roundRect(x, y + 4, w, h - 4, 28).fill(grad);
-		g.roundRect(x, y + 4, w, h - 4, 28).stroke({ color: COLORS.cyan, width: 2, alpha: 0.65 });
-		g.moveTo(x + 40, y + 9).lineTo(x + w - 40, y + 9).stroke({ color: 0xffffff, width: 1.5, alpha: 0.35 });
+	/** WIN value centre in stage coordinates (target of Scene's win transfer) */
+	winAnchor() {
+		return this.winAnchorPt;
 	}
+
+	private drawPills() {
+		const g = this.pills.clear();
+		for (const p of this.rects) {
+			if (p.inset) {
+				const fs = !!this.fsShown;
+				g.roundRect(p.x, p.y, p.w, p.h, p.r).fill({ color: UI.inset, alpha: UI.insetAlpha });
+				if (fs) g.roundRect(p.x, p.y, p.w, p.h, p.r).stroke({ color: UI.fs, width: 2, alpha: 0.75 });
+			} else {
+				g.roundRect(p.x, p.y + 3, p.w, p.h, p.r).fill({ color: 0x000000, alpha: 0.25 });
+				g.roundRect(p.x, p.y, p.w, p.h, p.r).fill({ color: UI.pill, alpha: UI.pillAlpha });
+				g.roundRect(p.x, p.y, p.w, p.h, p.r).stroke({ color: UI.edge, width: 1.5, alpha: 0.12 });
+			}
+		}
+		// hairline separator after the icon cluster
+		for (const s of this.seps) g.moveTo(s.x, s.y0).lineTo(s.x, s.y1).stroke({ color: UI.edge, width: 1.5, alpha: 0.14 });
+	}
+	private seps: { x: number; y0: number; y1: number }[] = [];
 
 	layout(type: LayoutType) {
 		if (type === this.layoutType) return;
@@ -564,126 +609,120 @@ export class UiBar {
 			c.scale.set(s);
 			if (c instanceof Pressable) c.scaleBase = s;
 		};
-		if (type === 'desktop' || type === 'landscape') {
-			const L = type === 'landscape';
-			// console channel (inner dark area) spans y+26 .. y+h-26; the control row sits on its centre.
-			// The console stops before the spin: the spin is a free-standing hero at the right, not a
-			// medallion sitting on the ornate end cap.
-			const cy = L ? 764 : 772;
-			const ch = L ? 136 : 126;
-			const y = cy + ch / 2;
-			const u = L ? 1.2 : 1; // touch targets on phones
-			const ru = L ? 1.1 : 1; // readouts
-			const right = 1396;
-			this.drawConsole(14, cy, right - 14, ch);
-			// pack the groups between the end caps (caps ~71 px at CONSOLE_K) with even gaps
-			const x0 = 14 + 74;
-			const x1 = right - 70;
-			const btn = 64 * u; // pitch of the small round buttons
-			const groups: { w: number; place: (x: number) => void }[] = [
-				{ w: btn * 3, place: (x) => { P(this.menu, x + btn * 0.5, y, u); P(this.sound, x + btn * 1.5, y, u); P(this.info, x + btn * 2.5, y, u); } },
-				{ w: 200 * ru, place: (x) => P(this.balance, x + 100 * ru, y, ru) },
-				{ w: 236 * ru, place: (x) => P(this.win, x + 118 * ru, y, ru) },
-				{ w: 300 * ru, place: (x) => {
-					// BET pod: - [value v] +, one recessed control
-					const cx = x + 150 * ru;
-					P(this.minus, cx - 112 * ru, y, u);
-					P(this.bet, cx, y, ru);
-					P(this.plus, cx + 112 * ru, y, u);
-					this.pod = { x: cx, y, w: 300 * ru, h: ch - 54 };
-				} },
-				{ w: btn * 2.2, place: (x) => { P(this.turbo, x + btn * 0.55, y, u); P(this.auto, x + btn * 1.65, y, u); } },
-			];
-			const free = x1 - x0 - groups.reduce((a, g) => a + g.w, 0);
-			const gap = free / (groups.length - 1);
-			let x = x0;
-			this.seps = [];
-			groups.forEach((g, i) => {
-				g.place(x);
-				x += g.w;
-				if (i < groups.length - 1) this.seps.push(x + gap / 2);
-				x += gap;
-			});
-			this.sepY = [y - ch * 0.26, y + ch * 0.26];
-			// spin hero at the right, rising a little above the console top
-			P(this.spin, 1496, L ? 806 : 812, L ? 1.1 : 1);
-			P(this.buy, 172, L ? 470 : 480, L ? 1.05 : 1);
-			P(this.ante, 172, L ? 590 : 600, L ? 1.05 : 1);
-			P(this.msg, 700, L ? 777 : 785, 1); // on the console rim, over its own dark tab
-		} else if (type === 'portrait') {
-			// console strip only for the readout row; spin row and feature row float above it
-			this.drawConsole(10, 1470, 880, 128);
-			this.seps = [];
-			this.pod = null;
-			P(this.buy, 228, 1238, 1.05);
-			P(this.ante, 672, 1238, 1.05);
-			P(this.turbo, 96, 1362, 1.2);
-			P(this.minus, 262, 1362, 1.3);
-			P(this.spin, 450, 1356, 1.18);
-			P(this.plus, 638, 1362, 1.3);
-			P(this.auto, 804, 1362, 1.2);
-			P(this.menu, 116, 1534, 1.05);
-			P(this.balance, 272, 1534, 1.05);
-			P(this.bet, 450, 1534, 1.1);
-			P(this.win, 628, 1534, 1.05);
-			P(this.sound, 784, 1534, 1.05);
-			P(this.info, 836, 1360, 0.0001);
-			P(this.msg, 450, 1290, 1.2);
+		this.rects = [];
+		this.seps = [];
+		const G = this.group;
+		if (type !== 'portrait') {
+			// ---- one bar row (group-local design coords; the group scales per layout) ----
+			const cy = 826;
+			const top = 786;
+			const h = 80;
+			this.rects.push({ x: 214, y: top, w: 896, h, r: 22 });
+			this.betInset = { x: 792, y: top + 8, w: 308, h: h - 16, r: 14, inset: true };
+			this.rects.push(this.betInset);
+			P(this.menu, 256, cy);
+			P(this.sound, 304, cy);
+			P(this.info, 352, cy);
+			this.seps.push({ x: 392, y0: cy - 22, y1: cy + 22 });
+			for (const r of [this.balance, this.win]) r.setAlign('left');
+			this.bet.setAlign('center');
+			this.fsLeft.setAlign('center');
+			P(this.balance, 416, cy);
+			P(this.win, 622, cy);
+			P(this.minus, 826, cy);
+			P(this.bet, 946, cy);
+			P(this.fsLeft, 946, cy);
+			P(this.plus, 1066, cy);
+			P(this.spin, 1192, cy);
+			P(this.turbo, 1284, cy - 25);
+			P(this.auto, 1284, cy + 25);
+			let gs = 1;
+			let gx = 0;
+			let gy = 0;
+			if (type === 'desktop') {
+				gx = 0;
+				gy = 0;
+			} else if (type === 'landscape') {
+				// phones: bigger touch targets, block centred on the 1600 stage, bottom at ~888
+				gs = 1.2;
+				gx = 800 - 760 * gs;
+				gy = 894 - 890 * gs; // spin disc (+ring) bottom stays inside the 900 stage
+			} else {
+				// tablet (1200x1200 stage): row centred, under the feature row
+				gs = 1;
+				gx = 600 - 760;
+				gy = 1194 - 890; // spin disc (+ring) bottom inside the 1200 stage
+			}
+			G.position.set(gx, gy);
+			G.scale.set(gs);
+			const winVal = this.win.position;
+			this.winAnchorPt = { x: gx + (winVal.x + 70) * gs, y: gy + (winVal.y + 9) * gs };
+			if (type === 'tablet') {
+				this.buy.resize(250, 60);
+				this.ante.resize(270, 60);
+				P(this.buy, 168, 1024);
+				P(this.ante, 448, 1024);
+				P(this.msg, 860, 1024);
+			} else {
+				const L = type === 'landscape';
+				this.buy.resize(220, 92);
+				this.ante.resize(220, 76);
+				P(this.buy, 172, L ? 470 : 480, L ? 1.12 : 1);
+				P(this.ante, 172, L ? 590 : 594, L ? 1.12 : 1);
+				P(this.msg, 680, L ? 756 : 768, L ? 1.15 : 1);
+			}
 		} else {
-			// tablet (near square): two-channel console 12..1188 x 980..1200 (art 1600x474 scaled 0.464).
-			// Upper channel centre y 1047, divider y 1094, lower channel centre y 1143, inner x 89..1111 (measured).
-			// Spin straddles the divider at the right end like a hub.
-			this.drawConsole(12, 980, 1176, 220, true);
-			const up = 1047;
-			const lo = 1143;
-			// upper channel: features | BET pod (- value +) | turbo/auto ; lower: info cluster | BALANCE | WIN
-			P(this.buy, 186, up, 0.78);
-			P(this.ante, 362, up, 0.78);
-			P(this.minus, 506, up, 0.95);
-			P(this.bet, 618, up, 0.86);
-			P(this.plus, 730, up, 0.95);
-			this.pod = { x: 618, y: up, w: 272, h: 72 };
-			P(this.turbo, 822, up, 0.88);
-			P(this.auto, 892, up, 0.88);
-			P(this.menu, 128, lo, 0.9);
-			P(this.sound, 190, lo, 0.9);
-			P(this.info, 252, lo, 0.9);
-			P(this.balance, 450, lo, 0.92);
-			P(this.win, 740, lo, 0.92);
-			this.seps = [312, 600];
-			this.sepY = [lo - 24, lo + 24];
-			P(this.spin, 1032, 1094, 0.98);
-			P(this.msg, 600, 950, 1.05);
+			// ---- portrait (900x1600 stage): features row, spin row, readout pill ----
+			G.position.set(0, 0);
+			G.scale.set(1);
+			const top = 1452;
+			const h = 116;
+			const cy = top + h / 2;
+			this.rects.push({ x: 22, y: top, w: 856, h, r: 26 });
+			this.betInset = { x: 352, y: top + 12, w: 196, h: h - 24, r: 16, inset: true };
+			this.rects.push(this.betInset);
+			for (const r of [this.balance, this.win, this.bet, this.fsLeft]) r.setAlign('center');
+			P(this.menu, 72, cy, 1.15);
+			this.seps.push({ x: 116, y0: cy - 28, y1: cy + 28 });
+			P(this.balance, 236, cy, 1.1);
+			P(this.bet, 450, cy, 1.15);
+			P(this.fsLeft, 450, cy, 1.15);
+			P(this.win, 660, cy, 1.1);
+			this.seps.push({ x: 772, y0: cy - 28, y1: cy + 28 });
+			P(this.sound, 806, cy - 26, 1.0);
+			P(this.info, 806, cy + 26, 1.0);
+			// spin row: autoplay, -, SPIN (hero), +, turbo
+			const sy = 1330;
+			P(this.auto, 104, sy, 1.35);
+			P(this.minus, 268, sy, 1.5);
+			P(this.spin, 450, sy, 1.25);
+			P(this.plus, 632, sy, 1.5);
+			P(this.turbo, 796, sy, 1.35);
+			this.buy.resize(300, 76);
+			this.ante.resize(320, 76);
+			P(this.buy, 186, 1210);
+			P(this.ante, 702, 1210);
+			P(this.msg, 450, 1420, 1.2);
+			this.winAnchorPt = { x: 660, y: cy + 10 };
 		}
-		this.drawDecor();
-	}
-
-	/** separators between control groups + the recessed BET pod (drawn after each layout) */
-	private drawDecor() {
-		const g = this.decor;
-		g.clear();
-		for (const x of this.seps) {
-			const [a, b] = this.sepY;
-			g.moveTo(x, a).lineTo(x, b).stroke({ color: COLORS.cyan, width: 2, alpha: 0.22, cap: 'round' });
-			g.circle(x, (a + b) / 2, 2.5).fill({ color: COLORS.cyan, alpha: 0.5 });
-		}
-		const p = this.pod;
-		if (p) {
-			const r = p.h / 2;
-			g.roundRect(p.x - p.w / 2, p.y - p.h / 2, p.w, p.h, r).fill({ color: 0x010810, alpha: 0.7 });
-			g.roundRect(p.x - p.w / 2, p.y - p.h / 2, p.w, p.h, r).stroke({ color: COLORS.cyan, width: 2, alpha: 0.45 });
-			// top inner highlight: the pod reads as an inset glass channel
-			g.roundRect(p.x - p.w / 2 + 6, p.y - p.h / 2 + 3, p.w - 12, p.h - 6, r - 3).stroke({ color: 0xffffff, width: 1, alpha: 0.08 });
-		}
+		this.fsShown = null;
 	}
 
 	private lastMsg = '';
 	update(s: UiState, dt: number) {
 		this.layout(s.layout);
+		const fs = !!s.freeSpins && !s.replay;
+		if (fs !== this.fsShown) {
+			this.fsShown = fs;
+			this.win.setTitle(fs ? 'TOTAL WIN' : 'WIN');
+			this.win.setAccent(fs ? UI.fs : UI.label);
+			this.drawPills();
+		}
 		this.balance.set(s.balance);
 		this.bet.set(s.bet);
 		this.bet.setTitle(s.betLabel);
 		this.win.set(s.win);
+		this.fsLeft.set(`${Math.max(0, s.fsLeft ?? 0)}`);
 		// the win meter swells each time a (non-zero) win lands on it
 		if (s.win !== this.lastWin) {
 			if (/[1-9]/.test(s.win)) this.win.pop();
@@ -694,52 +733,49 @@ export class UiBar {
 		this.spin.disabled = s.idle && !s.canBet;
 		this.plus.disabled = !s.idle || s.maxBet || !s.showFeatures;
 		this.minus.disabled = !s.idle || s.minBet || !s.showFeatures;
+		this.bet.alpha = !s.idle || !s.showFeatures ? 0.6 : 1;
 		this.turbo.setActive(s.turbo);
 		this.turbo.visible = !s.hideTurbo;
 		this.auto.setActive(s.autoCount !== 0);
-		this.auto.visible = !s.hideAutoplay;
 		this.auto.disabled = (!s.idle && s.autoCount === 0) || !s.showFeatures;
 		this.sound.setIcon(s.sound ? 'sound' : 'mute');
 		this.menu.disabled = !s.idle;
 		this.info.disabled = !s.idle;
-		this.buy.visible = !s.hideBuy && s.showFeatures && !s.replay;
-		this.ante.visible = s.showFeatures && !s.replay;
+		// free spins: TOTAL WIN + FREE SPINS LEFT replace the bet controls; buy / ante / autoplay go away
+		this.bet.visible = this.plus.visible = this.minus.visible = !fs;
+		this.fsLeft.visible = fs;
+		this.auto.visible = !s.hideAutoplay && !fs;
+		this.buy.visible = !s.hideBuy && s.showFeatures && !s.replay && !fs;
+		this.ante.visible = s.showFeatures && !s.replay && !fs;
 		if (s.replay) {
 			// replay: no way into real play (Engine [171]); spin button = watch again
 			this.plus.visible = this.minus.visible = this.auto.visible = false;
 			this.balance.visible = false;
 			this.spin.disabled = !s.idle;
 		} else {
-			this.plus.visible = this.minus.visible = true;
 			this.balance.visible = true;
 		}
 		this.buy.disabled = this.ante.disabled = !s.idle || s.featureDisabled;
 		this.ante.setActive(s.anteOn);
-		if (this.buy.top.text !== s.buyLabel) {
-			this.buy.top.text = s.buyLabel;
-			this.buy.redraw();
-		}
-		// cost hint next to the ON/OFF switch (the switch itself shows the state)
-		const anteBottom = `+25% ${s.betLabel}`;
-		if (this.ante.bottom.text !== anteBottom || this.ante.top.text !== s.anteLabel) {
-			this.ante.bottom.text = anteBottom;
-			this.ante.top.text = s.anteLabel;
-			this.ante.redraw();
-		}
+		this.buy.setText(s.buyLabel);
+		this.ante.setText(s.anteLabel, `+25% ${s.betLabel}`);
 		if (s.message !== this.lastMsg) {
 			this.lastMsg = s.message;
 			this.msg.text = s.message;
-			const w = this.msg.width / Math.max(this.msg.scale.x, 1e-6) + 36;
-			const h = 34;
-			this.msgTab.clear().roundRect(-w / 2, -h / 2, w, h, h / 2).fill({ color: 0x02060f, alpha: 0.92 }).stroke({ color: 0x3ff5e6, width: 1.5, alpha: 0.6 });
+			const w = this.msg.width / Math.max(this.msg.scale.x, 1e-6) + 40;
+			const h = 36;
+			this.msgTab.clear().roundRect(-w / 2, -h / 2, w, h, h / 2).fill({ color: UI.pill, alpha: 0.94 }).stroke({ color: UI.accent, width: 1.5, alpha: 0.55 });
 		}
 		this.msg.alpha += ((s.message ? 1 : 0) - this.msg.alpha) * 0.2;
 		this.msgTab.alpha = this.msg.alpha;
 		this.msgTab.position.copyFrom(this.msg.position);
 		this.msgTab.scale.copyFrom(this.msg.scale);
+		// popups / FS intro-outro: the whole bar steps back
+		const dimTo = s.dim ? 0.4 : 1;
+		this.group.alpha += (dimTo - this.group.alpha) * 0.2;
 		for (const b of [this.plus, this.minus, this.turbo, this.auto, this.menu, this.sound, this.info]) b.update();
 		this.spin.update(dt);
-		this.buy.update(dt);
-		this.ante.update(dt);
+		this.buy.update();
+		this.ante.update();
 	}
 }

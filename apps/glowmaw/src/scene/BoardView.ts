@@ -1,18 +1,18 @@
 import * as PIXI from 'pixi.js';
-import { GText } from './theme';
 
 import { anim, ease, sleep, rand } from './anim';
 import { ParticleSystem } from './particles';
 import { SymbolView, EXPLODE_STYLE, type RawSymbol } from './SymbolView';
-import { C, REELS, ROWS, BOARD_W, BOARD_H, COLORS, SYMBOL_STYLE, textStyle } from './theme';
+import { C, REELS, ROWS, BOARD_W, BOARD_H, COLORS, SYMBOL_STYLE } from './theme';
 import { fx, tex, motionBlurTex } from './textures';
+import { makeText } from './Overlays';
 
 export type Position = { reel: number; row: number };
 export type RevealEvent = { board: RawSymbol[][]; anticipation: number[]; gameType: string };
 export type WinEntry = { symbol: string; win: number; positions: Position[]; meta: { overlay: Position } };
 
 export type BoardHooks = {
-	sfx: (name: string, opts?: { volume?: number }) => void;
+	sfx: (name: string, opts?: { volume?: number; rate?: number }) => void;
 	shake: (amount: number, ms?: number) => void;
 	onReelStop?: (reel: number) => void;
 	onSpecialLand?: (sym: SymbolView, reel: number, row: number) => void;
@@ -64,6 +64,8 @@ type Reel = {
 	incoming: SymbolView[];
 	incomingY0: number[];
 	plan: StopPlan | null;
+	/** strip shown dimmed while another reel carries the scatter anticipation */
+	dimStrip: boolean;
 };
 export const cellX = (reel: number) => reel * C + C / 2;
 /** padded row index (0 = hidden top pad, 1..5 visible, 6 hidden bottom pad) */
@@ -86,6 +88,10 @@ export class BoardView {
 	readonly fxLayer = new PIXI.Container();
 	readonly particles = new ParticleSystem(260);
 	private columnGlows: PIXI.Sprite[] = [];
+	/** narrow white-hot core of the anticipation light column */
+	private columnCores: PIXI.Sprite[] = [];
+	/** anticipation escalation: 0 none, 1.. per anticipated reel */
+	private anticStep = 0;
 	private tilesG = new PIXI.Graphics();
 	cells: SymbolView[][] = [];
 	private labels: PIXI.Container[] = [];
@@ -111,10 +117,21 @@ export class BoardView {
 			this.columnGlows.push(g);
 			this.tiles.addChild(g);
 		}
+		for (let r = 0; r < REELS; r++) {
+			const core = new PIXI.Sprite(fx.beam());
+			core.anchor.set(0.5);
+			core.blendMode = 'add';
+			core.width = C * 0.5;
+			core.height = BOARD_H * 1.1;
+			core.x = cellX(r);
+			core.y = BOARD_H / 2;
+			core.alpha = 0;
+			this.columnCores.push(core);
+		}
 		const mask = new PIXI.Graphics().rect(-8, -6, BOARD_W + 16, BOARD_H + 12).fill(0xffffff);
 		this.symbolsLayer.mask = mask;
 		this.root.addChild(this.tiles, mask, this.symbolsLayer, this.topLayer, this.fxLayer);
-		this.fxLayer.addChild(this.particles.container);
+		this.fxLayer.addChild(...this.columnCores, this.particles.container);
 		const strip = new PIXI.Container();
 		this.symbolsLayer.addChild(strip);
 		for (let r = 0; r < REELS; r++) {
@@ -130,7 +147,7 @@ export class BoardView {
 				}
 				slots.push({ crisp, blur, y: 0, live: false });
 			}
-			this.reels.push({ phase: 'idle', t: 0, delay: 0, pos: 0, vel: 0, slots, outgoing: [], incoming: [], incomingY0: [], plan: null });
+			this.reels.push({ phase: 'idle', t: 0, delay: 0, pos: 0, vel: 0, slots, outgoing: [], incoming: [], incomingY0: [], plan: null, dimStrip: false });
 		}
 		this.settle(DEFAULT_BOARD);
 	}
@@ -146,6 +163,13 @@ export class BoardView {
 				g.roundRect(x, y, C - 6, C - 6, 16).stroke({ color: COLORS.cyan, alpha: 0.08, width: 1.5 });
 			}
 		}
+	}
+
+	/** Free-spins mood: 0 = abyss teal tiles, 1 = frenzy violet. Tint only. */
+	setMood(k: number) {
+		const r = Math.round(255 - (255 - 0xe0) * k);
+		const g = Math.round(255 - (255 - 0x8c) * k);
+		this.tilesG.tint = (r << 16) | (g << 8) | 0xff;
 	}
 
 	/** Place a full padded board (7 rows per reel) without animation. */
@@ -231,6 +255,7 @@ export class BoardView {
 		if (!this.quick && elapsed < minMs) await sleep(minMs - elapsed, 'spin');
 		const landed: Promise<void>[] = [];
 		let anticipating = false;
+		this.anticStep = 0;
 		for (let r = 0; r < REELS; r++) {
 			const anticipated = (reveal.anticipation?.[r] ?? 0) > 0;
 			if (anticipated && !this.quick) {
@@ -240,7 +265,10 @@ export class BoardView {
 			if (anticipated && !this.quick) {
 				if (!anticipating) this.hooks.sfx('sfx_anticipation_start');
 				anticipating = true;
-				this.hooks.sfx('sfx_anticipation');
+				this.anticStep++;
+				this.focusAnticipation(r);
+				// each further anticipated reel raises the tease a step
+				this.hooks.sfx('sfx_anticipation', { rate: Math.min(1.5, 1 + 0.1 * (this.anticStep - 1)) });
 				const p = this.stopReel(r, reveal.board[r], 'antic');
 				landed.push(p);
 				await p;
@@ -251,8 +279,32 @@ export class BoardView {
 		}
 		await Promise.all(landed);
 		for (const g of this.columnGlows) g.alpha = 0;
+		for (const g of this.columnCores) g.alpha = 0;
+		if (this.anticStep > 0) {
+			for (const m of this.reels) m.dimStrip = false;
+			for (const reel of this.cells) for (const s of reel) s.setDim(false);
+			this.anticStep = 0;
+		}
 		this.spinning = false;
 		this.quick = false;
+	}
+
+	/**
+	 * Scatter anticipation on reel r: everything but the landed scatters drops to ~30 %, the reels still
+	 * waiting their turn spin dimmed, and reel r alone carries the light column.
+	 */
+	private focusAnticipation(r: number) {
+		for (let q = 0; q < REELS; q++) {
+			const m = this.reels[q];
+			if (q < r) for (const s of this.cells[q]) s.setDim(s.raw.name !== 'S');
+			m.dimStrip = q > r;
+			if (q >= r) for (const o of m.outgoing) o.s.setDim(q > r);
+		}
+	}
+
+	/** Light-column colour per anticipation step: pearl white, violet, then hot magenta. */
+	private anticTint() {
+		return this.anticStep <= 1 ? 0xbff9ff : this.anticStep === 2 ? 0xc79bff : 0xff6fd0;
 	}
 
 	/** Random symbol art for a strip slot (crisp + blurred copy, same footprint). */
@@ -458,6 +510,7 @@ export class BoardView {
 			sl.crisp.y = sl.blur.y = sl.y;
 			sl.crisp.alpha = 1 - b;
 			sl.blur.alpha = b;
+			sl.crisp.tint = sl.blur.tint = m.dimStrip ? 0x4a5468 : 0xffffff;
 		}
 		for (let i = m.outgoing.length - 1; i >= 0; i--) {
 			const o = m.outgoing[i];
@@ -478,28 +531,43 @@ export class BoardView {
 			s.root.y = m.incomingY0[row] + m.pos;
 			s.motionBlur = b;
 			s.stretch = 0.08 * b;
+			if (!m.plan?.hit) s.setDim(m.dimStrip);
 		}
 		const g = this.columnGlows[r];
+		const core = this.columnCores[r];
 		const p = m.plan;
+		const waiting = this.anticStep > 0 && m.dimStrip;
 		if (p && p.antic && !p.hit) {
+			// strong vertical light column, brighter and hotter with every anticipation step
 			const k = p.t / Math.max(1, p.cruise + p.T);
-			g.alpha = 0.35 + 0.35 * Math.sin(k * Math.PI * 7) ** 2;
-			g.height = BOARD_H * (1.1 + 0.15 * Math.sin(k * Math.PI * 3));
-			if (Math.random() < 0.6)
+			const lvl = Math.min(1, 0.6 + 0.2 * this.anticStep);
+			const tint = this.anticTint();
+			g.tint = tint;
+			g.width = C * (1.3 + 0.15 * this.anticStep);
+			g.alpha = lvl * (0.7 + 0.3 * Math.sin(k * Math.PI * 9) ** 2);
+			g.height = BOARD_H * (1.15 + 0.12 * Math.sin(k * Math.PI * 3));
+			core.alpha = lvl * (0.55 + 0.35 * Math.sin(k * Math.PI * 13) ** 2) * Math.min(1, p.t / 120);
+			core.tint = 0xffffff;
+			core.width = C * (0.42 + 0.12 * Math.sin(k * Math.PI * 5) ** 2);
+			const chance = 0.5 + 0.25 * this.anticStep;
+			if (Math.random() < chance)
 				this.particles.spawn({
 					texture: fx.spark(),
 					x: cellX(r),
 					y: BOARD_H,
 					spreadX: C * 0.45,
-					count: 1,
+					count: this.anticStep >= 3 ? 2 : 1,
 					angle: -Math.PI / 2,
 					cone: 0.3,
-					speed: [260, 520],
+					speed: [300, 620],
 					life: [500, 900],
-					size: [8, 18],
-					tint: [COLORS.cyan, COLORS.white],
+					size: [8, 20],
+					tint: [tint, COLORS.white],
 				});
-		} else g.alpha = 0.1 * b;
+		} else {
+			g.alpha = waiting ? 0 : 0.1 * b;
+			core.alpha = 0;
+		}
 	}
 
 	/** The reel hits its rest line (at the bottom of the overshoot): thump, squash, dust, specials. */
@@ -527,6 +595,17 @@ export class BoardView {
 			}
 		});
 		this.columnGlows[r].alpha = 0;
+		this.columnCores[r].alpha = 0;
+		if (p.antic) {
+			// the column collapses into a white flash on the landed reel; the reel stays lit until undimmed
+			const core = this.columnCores[r];
+			anim.tween({ duration: 320, ease: ease.outCubic }, (t) => {
+				core.alpha = 0.9 * (1 - t);
+				core.width = C * (0.5 + 0.9 * t);
+			});
+			// the reel just landed joins the 'settled' side: dim it unless it brought a scatter
+			for (const s of m.incoming) if (s.raw.name !== 'S') s.setDim(true);
+		}
 		this.hooks.sfx('sfx_reel_stop', { volume: quick ? 0.45 : last ? 0.9 : 0.7 });
 		const shake = (last ? 3 : 1.2) * (quick ? 0.6 : 1) * (reduced ? 0.4 : 1);
 		this.hooks.shake(shake, last ? 150 : 110);
@@ -560,9 +639,12 @@ export class BoardView {
 			m.incomingY0 = [];
 			m.pos = 0;
 			m.vel = 0;
+			m.dimStrip = false;
 			p?.resolve();
 		}
 		this.columnGlows.forEach((g) => (g.alpha = 0));
+		this.columnCores.forEach((g) => (g.alpha = 0));
+		this.anticStep = 0;
 		this.preSpinPromise = null;
 		this.quick = false;
 	}
@@ -590,15 +672,18 @@ export class BoardView {
 	}
 
 	/** Light the winning swarms, dim the rest, show each swarm's value. */
-	async showWins(wins: WinEntry[]) {
+	async showWins(wins: WinEntry[], step = 0) {
 		const win = new Set<string>();
 		for (const w of wins) for (const p of w.positions) win.add(`${p.reel}:${p.row}`);
 		this.visible((s, r, row) => s.setDim(!win.has(`${r}:${row}`)));
 		const pops: Promise<void>[] = [];
 		for (const w of wins) {
+			const o = w.meta.overlay;
 			for (const p of w.positions) {
 				const s = this.cells[p.reel][p.row];
-				pops.push(s.win());
+				// the swarm lights up as a quick ripple outward from its label
+				const d = Math.hypot(p.reel - o.reel, p.row - o.row);
+				pops.push(s.win(this.turbo ? 0 : d * 28));
 				this.particles.spawn({
 					texture: fx.spark(),
 					x: cellX(p.reel),
@@ -612,11 +697,11 @@ export class BoardView {
 			}
 			this.addLabel(w);
 		}
-		this.hooks.sfx('sfx_win_swarm');
+		// each tumble of the same spin rings a little higher
+		this.hooks.sfx('sfx_win_swarm', { rate: Math.min(1.45, 1 + 0.07 * step) });
 		await Promise.all(pops);
-		// short hold: the labels then fly into the win banner (Scene.updateTumbleWin), so the
-		// highlight never sits frozen for a second and a half
-		await sleep(this.turbo ? 160 : 360);
+		// short hold on the lit swarm + label, then the labels fly into the win banner
+		await sleep(this.turbo ? 180 : 480);
 	}
 
 	/** Swarm value labels fly into the win banner (target in topLayer coordinates). */
@@ -640,24 +725,52 @@ export class BoardView {
 		);
 	}
 
+	/**
+	 * One big bevelled label per swarm: the amount in gold, and under it a chip "9 × [creature]".
+	 * It slams in with overshoot over the swarm's centre cell.
+	 */
 	private addLabel(w: WinEntry) {
 		const c = new PIXI.Container();
-		const t = new GText({ text: this.hooks.formatWin(w.win), style: textStyle(30, { glow: COLORS.cyan }) });
-		t.anchor.set(0.5);
+		const tint = SYMBOL_STYLE[w.symbol]?.tint ?? COLORS.cyan;
+		const amount = makeText(this.hooks.formatWin(w.win), 58, { gold: true, glow: tint, strokeWidth: 9 });
+		amount.y = -14;
+		const count = makeText(`${w.positions.length} ×`, 26, { glow: tint, strokeWidth: 5 });
+		const icon = new PIXI.Sprite(tex(`sym_${w.symbol}`, w.symbol));
+		icon.anchor.set(0.5);
+		icon.scale.set(38 / Math.max(icon.texture.width, icon.texture.height, 1));
+		const chipW = count.width + 46;
+		count.position.set(-chipW / 2 + count.width / 2 + 6, 30);
+		icon.position.set(chipW / 2 - 22, 29);
+		const chip = new PIXI.Graphics()
+			.roundRect(-chipW / 2 - 8, 12, chipW + 16, 36, 18)
+			.fill({ color: COLORS.ink, alpha: 0.82 })
+			.roundRect(-chipW / 2 - 8, 12, chipW + 16, 36, 18)
+			.stroke({ color: tint, alpha: 0.9, width: 2 });
 		const bg = new PIXI.Sprite(fx.softGlow());
 		bg.anchor.set(0.5);
 		bg.tint = COLORS.abyss;
-		bg.width = t.width + 60;
-		bg.height = 80;
+		bg.width = Math.max(amount.width, chipW) + 90;
+		bg.height = 130;
 		bg.blendMode = 'normal';
-		bg.alpha = 0.9;
-		c.addChild(bg, t);
-		c.x = cellX(w.meta.overlay.reel);
-		c.y = cellY(w.meta.overlay.row);
+		bg.alpha = 0.92;
+		const flare = new PIXI.Sprite(fx.glow());
+		flare.anchor.set(0.5);
+		flare.blendMode = 'add';
+		flare.tint = tint;
+		flare.scale.set((Math.max(amount.width, 120) * 1.6) / 256, 0.5);
+		flare.y = -10;
+		c.addChild(bg, flare, chip, count, icon, amount);
+		// keep the label inside the board horizontally
+		const half = Math.max(amount.width, chipW + 16) / 2;
+		c.x = Math.max(half - 10, Math.min(BOARD_W - half + 10, cellX(w.meta.overlay.reel)));
+		c.y = Math.max(40, Math.min(BOARD_H - 30, cellY(w.meta.overlay.row)));
 		c.scale.set(0);
 		this.topLayer.addChild(c);
 		this.labels.push(c);
-		anim.tween({ duration: 380, ease: ease.outBackBig }, (k) => c.scale.set(k));
+		anim.tween({ duration: 440, delay: this.turbo ? 0 : 90, ease: ease.outBackBig }, (k) => {
+			c.scale.set(k);
+			flare.alpha = 1 - 0.55 * Math.min(1, k);
+		});
 	}
 
 	clearWins() {

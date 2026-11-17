@@ -3,7 +3,7 @@
 
 	export type EmitterEventSound =
 		| { type: 'soundMusic'; name: MusicName }
-		| { type: 'soundOnce'; name: SoundEffectName; forcePlay?: boolean }
+		| { type: 'soundOnce'; name: SoundEffectName; forcePlay?: boolean; rate?: number }
 		| { type: 'soundLoop'; name: SoundEffectName }
 		| { type: 'soundStop'; name: SoundName };
 </script>
@@ -20,7 +20,11 @@
 		soundPressBet: () => once('sfx_btn_spin'),
 		soundMusic: ({ name }) => hasSound(name) && sound.players.music.play({ name }),
 		soundLoop: ({ name }) => hasSound(name) && sound.players.loop.play({ name }),
-		soundOnce: ({ name, forcePlay }) => once(name, forcePlay ?? true),
+		soundOnce: ({ name, forcePlay, rate }) => {
+			once(name, forcePlay ?? true);
+			// optional pitch/speed for escalating cues (scatter lands, tumble wins); applies to the instance just started
+			if (rate && rate !== 1 && hasSound(name)) sound.players.once.rate({ name, rate });
+		},
 		soundStop: ({ name }) => hasSound(name) && sound.stop({ name }),
 	});
 
