@@ -3,7 +3,7 @@ import { GText } from './theme';
 
 import { anim, ease } from './anim';
 import { C, SYMBOL_STYLE, orbTier, textStyle, COLORS } from './theme';
-import { fx, tex, motionBlurTex } from './textures';
+import { fx, tex, motionBlurTex, symbolAnim } from './textures';
 
 export type RawSymbol = { name: string; multiplier?: number; scatter?: boolean };
 export type ExplodeStyle = 'pop' | 'shatter' | 'jet' | 'pulse' | 'dart' | 'spin';
@@ -27,6 +27,9 @@ export class SymbolView {
 	/** vertical motion-blur copy of the art, crossfaded in while the reel moves fast */
 	private blurArt = new PIXI.Sprite();
 	private flash = new PIXI.Sprite();
+	/** authored win animation (AI-video sprite sheet), plays instead of the still art while winning */
+	private animSprite = new PIXI.Sprite();
+	private winAnim: ReturnType<typeof symbolAnim> = null;
 	private value?: PIXI.Text;
 	private shine = new PIXI.Sprite(fx.shine());
 	private shineMask = new PIXI.Sprite();
@@ -70,7 +73,9 @@ export class SymbolView {
 		this.shine.visible = false;
 		this.shineMask.anchor.set(0.5);
 		this.shine.mask = this.shineMask;
-		this.body.addChild(this.glow, this.winRing, this.art, this.blurArt, this.flash, this.shineMask, this.shine);
+		this.animSprite.anchor.set(0.5);
+		this.animSprite.visible = false;
+		this.body.addChild(this.glow, this.winRing, this.art, this.animSprite, this.blurArt, this.flash, this.shineMask, this.shine);
 		this.root.addChild(this.body);
 		this.set(raw);
 	}
@@ -108,6 +113,17 @@ export class SymbolView {
 		this.blurArt.scale.set(s * mb.k);
 		this.flash.scale.set(s);
 		this.shineMask.scale.set(s);
+		// win animation: scale so the clip's first-frame subject matches the still art, centred on it
+		this.winAnim = raw.name === 'M' ? null : symbolAnim(raw.name, 'win');
+		this.animSprite.visible = false;
+		if (this.winAnim) {
+			const [rx, ry, rw, rh] = this.winAnim.meta.ref;
+			const cell = this.winAnim.meta.cell;
+			const ka = (size * 0.97) / Math.max(rw, rh);
+			this.animSprite.texture = this.winAnim.frames[0];
+			this.animSprite.scale.set(ka);
+			this.animSprite.position.set((cell / 2 - (rx + rw / 2)) * ka, (cell / 2 - (ry + rh / 2)) * ka);
+		}
 		this.glow.tint = tint;
 		this.winRing.tint = tint;
 		this.glow.scale.set((C * 1.25) / 256);
@@ -148,7 +164,7 @@ export class SymbolView {
 		if (this.winT >= 0) {
 			this.winT += dt * anim.speed;
 			const m = winMotion(this.raw.name, this.winT);
-			const a = Math.min(1, this.winT / 220) * (anim.reducedMotion ? 0.35 : 1);
+			const a = this.winAnim ? 0 : Math.min(1, this.winT / 220) * (anim.reducedMotion ? 0.35 : 1);
 			wx = m.x * a;
 			wy = m.y * a;
 			rot += m.rot * a;
@@ -156,7 +172,7 @@ export class SymbolView {
 			wsy = 1 + (m.sy - 1) * a;
 			// light band sweeping across the art, every 1.1 s
 			const k = (this.winT % 1100) / 480;
-			this.shine.visible = k < 1;
+			this.shine.visible = k < 1 && !this.winAnim;
 			if (k < 1) {
 				this.shine.x = (-0.75 + 1.5 * k) * C;
 				this.shine.alpha = 0.85 * Math.sin(k * Math.PI);
@@ -172,7 +188,17 @@ export class SymbolView {
 		this.glow.alpha *= 1 - this.dimmed * 0.85;
 		if (this.hot > 0) this.hot = Math.max(0, this.hot - dt * 0.0035);
 		// white-hot burst on the hit, then a steady shimmer while the win holds
-		this.flash.alpha = Math.min(1, this.highlight * (0.3 + Math.sin(this.phase * 9) * 0.12) + this.hot * 0.9);
+		const playing = !!this.winAnim && this.winT >= 0;
+		this.flash.alpha = playing ? this.hot * 0.9 : Math.min(1, this.highlight * (0.3 + Math.sin(this.phase * 9) * 0.12) + this.hot * 0.9);
+		this.animSprite.visible = playing;
+		this.art.visible = !playing;
+		if (playing) {
+			// plays ~1.6x the clip rate so the main beat lands inside the tumble hold, then loops the tail
+			const { frames, meta } = this.winAnim!;
+			const f = Math.floor((this.winT / 1000) * meta.fps * 1.6);
+			const n = frames.length;
+			this.animSprite.texture = frames[f < n ? f : Math.floor(n * 0.5) + ((f - n) % Math.ceil(n * 0.5))];
+		}
 		const ringOn = this.highlight > 0.02 && this.winT >= 0;
 		this.winRing.visible = ringOn;
 		if (ringOn) {
@@ -187,6 +213,7 @@ export class SymbolView {
 		const kb = Math.min(1, k + this.dimmed * 0.1);
 		const tint = (Math.round(255 * k * (1 - this.dimmed * 0.08)) << 16) | (Math.round(255 * k) << 8) | Math.round(255 * kb);
 		this.art.tint = tint;
+		this.animSprite.tint = tint;
 		const mb = this.motionBlur;
 		if (this.taken) this.art.alpha = 0.28;
 		else this.art.alpha = 1 - mb;

@@ -701,7 +701,8 @@ export class BoardView {
 		this.hooks.sfx('sfx_win_swarm', { rate: Math.min(1.45, 1 + 0.07 * step) });
 		await Promise.all(pops);
 		// short hold on the lit swarm + label, then the labels fly into the win banner
-		await sleep(this.turbo ? 180 : 480);
+		// long enough for the authored win clips (AI-video sheets) to land their main beat
+		await sleep(this.turbo ? 220 : 820);
 	}
 
 	/** Swarm value labels fly into the win banner (target in topLayer coordinates). */

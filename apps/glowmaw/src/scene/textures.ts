@@ -4,6 +4,7 @@
  * once on canvases, and labelled placeholders while a piece of art is missing.
  */
 import * as PIXI from 'pixi.js';
+import animMeta from '../game/anims.json';
 
 let loaded: Record<string, unknown> = {};
 const cache = new Map<string, PIXI.Texture>();
@@ -230,4 +231,24 @@ export const motionBlurTex = (t: PIXI.Texture): { tex: PIXI.Texture; k: number }
 	const out = { tex: PIXI.Texture.from(cv), k: f.width / w };
 	blurCache.set(t, out);
 	return out;
+};
+
+/** Video sprite-sheet animations (tools/assets/video_sprites.py): frames of `anim_<SYM>_<kind>` when loaded. */
+export type AnimMeta = { frames: number; cols: number; cell: number; fps: number; ref: [number, number, number, number] };
+const animCache = new Map<string, { meta: AnimMeta; frames: PIXI.Texture[] } | null>();
+export const symbolAnim = (sym: string, kind = 'win') => {
+	const key = `anim_${sym}_${kind}`;
+	if (animCache.has(key)) return animCache.get(key)!;
+	const meta = (animMeta as Record<string, AnimMeta>)[key];
+	const sheet = loaded[key];
+	if (!meta || !(sheet instanceof PIXI.Texture)) return null; // not cached: art may still be loading
+	const frames: PIXI.Texture[] = [];
+	for (let i = 0; i < meta.frames; i++) {
+		const x = (i % meta.cols) * meta.cell;
+		const y = Math.floor(i / meta.cols) * meta.cell;
+		frames.push(new PIXI.Texture({ source: sheet.source, frame: new PIXI.Rectangle(x, y, meta.cell, meta.cell) }));
+	}
+	const entry = { meta, frames };
+	animCache.set(key, entry);
+	return entry;
 };
