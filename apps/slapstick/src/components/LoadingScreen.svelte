@@ -63,12 +63,14 @@
 			y={titleY}
 		>
 			<Container y={heroBobY} scale={heroScale * titleScale}>
-				<Sprite
-					key="title_logo"
-					anchor={0.5}
-					width={TITLE_HERO_HEIGHT * TITLE_HERO_ASPECT_RATIO}
-					height={TITLE_HERO_HEIGHT}
-				/>
+				{#if context.stateApp.loaded}
+					<Sprite
+						key="title_logo"
+						anchor={0.5}
+						width={TITLE_HERO_HEIGHT * TITLE_HERO_ASPECT_RATIO}
+						height={TITLE_HERO_HEIGHT}
+					/>
+				{/if}
 			</Container>
 			{#if !context.stateApp.loaded}
 				<LoadingProgress y={250} width={1967 * 0.2} height={346 * 0.2}>

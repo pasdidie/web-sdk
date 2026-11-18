@@ -53,6 +53,8 @@
 
 <Rectangle {...canvas} backgroundColor={0x0d0d0d} zIndex={-3} />
 
+<!-- textures arrive with the main bundle: no sprite before that (no console noise) -->
+{#if context.stateApp.loaded}
 <FadeContainer show={showBase} duration={SECOND} zIndex={-2}>
 	<Sprite
 		key={baseKey}
@@ -74,3 +76,4 @@
 		height={freeSize.height * zoom.current}
 	/>
 </FadeContainer>
+{/if}

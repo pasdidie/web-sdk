@@ -11,6 +11,8 @@
 
 	type Props = {
 		onpress: () => void;
+		/** false: tap / Space still skip, but no caption (small wins end on their own) */
+		showText?: boolean;
 	};
 
 	const props: Props = $props();
@@ -29,6 +31,7 @@
 	});
 </script>
 
+{#if props.showText ?? true}
 <MainContainer alignVertical="bottom">
 	<Text
 		anchor={{ x: 0.5, y: 1 }}
@@ -39,5 +42,6 @@
 		style={silverText(42)}
 	/>
 </MainContainer>
+{/if}
 <OnHotkey hotkey="Space" onpress={() => props.onpress()} />
 <OnPressFullScreen onpress={() => props.onpress()} />

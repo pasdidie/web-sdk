@@ -79,7 +79,7 @@
 						{#if winLevelData?.animation}
 							<WinAnimation animationMap={winLevelData.animation}>
 								{#if INTERTITLES[winLevelData.alias]}
-									<PopIn y={-SYMBOL_SIZE * 1.15}>
+									<PopIn y={-SYMBOL_SIZE * 0.92}>
 										<Text
 											anchor={0.5}
 											text={t(INTERTITLES[winLevelData.alias] ?? '')}
@@ -116,7 +116,10 @@
 
 				<WinCoins emit={!countUpCompleted} levelAlias={winLevelData?.alias} />
 
-				<PressToContinue onpress={() => (countUpCompleted ? oncomplete() : finishCountUp())} />
+				<PressToContinue
+					showText={isBigWin}
+					onpress={() => (countUpCompleted ? oncomplete() : finishCountUp())}
+				/>
 			{/snippet}
 		</WinCountUpProvider>
 	{/if}

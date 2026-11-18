@@ -14,7 +14,9 @@ import type { Position } from './types';
 import config from './config';
 
 const winLevelSoundsPlay = ({ winLevelData }: { winLevelData: WinLevelData }) => {
-	if (winLevelData?.alias === 'max') eventEmitter.broadcastAsync({ type: 'uiHide' });
+	// big wins take the whole stage (like the free spins intro / outro): the
+	// bar steps aside so "press anywhere" never sits on top of its buttons
+	if (winLevelData?.type === 'big') eventEmitter.broadcastAsync({ type: 'uiHide' });
 	if (winLevelData?.sound?.sfx) {
 		eventEmitter.broadcast({ type: 'soundOnce', name: winLevelData.sound.sfx });
 	}
@@ -122,19 +124,19 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		eventEmitter.broadcast({ type: 'drawerFold' });
 	},
 	freeSpinRetrigger: async (bookEvent: BookEventOfType<'freeSpinRetrigger'>) => {
-		// Same shape/flow as the initial trigger, reusing the intro banner
-		// with the updated running total (CLAUDE.md: flat +5 for any 3+
-		// scatters during free spins). A dedicated short "+5" toast per
-		// ANIMATION_SPEC.md section 3 is a later polish pass, not this one.
+		// Same flow as the initial trigger: the intro banner shows the new
+		// running total, with the bar stepped aside like every full-stage panel
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_scatter_win_v2' });
 		await animateSymbols({ positions: bookEvent.positions });
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_superfreespin' });
+		await eventEmitter.broadcastAsync({ type: 'uiHide' });
 		eventEmitter.broadcast({ type: 'freeSpinIntroShow' });
 		await eventEmitter.broadcastAsync({
 			type: 'freeSpinIntroUpdate',
 			totalFreeSpins: bookEvent.totalFs,
 		});
 		eventEmitter.broadcast({ type: 'freeSpinIntroHide' });
+		await eventEmitter.broadcastAsync({ type: 'uiShow' });
 		eventEmitter.broadcast({
 			type: 'freeSpinCounterUpdate',
 			current: undefined,

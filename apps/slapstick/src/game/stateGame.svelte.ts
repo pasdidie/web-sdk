@@ -112,9 +112,10 @@ const boardRaw = () =>
 	board.map((reel) => reel.reelState.symbols.map((reelSymbol) => reelSymbol.rawSymbol));
 
 const scatterLandIndex = () => {
-	if (stateGame.scatterCounter > 5) return 5;
+	// 3x3 board: at most 3 Scatters, one land sound per count
+	if (stateGame.scatterCounter > 3) return 3;
 	if (stateGame.scatterCounter < 1) return 1;
-	return stateGame.scatterCounter as 1 | 2 | 3 | 4 | 5;
+	return stateGame.scatterCounter as 1 | 2 | 3;
 };
 
 const { enhanceBoard } = createEnhanceBoard();
