@@ -286,6 +286,11 @@ export default {
 	sym_W_aura: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_W_aura.png', import.meta.url).href },
 	sym_S_body: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_S_body.png', import.meta.url).href },
 	sym_S_aura: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_S_aura.png', import.meta.url).href },
+	// authored win clips (Veo -> tools/assets/video_sprites.py), metadata in anims.json
+	anim_W_win: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/anims/anim_W_win.webp', import.meta.url).href },
+	anim_H2_win: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/anims/anim_H2_win.webp', import.meta.url).href },
+	anim_S_win: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/anims/anim_S_win.webp', import.meta.url).href },
+	anim_H1_win: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/anims/anim_H1_win.webp', import.meta.url).href },
 	sym_ribbon: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_ribbon.png', import.meta.url).href },
 	reel_strip: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/reel_strip.png', import.meta.url).href },
 	badge_mult: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/badge_mult.png', import.meta.url).href },

@@ -33,8 +33,9 @@
 	 * Expression heads come from a different sheet (bigger scale) and are
 	 * scaled down by HEAD_SCALE to match the body.
 	 */
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { Spring } from 'svelte/motion';
+	import { Rectangle } from 'pixi.js';
 	import { Container, Sprite } from 'pixi-svelte';
 	import { stateBet } from 'state-shared';
 
@@ -230,6 +231,116 @@
 		pipMood: ({ mood: next }) => setMood(next),
 	});
 
+	// ---------------------------------------------------------------- the player plays with Pip
+	// Approved games' mascots react to the PLAYER, not only to book events
+	// (reviews: "the character could be more interactive"). Pip follows the
+	// pointer with his head, answers a poke with a gag, comments a bet change
+	// and fills long idle moments with little bits of business.
+	const sfx = (name: 'sfx_honk' | 'sfx_slide_up' | 'sfx_slide_down' | 'pno_bet_up' | 'pno_bet_down') =>
+		context.eventEmitter.broadcast({ type: 'soundOnce', name });
+	// head roll / body lean towards the pointer (eased in the frame loop)
+	let lookTarget = 0;
+	let look = $state(0);
+	// one-shot jolt (startle hop), springs back to 0
+	const jolt = new Spring(0, { stiffness: 0.18, damping: 0.42 });
+	let lastPoke = 0;
+	let lastInteraction = 0;
+	let pokeIndex = 0;
+	let nextIdleAct = 12;
+	let gagTimer: ReturnType<typeof setTimeout> | undefined;
+
+	const quick = (pose: Partial<Pose>, holdMs: number) => {
+		// a short pose that only plays while Pip has nothing else to do
+		if (mood !== 'idle') return false;
+		const p = { ...IDLE, ...pose };
+		setHead(p.head);
+		lean.set(p.lean);
+		armCrank.set(p.armCrank);
+		armUmbrella.set(p.armUmbrella);
+		elbowCrank.set(p.elbowCrank);
+		elbowUmbrella.set(p.elbowUmbrella);
+		hatTilt.set(p.hatTilt);
+		openAmount.set(p.umbrellaOpen ? 1 : 0);
+		clearTimeout(gagTimer);
+		gagTimer = setTimeout(() => mood === 'idle' && setMood('idle'), holdMs);
+		return true;
+	};
+	const GAGS: (() => void)[] = [
+		// startled: honk, jump, hat flies up
+		() => {
+			if (!quick({ head: 'surprised', lean: -0.08, armCrank: 0.5, elbowCrank: -0.9, armUmbrella: -0.6, elbowUmbrella: -0.5 }, 900)) return;
+			sfx('sfx_honk');
+			jolt.set(-55).then(() => jolt.set(0));
+			hatLift.set(60).then(() => hatLift.set(0));
+		},
+		// polite hat tip to the player
+		() => {
+			if (mood !== 'idle') return;
+			sfx('sfx_slide_up');
+			setMood('winSmall');
+		},
+		// umbrella twirl: pops it open over his head, then folds it
+		() => {
+			if (!quick({ head: 'ecstatic', armUmbrella: -2.4, elbowUmbrella: -0.3, umbrellaOpen: true, lean: 0.05 }, 1300)) return;
+			sfx('sfx_slide_up');
+		},
+		// mock offence: "do you mind?"
+		() => {
+			if (!quick({ head: 'worried', lean: 0.1, armCrank: 0.04, elbowCrank: 0.55, armUmbrella: -0.18, elbowUmbrella: -0.75 }, 1100)) return;
+			sfx('sfx_slide_down');
+		},
+	];
+	const poke = () => {
+		const now = performance.now();
+		lastInteraction = time;
+		if (now - lastPoke < 700 || mood !== 'idle' || still) return;
+		lastPoke = now;
+		GAGS[pokeIndex++ % GAGS.length]();
+	};
+	// silent bits of business while the player reads the screen
+	const idleAct = () => {
+		const acts = [
+			() => setMood('winSmall'), // hat tip to the audience
+			() => quick({ head: 'sly', lean: 0.07, armUmbrella: -0.5, elbowUmbrella: -0.9 }, 1600), // eyes the reels
+			() => quick({ head: 'ecstatic', armUmbrella: -2.4, elbowUmbrella: -0.3, umbrellaOpen: true }, 1200),
+			() => {
+				swingVelocity += 9; // umbrella twirl at the wrist
+			},
+		];
+		acts[Math.floor(Math.random() * acts.length)]();
+	};
+	// bet changed by the player: a nod up, a wince down
+	let lastBet: number | undefined;
+	$effect(() => {
+		const bet = stateBet.betAmount;
+		untrack(() => {
+			if (lastBet !== undefined && bet !== lastBet) {
+				lastInteraction = time;
+				const up = bet > lastBet;
+				sfx(up ? 'pno_bet_up' : 'pno_bet_down');
+				if (up) {
+					if (quick({ head: 'sly', lean: 0.05 }, 700)) hatLift.set(16).then(() => hatLift.set(0));
+				} else quick({ head: 'worried', lean: -0.04 }, 700);
+			}
+			lastBet = bet;
+		});
+	});
+	onMount(() => {
+		const onMove = (e: PointerEvent) => {
+			// Pip stands left of the board: pointer far right -> he leans and
+			// tilts his head towards it, pointer above -> chin up
+			const nx = e.clientX / Math.max(1, window.innerWidth);
+			const ny = e.clientY / Math.max(1, window.innerHeight);
+			lookTarget = Math.max(-1, Math.min(1, (nx - 0.25) * 2.2)) * 0.11 - (0.5 - ny) * 0.06;
+		};
+		window.addEventListener('pointermove', onMove);
+		return () => {
+			window.removeEventListener('pointermove', onMove);
+			clearTimeout(gagTimer);
+		};
+	});
+	const HIT = new Rectangle(-200, -900, 400, 900);
+
 	// dev only: window.__pip('winBig') to inspect each pose by hand
 	if (import.meta.env.DEV) (window as any).__pip = setMood;
 
@@ -252,11 +363,16 @@
 			wShrug = approach(wShrug, mood === 'shrug' ? 1 : 0, 6, dt);
 			wExcite = approach(wExcite, mood === 'winBig' || mood === 'anticipation' ? 1 : 0, 8, dt);
 			if (headFade < 1) headFade = Math.min(1, headFade + dt / 0.16);
+			look = approach(look, mood === 'idle' || mood === 'crank' ? lookTarget : 0, 4, dt);
+			if (!still && mood === 'idle' && time > nextIdleAct) {
+				if (time - lastInteraction > 5) idleAct();
+				nextIdleAct = time + 10 + Math.random() * 7;
+			}
 			if (tipT >= 0) tipT = tipT + dt > TIP_TOTAL ? -1 : tipT + dt;
 			if (headFade >= 1 && prevHead) prevHead = null;
 			if (!still) {
 				// keep the umbrella hanging (partly) plumb whatever the arm does
-				const armWorld = armR.a1 + armR.a2 + lean.current + sway;
+				const armWorld = armR.a1 + armR.a2 + bodyRot;
 				const target = -armWorld * SWING_GRAVITY;
 				swingVelocity += (SWING_K * (target - swing) - SWING_DAMPING * swingVelocity) * dt;
 				swing += swingVelocity * dt;
@@ -281,7 +397,7 @@
 	const hopBig = $derived(Math.abs(Math.sin(time * 9)));
 	const hopMed = $derived(Math.max(0, Math.sin(time * 6)));
 	const wCalm = $derived(Math.max(0, 1 - wBig - wMed));
-	const bob = $derived(-hopBig * 45 * wBig - hopMed * 30 * wMed + Math.sin(time * 2.1) * 3 * wCalm);
+	const bob = $derived(-hopBig * 45 * wBig - hopMed * 30 * wMed + Math.sin(time * 2.1) * 3 * wCalm + jolt.current);
 	// Squash on each landing of a hop (bob back near 0), stretch at take-off.
 	const squashOf = (phase: number) => Math.max(0, 0.25 - phase) * 0.32 - phase * 0.03;
 	const squash = $derived(squashOf(hopBig) * wBig + squashOf(hopMed) * wMed);
@@ -290,7 +406,9 @@
 	// left leg's foot moves out to screen-left, the right one mirrors it;
 	// the old signed sine crossed the legs into an X every other hop)
 	const legKick = $derived(hopBig * 0.16 * wBig + hopMed * 0.1 * wMed);
-	const headTilt = $derived(Math.sin(time * 0.9) * 0.04 + 0.12 * wShrug);
+	// whole-body rotation (pose lean + sway + a little of the pointer look)
+	const bodyRot = $derived(lean.current + sway + look * 0.3);
+	const headTilt = $derived(Math.sin(time * 0.9) * 0.04 + 0.12 * wShrug + look);
 	// Moustache twitch: a short burst every ~4.5s, constant when excited.
 	const twitchPhase = $derived(time % 4.5);
 	const moustacheRot = $derived(
@@ -337,7 +455,7 @@
 	// body container transform (puppet coords -> body coords), for IK targets
 	// that live outside it (the crank handle)
 	const toBody = (p: Vec): Vec => {
-		const local = rot({ x: p.x, y: p.y - bob }, -(lean.current + sway));
+		const local = rot({ x: p.x, y: p.y - bob }, -bodyRot);
 		return { x: local.x / (1 + squash * 0.6), y: local.y / (1 - squash) };
 	};
 	const SHOULDER_L = { x: -90, y: -606 };
@@ -395,7 +513,15 @@
 		</Container>
 	{/if}
 
-	<Container rotation={lean.current + sway} y={bob} scale={{ x: 1 + squash * 0.6, y: 1 - squash }}>
+	<Container
+		rotation={bodyRot}
+		y={bob}
+		scale={{ x: 1 + squash * 0.6, y: 1 - squash }}
+		eventMode="static"
+		cursor="pointer"
+		hitArea={HIT}
+		onpointertap={poke}
+	>
 		<!-- legs + boots -->
 		<Container x={-38} y={-448} rotation={legKick}>
 			<Sprite key="pip_leg_L" anchor={{ x: 0.5, y: 0 }} />
@@ -427,7 +553,7 @@
 					y={GRIP.y}
 					scale={0.55 * Math.max(0, 0.35 + 0.65 * openAmount.current)}
 					alpha={openA}
-					rotation={-armR.a1 - armR.a2 - lean.current + 0.15 + Math.sin(time * 4.5) * 0.08 * openA}
+					rotation={-armR.a1 - armR.a2 - bodyRot + sway + 0.15 + Math.sin(time * 4.5) * 0.08 * openA}
 					visible={openA > 0.01}
 				/>
 				<Sprite key="pip_umbrella" anchor={UMBRELLA_HANDLE} x={GRIP.x} y={GRIP.y} rotation={swing} alpha={1 - openA} visible={openA < 0.99} />

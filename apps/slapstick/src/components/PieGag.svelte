@@ -85,6 +85,7 @@
 			const flight = FLIGHT_MS * turbo;
 			const splatMs = SPLAT_MS * turbo;
 			const start = performance.now();
+			context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_pie_throw' });
 			let hit = false;
 			const tick = (now: number) => {
 				const t = Math.min((now - start) / flight, 1);
@@ -102,7 +103,7 @@
 					pie.x = to.x;
 					pie.y = to.y;
 					shakeCamera(7, 320);
-					context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_wild_explode' });
+					context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_pie_splat' });
 					swapToWild(p);
 				}
 				const s = Math.min((now - start - flight) / splatMs, 1);
