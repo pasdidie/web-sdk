@@ -289,6 +289,9 @@ export default {
 	// authored win clips (Veo -> tools/assets/video_sprites.py), metadata in anims.json
 	anim_W_win: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/anims/anim_W_win.webp', import.meta.url).href },
 	anim_H2_win: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/anims/anim_H2_win.webp', import.meta.url).href },
+	anim_L1_win: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/anims/anim_L1_win.webp', import.meta.url).href },
+	anim_L2_win: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/anims/anim_L2_win.webp', import.meta.url).href },
+	anim_L3_win: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/anims/anim_L3_win.webp', import.meta.url).href },
 	anim_S_win: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/anims/anim_S_win.webp', import.meta.url).href },
 	anim_H1_win: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/anims/anim_H1_win.webp', import.meta.url).href },
 	sym_ribbon: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_ribbon.png', import.meta.url).href },
