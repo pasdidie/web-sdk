@@ -23,6 +23,7 @@
 	import { BaseSprite, Container, Sprite, getContextApp } from 'pixi-svelte';
 
 	import { prefersReducedMotion } from '../../game/animationConfig';
+	import { getHaloTexture } from '../../game/lightTextures';
 	import meta from '../../game/uiMarquee.json';
 
 	type Props = {
@@ -55,6 +56,11 @@
 	let level = $state<number[]>([]);
 	let time = (props.seed ?? 0) * 7.3;
 	let flash = 0;
+	// activation light show: seconds since the last press (two fast laps then a burst)
+	let pressT = 99;
+	// soft halo behind the piece (press burst, active toggles, hover)
+	let glow = $state(0);
+	const halo = getHaloTexture();
 	let lastMode: BulbMode = 'idle';
 
 	// chase head: a soft pulse running round the piece (u = position 0..1 round it)
@@ -73,10 +79,12 @@
 				return 0.92 + 0.08 * Math.sin(time * 9 + i * 1.7);
 			case 'press':
 			case 'fast':
-				return 0.22 + 0.85 * head(u - time * 1.6 - s, 5) + 0.6 * head(u - time * 1.6 - s + 0.5, 5);
+				// turbo on: a bright floor with two heads racing round
+				return 0.4 + 0.9 * head(u - time * 1.8 - s, 5) + 0.7 * head(u - time * 1.8 - s + 0.5, 5);
 			case 'spin': {
-				const p = u * 3 - time * 2.2 - s;
-				return 0.25 + 0.85 * head(p, 4);
+				// autoplay on / a bet playing: three heads running round
+				const p = u * 3 - time * 2.4 - s;
+				return 0.38 + 0.95 * head(p, 4);
 			}
 			case 'gala':
 				return 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(u * Math.PI * 6 - time * 4));
@@ -95,12 +103,22 @@
 			last = now;
 			time += dt;
 			const mode = props.mode;
-			if (mode === 'press' && lastMode !== 'press') flash = 1;
+			if (mode === 'press' && lastMode !== 'press') pressT = 0;
+			// a toggle switched on (turbo / autoplay) gets the same show
+			if ((mode === 'fast' || mode === 'spin') && lastMode !== mode && lastMode !== 'press') pressT = 0;
 			lastMode = mode;
-			flash *= Math.exp(-dt * 5);
+			pressT += dt;
+			// two laps of a lone bright head in 0.36 s, then everything flares and settles
+			const lap = pressT < 0.36 && !still;
+			if (pressT >= 0.36 && pressT - dt < 0.36) flash = 1;
+			flash *= Math.exp(-dt * 4);
+			const glowGoal =
+				mode === 'off' ? 0 : mode === 'fast' || mode === 'spin' ? 0.45 + 0.15 * Math.sin(time * 5) : mode === 'hover' ? 0.22 : mode === 'gala' ? 0.25 : 0;
+			glow += (Math.max(glowGoal, flash, lap ? 0.7 : 0) - glow) * (1 - Math.exp(-12 * dt));
 			const n = bulbs.length;
 			level = bulbs.map((_, i) => {
-				const t = Math.min(1.4, target(i, n, mode) + flash * 0.6);
+				const base = lap ? 0.2 + 1.4 * head(i / n - pressT / 0.18, 8) : target(i, n, mode);
+				const t = Math.min(1.6, base + flash * 1.0);
 				const cur = level[i] ?? t;
 				return cur + (t - cur) * (1 - Math.exp(-(t > cur ? 28 : 9) * dt));
 			});
@@ -111,6 +129,8 @@
 </script>
 
 <Container {scale}>
+	<!-- always mounted (pixi-svelte puts sprites mounted later by an {#if} on top) -->
+	<BaseSprite texture={halo} anchor={0.5} width={W * 2.1} height={H * 2.1} alpha={Math.min(1, glow * 1.4)} visible={glow > 0.01} blendMode="add" />
 	<Container x={-W / 2} y={-H / 2}>
 		{#if props.base !== false}
 			<Sprite key={`ui5_${props.item}`} x={0} y={0} width={W} height={H} tint={props.tint ?? 0xffffff} />
