@@ -326,8 +326,11 @@ export default {
 	sticky_frame_thin: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sticky_frame_thin.png', import.meta.url).href },
 	fx_confetti: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/fx_confetti.png', import.meta.url).href },
 	fx_particle: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/fx_confetti.png', import.meta.url).href },
-	// living theatre (StageLife.svelte): engraved marquee bulb (Gemini, tools/assets/build_stage_bulb)
-	stage_bulb: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bulb.png', import.meta.url).href },
+
+	// painted theatre lights (tools/assets/build_stage_lights.py): additive per-bulb light patches
+	stage_lights_bg_theatre: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_theatre_lights.png', import.meta.url).href },
+	stage_lights_bg_free: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_free_lights.png', import.meta.url).href },
+	stage_lights_bg_theatre_portrait: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_theatre_portrait_lights.png', import.meta.url).href },
 	bg_theatre: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/bg_theatre.png', import.meta.url).href },
 	bg_theatre_portrait: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/bg_theatre_portrait.png', import.meta.url).href },
 	bg_free: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/bg_free.png', import.meta.url).href },

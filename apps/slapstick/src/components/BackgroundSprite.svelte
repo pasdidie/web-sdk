@@ -55,19 +55,20 @@
 	const freeSize = $derived(cover(LANDSCAPE_RATIO));
 
 	// curtain regions (art px) that breathe in BackdropMesh, per painting
+	// (kept clear of the painted bulbs of build_stage_lights: a breathing region
+	// over a bulb would slide it away from its own light patch)
 	const CURTAINS = {
 		base: [
-			{ x0: 55, y0: 15, x1: 292, y1: 612, rodY: 20, amp: 4, phase: 0 },
-			{ x0: 1084, y0: 15, x1: 1321, y1: 612, rodY: 20, amp: 4, phase: 1.7 },
+			{ x0: 55, y0: 15, x1: 268, y1: 612, rodY: 20, amp: 4, phase: 0 },
+			{ x0: 1108, y0: 15, x1: 1321, y1: 612, rodY: 20, amp: 4, phase: 1.7 },
 		],
 		free: [
-			{ x0: 112, y0: 225, x1: 338, y1: 690, rodY: 230, amp: 4, phase: 0.4 },
-			{ x0: 1038, y0: 225, x1: 1264, y1: 690, rodY: 230, amp: 4, phase: 2.1 },
-			{ x0: 250, y0: 85, x1: 1126, y1: 262, rodY: 90, amp: 2, phase: 0.9 },
+			{ x0: 112, y0: 300, x1: 338, y1: 690, rodY: 300, amp: 4, phase: 0.4 },
+			{ x0: 1038, y0: 300, x1: 1264, y1: 690, rodY: 300, amp: 4, phase: 2.1 },
 		],
 		portrait: [
-			{ x0: 0, y0: 0, x1: 132, y1: 1180, rodY: 0, amp: 4, phase: 0 },
-			{ x0: 636, y0: 0, x1: 768, y1: 1180, rodY: 0, amp: 4, phase: 1.7 },
+			{ x0: 0, y0: 0, x1: 46, y1: 1180, rodY: 0, amp: 3, phase: 0 },
+			{ x0: 722, y0: 0, x1: 768, y1: 1180, rodY: 0, amp: 3, phase: 1.7 },
 		],
 	};
 	const rectOf = (size: { width: number; height: number }, artW: number, artH: number) => ({

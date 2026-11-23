@@ -116,7 +116,9 @@
 			// feet on the painted floor, stage-left; no camera (no room)
 			if (context.stateGame.gameType === 'freegame') {
 				const at = artToMain(0, STAGES.freegame.floorY);
-				return { x: context.stateLayoutDerived.mainLayout().width * 0.15, y: at.y, height: 380 * at.k, showCamera: false };
+				// same size as in the base theatre (the cropped landscape art is drawn much bigger in portrait)
+				const base = artToMain(PORTRAIT_BASE.pipX, PORTRAIT_BASE.floorY, PORTRAIT_BASE.bg);
+				return { x: context.stateLayoutDerived.mainLayout().width * 0.15, y: at.y, height: 330 * base.k, showCamera: false };
 			}
 			const at = artToMain(PORTRAIT_BASE.pipX, PORTRAIT_BASE.floorY, PORTRAIT_BASE.bg);
 			return { x: at.x, y: at.y, height: 330 * at.k, showCamera: false };
