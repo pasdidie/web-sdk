@@ -87,6 +87,8 @@ class Flex {
 		const buf = this.mesh.geometry.getAttribute('aPosition').buffer;
 		this.base = new Float32Array(buf.data as Float32Array);
 		this.mesh.position.set(part.x - P0.x, part.y - P0.y);
+		// textures may be exported denser than the rig canvas (maw_parts TEX): vertices are in texture px
+		this.mesh.scale.set(part.w / (texture.width || part.w), part.h / (texture.height || part.h));
 	}
 	/** fn(canvasX, canvasY) -> [dx, dy] in px */
 	deform(fn: (x: number, y: number, out: number[]) => void) {
