@@ -84,3 +84,20 @@ export const getColumnGlowTexture = () => {
 	ctx.fillRect(-width / 2, -width / 2, width, width);
 	return (columnGlow = Texture.from(element));
 };
+
+// Soft contact shadow: black, dense in the middle, feathered to nothing
+// (stage integration of Pip and his camera: StageShadow.svelte).
+let shadowTex: Texture | undefined;
+export const getShadowTexture = () => {
+	if (shadowTex) return shadowTex;
+	const size = 256;
+	const { element, ctx } = canvas(size, size);
+	const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+	gradient.addColorStop(0, 'rgba(0, 0, 0, 1)');
+	gradient.addColorStop(0.35, 'rgba(0, 0, 0, 0.75)');
+	gradient.addColorStop(0.7, 'rgba(0, 0, 0, 0.22)');
+	gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+	ctx.fillStyle = gradient;
+	ctx.fillRect(0, 0, size, size);
+	return (shadowTex = Texture.from(element));
+};

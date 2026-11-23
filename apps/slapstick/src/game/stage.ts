@@ -14,15 +14,17 @@ const BG = { width: 1376, height: 768 };
 type Stage = {
 	// the cinema screen (px on the art)
 	screen: { x0: number; y0: number; x1: number; y1: number };
-	// stage floor where feet rest, and where Pip / the camera stand (px on the art)
+	// stage floor where feet rest (px on the art): on the lit planks, a little in
+	// front of the line where the curtains meet the floor (base lit band 600-622,
+	// free spins 680-702), so they stand ON the stage, not on its back edge
 	floorY: number;
 	pipX: number;
 	cameraX: number;
 };
 
 export const STAGES: Record<'basegame' | 'freegame', Stage> = {
-	basegame: { screen: { x0: 388, y0: 168, x1: 990, y1: 550 }, floorY: 604, pipX: 300, cameraX: 210 },
-	freegame: { screen: { x0: 357, y0: 248, x1: 1020, y1: 628 }, floorY: 684, pipX: 268, cameraX: 180 },
+	basegame: { screen: { x0: 388, y0: 168, x1: 990, y1: 550 }, floorY: 611, pipX: 300, cameraX: 210 },
+	freegame: { screen: { x0: 357, y0: 248, x1: 1020, y1: 628 }, floorY: 692, pipX: 268, cameraX: 180 },
 };
 
 /** background-art px -> main-layout coordinates (landscape / desktop) */

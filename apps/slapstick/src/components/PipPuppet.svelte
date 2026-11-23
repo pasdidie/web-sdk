@@ -35,6 +35,9 @@
 	import { Container, Sprite } from 'pixi-svelte';
 	import rig from '../game/pip3Rig.json';
 	import cam from '../game/camera3.json';
+	import crank from '../game/crank3.json';
+	import ArmMesh from './ArmMesh.svelte';
+	import { pipMotion } from '../game/pipMotion.svelte';
 	import SkinnedMesh from './SkinnedMesh.svelte';
 	import { stateBet } from 'state-shared';
 
@@ -60,10 +63,21 @@
 	const CRANK_HUB = camPt(cam.knob);
 	const REEL_FRONT = { ...cam.faces.front, at: camPt(cam.faces.front.centre) };
 	const REEL_BACK = { ...cam.faces.back, at: camPt(cam.faces.back.centre) };
-	const CRANK_PIVOT = { x: 79 / 249, y: 60 / 415 };
-	const CRANK_SCALE = 0.155;
-	// handle grip of camera_crank_arm.png relative to its boss screw (px)
-	const CRANK_HANDLE = { x: 180 - 79, y: 365 - 60 };
+	// Crank v3 (game/crank3.json): a rigid arm turning about the knob axle and a
+	// wooden handle spinning freely on its pin (fixed orientation), so the hand
+	// keeps its grip orientation while the arm goes round. 66 units of radius (reach margin for sway)
+	// (a hand's length; box is ~130 tall); the arm is drawn thin, widened 1.6x across.
+	const CRANK_K = 66 / (crank.arm.pin[1] - crank.arm.axle[1]);
+	const CRANK_THICK = 2.6;
+	const CRANK_PIVOT = { x: crank.arm.axle[0] / crank.arm.size[0], y: crank.arm.axle[1] / crank.arm.size[1] };
+	// pin (end of the arm) relative to the axle, in sprite px after the widening
+	const CRANK_PIN = { x: (crank.arm.pin[0] - crank.arm.axle[0]) * CRANK_THICK * CRANK_K, y: (crank.arm.pin[1] - crank.arm.axle[1]) * CRANK_K };
+	const HANDLE_FORESHORTEN = 0.85; // the handle points at the viewer a little
+	const HANDLE_ANCHOR = { x: crank.handle.root[0] / crank.handle.size[0], y: crank.handle.root[1] / crank.handle.size[1] };
+	const GRIP_OFFSET = {
+		x: (crank.handle.grip[0] - crank.handle.root[0]) * HANDLE_FORESHORTEN * CRANK_K,
+		y: (crank.handle.grip[1] - crank.handle.root[1]) * CRANK_K,
+	};
 	// v3 rig (tools/assets/build_pip3.py, one painting): bones and points in
 	// rig units (origin between the boots, 1000 units hat top -> soles).
 	type P2 = { x: number; y: number };
@@ -78,7 +92,10 @@
 	const EL_R = bone('elbowR');
 	const HIP_L = bone('hipL');
 	const HIP_R = bone('hipR');
+	const WR_L = bone('wristL');
+	const WR_R = bone('wristR');
 	const HAND_L = pt('handL');
+	const PALM_R = pt('palmR');
 	const GRIP_R = pt('gripR');
 	const NECK = pt('neck');
 	const len = (a: P2, b: P2) => Math.hypot(b.x - a.x, b.y - a.y);
@@ -86,14 +103,10 @@
 	// Arm angles everywhere below (poses, IK) are rotations from HANGING STRAIGHT
 	// DOWN; the painted arms are in an A-pose, so bone rotation = wanted
 	// direction - painted direction.
-	const U_L = { x: 0, y: len(SH_L, EL_L) };
-	const F_L = { x: 0, y: len(EL_L, HAND_L) };
-	const REST = {
-		upL: dirOf(SH_L, EL_L),
-		foreL: dirOf(EL_L, HAND_L),
-		upR: dirOf(SH_R, EL_R),
-		foreR: dirOf(EL_R, GRIP_R),
-	};
+	type Rest = { up: number; fore: number; hand: number };
+	const REST_L: Rest = { up: dirOf(SH_L, EL_L), fore: dirOf(EL_L, WR_L), hand: dirOf(WR_L, HAND_L) };
+	const REST_R: Rest = { up: dirOf(SH_R, EL_R), fore: dirOf(EL_R, WR_R), hand: dirOf(WR_R, PALM_R) };
+	const LEN_L = { up: len(SH_L, EL_L), fore: len(EL_L, WR_L), hand: len(WR_L, HAND_L) };
 	const UMB = rig.umbrella;
 	// handle of pip_umbrella_open.png (canopy held up)
 	const UMBRELLA_OPEN_HANDLE = { x: 0.5, y: 570 / 700 };
@@ -162,7 +175,9 @@
 		winMedium: { ...IDLE, head: 'sly', lean: 0.04, armCrank: 0.55, elbowCrank: -1.7, armUmbrella: -1.25, elbowUmbrella: -0.45, holdMs: 1600 },
 		winBig: { ...IDLE, head: 'ecstatic', armCrank: 2.3, elbowCrank: 0.55, armUmbrella: -2.6, elbowUmbrella: -0.35, umbrellaOpen: true },
 		freeSpins: { ...IDLE, head: 'surprised', lean: 0.06, armUmbrella: -1.3, elbowUmbrella: -0.6 },
-		shrug: { ...IDLE, head: 'worried', armCrank: 0.04, elbowCrank: 0.55, armUmbrella: -0.18, elbowUmbrella: -0.75, holdMs: 1300 },
+		// the camera stands at his left: that hand stays in front of the thigh,
+		// palm out; the umbrella hand does the shrug
+		shrug: { ...IDLE, head: 'worried', armCrank: -0.12, elbowCrank: -0.55, armUmbrella: -0.35, elbowUmbrella: -0.9, holdMs: 1300 },
 		// wind-up: crank arm cocked back over the shoulder, body leaning
 		// away; THROW_RELEASE swaps to the follow-through (PieGag.svelte
 		// launches the pie at the same moment)
@@ -308,7 +323,7 @@
 		},
 		// mock offence: "do you mind?"
 		() => {
-			if (!quick({ head: 'worried', lean: 0.1, armCrank: 0.04, elbowCrank: 0.55, armUmbrella: -0.18, elbowUmbrella: -0.75 }, 1100)) return;
+			if (!quick({ head: 'worried', lean: 0.1, armCrank: -0.12, elbowCrank: -0.55, armUmbrella: -0.35, elbowUmbrella: -0.9 }, 1100)) return;
 			sfx('sfx_slide_down');
 		},
 	];
@@ -394,7 +409,7 @@
 			if (headFade >= 1 && prevHead) prevHead = null;
 			if (!still) {
 				// keep the umbrella hanging (partly) plumb whatever the arm does
-				const armWorld = armR.a1 + armR.a2 + bodyRot;
+				const armWorld = armRAbs.fore - Math.PI / 2 + bodyRot;
 				const target = -armWorld * SWING_GRAVITY;
 				swingVelocity += (SWING_K * (target - swing) - SWING_DAMPING * swingVelocity) * dt;
 				swing += swingVelocity * dt;
@@ -404,6 +419,12 @@
 					swingVelocity += 5;
 				}
 			}
+			// shared with the stage (StageShadow.svelte): contact shadows follow
+			// hops, leg kicks and lean; the camera no longer lifts
+			pipMotion.bob = bob;
+			pipMotion.legKick = legKick;
+			pipMotion.lean = bodyRot;
+			pipMotion.cameraLift = 0;
 			frame = requestAnimationFrame(tick);
 		};
 		frame = requestAnimationFrame(tick);
@@ -450,24 +471,51 @@
 	const near = (a: number, ref: number) => a + Math.round((ref - a) / (2 * Math.PI)) * 2 * Math.PI;
 	const lerp = (a: number, b: number, w: number) => a + (b - a) * w;
 
-	// Two-bone IK: shoulder-relative target -> upper / forearm rotations.
-	// elbow 'down' keeps the upper arm hanging (its rounded top stays under
-	// the coat's shoulder), 'out' swings it to screen-left (hat tip).
-	const L1 = Math.hypot(U_L.x, U_L.y);
-	const L2 = Math.hypot(F_L.x, F_L.y);
-	const solveLeft = (target: Vec, ref: ArmAngles, elbowSide: 'down' | 'out'): ArmAngles => {
-		const dist = Math.min(Math.max(Math.hypot(target.x, target.y), Math.abs(L1 - L2) + 1), L1 + L2 - 1);
-		const bend = Math.acos((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist));
-		const base = angleOf(target);
-		const candidates = [base + bend, base - bend].map((upperDir) => {
-			const a1 = upperDir - angleOf(U_L);
-			const elbow = rot(U_L, a1);
-			const reach = { x: target.x - elbow.x, y: target.y - elbow.y };
-			return { a1, a2: angleOf(reach) - angleOf(F_L) - a1, score: elbowSide === 'down' ? -elbow.y : elbow.x };
-		});
-		const pick = candidates[0].score <= candidates[1].score ? candidates[0] : candidates[1];
-		const a1 = near(pick.a1, ref.a1);
-		return { a1, a2: near(pick.a2, ref.a2) };
+	// ---- arms. Poses give angles from HANGING STRAIGHT DOWN (a1 shoulder, a2
+	// elbow); everything is converted to absolute segment directions in body
+	// space (y down), then to rotations relative to the painted A-pose for
+	// ArmMesh (angle-weighted skinning: rigid segments, curved joints).
+	type ArmAbs = { up: number; fore: number; hand: number };
+	const fromPose = (a: ArmAngles, rest: Rest): ArmAbs => {
+		const up = Math.PI / 2 + a.a1;
+		const fore = up + a.a2;
+		return { up, fore, hand: fore + (rest.hand - rest.fore) };
+	};
+	const blendAbs = (a: ArmAbs, b: ArmAbs, w: number): ArmAbs => ({
+		up: lerp(a.up, near(b.up, a.up), w),
+		fore: lerp(a.fore, near(b.fore, a.fore), w),
+		hand: lerp(a.hand, near(b.hand, a.hand), w),
+	});
+	// Two-bone IK with the elbow always on the same side (bendSign) so it never
+	// flips between frames; out of reach -> arm stretched towards the target.
+	const ik = (S: Vec, target: Vec, L1: number, L2: number, bendSign: number) => {
+		const dx = target.x - S.x;
+		const dy = target.y - S.y;
+		const d = Math.min(Math.max(Math.hypot(dx, dy), Math.abs(L1 - L2) + 0.5), L1 + L2 - 0.5);
+		const bend = Math.acos(Math.min(1, Math.max(-1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))));
+		const up = Math.atan2(dy, dx) + bendSign * bend;
+		const ex = S.x + Math.cos(up) * L1;
+		const ey = S.y + Math.sin(up) * L1;
+		return { up, fore: Math.atan2(target.y - ey, target.x - ex) };
+	};
+	// put the PALM on `target` with the hand pointing along `handDir`
+	const reachL = (target: Vec, handDir: number, bendSign: number): ArmAbs => {
+		const wrist = { x: target.x - Math.cos(handDir) * LEN_L.hand, y: target.y - Math.sin(handDir) * LEN_L.hand };
+		const r = ik(SH_L, wrist, LEN_L.up, LEN_L.fore, bendSign);
+		return { up: r.up, fore: r.fore, hand: handDir };
+	};
+	const toMesh = (a: ArmAbs, rest: Rest) => {
+		const up = a.up - rest.up;
+		const foreAbs = a.fore - rest.fore;
+		return { up, fore: foreAbs - up, hand: a.hand - rest.hand - foreAbs };
+	};
+	// forward kinematics of a point on the hand (same rotations as ArmMesh)
+	const fkHand = (p: Vec, m: { up: number; fore: number; hand: number }, S: Vec, E: Vec, W: Vec): Vec => {
+		const about = (q: Vec, c: Vec, a: number) => {
+			const r = rot({ x: q.x - c.x, y: q.y - c.y }, a);
+			return { x: c.x + r.x, y: c.y + r.y };
+		};
+		return about(about(about(p, W, m.hand), E, m.fore), S, m.up);
 	};
 
 	// body container transform (puppet coords -> body coords), for IK targets
@@ -476,32 +524,42 @@
 		const local = rot({ x: p.x, y: p.y - bob }, -bodyRot);
 		return { x: local.x / (1 + squash * 0.6), y: local.y / (1 - squash) };
 	};
-	const SHOULDER_L = SH_L;
-	const crankHandle = $derived.by(() => {
-		const handle = rot({ x: CRANK_HANDLE.x * CRANK_SCALE, y: CRANK_HANDLE.y * CRANK_SCALE }, crankAngle);
-		return { x: CAMERA_X + CRANK_HUB.x + handle.x, y: CRANK_HUB.y + handle.y };
+	// crank: arm end (pin) on its circle, handle with a fixed orientation; the
+	// palm closes on the grip, puppet coordinates
+	const crankPin = $derived.by(() => {
+		const p = rot(CRANK_PIN, crankAngle);
+		return { x: CAMERA_X + CRANK_HUB.x + p.x, y: CRANK_HUB.y + p.y };
 	});
+	// palm a little above the grip so the painted fingers close over the handle
+	const crankGrip = $derived({ x: crankPin.x + GRIP_OFFSET.x, y: crankPin.y + GRIP_OFFSET.y - 9 });
+	// the crank hand hangs naturally (fingers down, a little forward) and keeps
+	// that orientation: the handle turns on its pin inside the fist
+	const CRANK_HAND_DIR = Math.PI / 2 + 0.12;
 	const hatGrab = $derived.by(() => {
 		const onHat = rot(HAT_GRAB, hatRot);
 		const inHead = rot({ x: onHat.x, y: hatY + onHat.y }, headTilt);
 		return { x: NECK.x + inHead.x, y: NECK.y + inHead.y };
 	});
 
-	const armL = $derived.by(() => {
-		let angles: ArmAngles = { a1: armCrank.current, a2: elbowCrank.current };
+	const armLAbs = $derived.by(() => {
+		let a = fromPose({ a1: armCrank.current, a2: elbowCrank.current }, REST_L);
 		const cranking = wCrank > 0.001 && (props.showCamera ?? true);
 		if (cranking) {
-			const h = toBody(crankHandle);
-			const ik = solveLeft({ x: h.x - SHOULDER_L.x, y: h.y - SHOULDER_L.y }, angles, 'down');
-			angles = { a1: lerp(angles.a1, ik.a1, wCrank), a2: lerp(angles.a2, ik.a2, wCrank) };
+			// in body space the hand direction must cancel the body rotation
+			const t = toBody(crankGrip);
+			a = blendAbs(a, reachL(t, CRANK_HAND_DIR - bodyRot, 1), wCrank);
 		}
 		if (tipW > 0.001) {
-			const ik = solveLeft({ x: hatGrab.x - SHOULDER_L.x, y: hatGrab.y - SHOULDER_L.y }, angles, 'out');
-			angles = { a1: lerp(angles.a1, ik.a1, tipW), a2: lerp(angles.a2, ik.a2, tipW) };
+			// reach for the brim with the elbow raised to the side, the hand
+			// continuing the line of the reach
+			const handDir = Math.atan2(hatGrab.y - SH_L.y, hatGrab.x - SH_L.x) + 0.25;
+			a = blendAbs(a, reachL(hatGrab, handDir, -1), tipW);
 		}
-		return angles;
+		return a;
 	});
-	const armR = $derived({ a1: armUmbrella.current, a2: elbowUmbrella.current });
+	const armRAbs = $derived(fromPose({ a1: armUmbrella.current, a2: elbowUmbrella.current }, REST_R));
+	const meshL = $derived(toMesh(armLAbs, REST_L));
+	const meshR = $derived(toMesh(armRAbs, REST_R));
 	// head swap: a small nod masks the cross-fade
 	const headPop = $derived(1 + Math.sin(headFade * Math.PI) * 0.04);
 	// umbrella: canopy blooms from the fist, the closed one fades as it opens
@@ -509,39 +567,20 @@
 
 	const scale = $derived(props.height / PUPPET_HEIGHT);
 
-	// ---- skinning: one affine matrix [a, b, c, d, tx, ty] per rig bone
+	// ---- body skinning (hips only): affine matrices [a, b, c, d, tx, ty]
 	type M = number[];
 	const I: M = [1, 0, 0, 1, 0, 0];
-	const mul = (m: M, n: M): M => [
-		m[0] * n[0] + m[2] * n[1],
-		m[1] * n[0] + m[3] * n[1],
-		m[0] * n[2] + m[2] * n[3],
-		m[1] * n[2] + m[3] * n[3],
-		m[0] * n[4] + m[2] * n[5] + m[4],
-		m[1] * n[4] + m[3] * n[5] + m[5],
-	];
 	const rotAbout = (p: P2, a: number): M => {
 		const c = Math.cos(a);
 		const sn = Math.sin(a);
 		return [c, sn, -sn, c, p.x - c * p.x + sn * p.y, p.y - sn * p.x - c * p.y];
 	};
-	const apply = (m: M, p: P2): P2 => ({ x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] });
-	// hanging-based angles -> bone rotations
-	const armBones = (a: ArmAngles, sh: P2, el: P2, restUp: number, restFore: number) => {
-		const up = Math.PI / 2 + a.a1 - restUp;
-		const fore = Math.PI / 2 + a.a1 + a.a2 - restFore - up;
-		const mUp = rotAbout(sh, up);
-		const mFore = mul(mUp, rotAbout(el, fore));
-		return { mUp, mFore, foreRot: up + fore };
-	};
-	const L = $derived(armBones(armL, SH_L, EL_L, REST.upL, REST.foreL));
-	const Rt = $derived(armBones(armR, SH_R, EL_R, REST.upR, REST.foreR));
-	// rig.bones order: root, shoulderL, elbowL, shoulderR, elbowR, hipL, hipR
-	const bones = $derived([I, L.mUp, L.mFore, Rt.mUp, Rt.mFore, rotAbout(HIP_L, legKick), rotAbout(HIP_R, -legKick)]);
-	const grip = $derived(apply(Rt.mFore, GRIP_R));
-	// the umbrella frame turns with the forearm; at a hanging arm it is upright
-	const umbFrameRot = $derived(Rt.foreRot);
-	const hangOffset = Math.PI / 2 - REST.foreR;
+	// rig.bones order: root, shoulderL, elbowL, shoulderR, elbowR, hipL, hipR, wristL, wristR
+	const bones = $derived([I, I, I, I, I, rotAbout(HIP_L, legKick), rotAbout(HIP_R, -legKick), I, I]);
+	const grip = $derived(fkHand(GRIP_R, meshR, SH_R, EL_R, WR_R));
+	// the umbrella frame turns with the hand; at a hanging arm it is upright
+	const umbFrameRot = $derived(meshR.up + meshR.fore + meshR.hand);
+	const hangOffset = Math.PI / 2 - REST_R.fore;
 </script>
 
 <Container x={props.x} y={props.y} scale={scale} zIndex={2}>
@@ -549,7 +588,9 @@
 		<!-- Hand-cranked camera on its tripod, crank turns while the reels spin -->
 		<!-- the camera judders a little while cranked, its front reel turns -->
 		<Container x={CAMERA_X} y={0}>
-			<Container y={-Math.abs(Math.sin(crankAngle * 2)) * 2.2 * wCrank} rotation={Math.sin(crankAngle * 3) * 0.006 * wCrank}>
+			<!-- no judder: a hand-cranked camera sits still on its tripod, only the
+			     crank and the reels move (the old lift made the tripod hop) -->
+			<Container>
 				<!-- body with both reel faces emptied; each face turns inside its
 				     painted rim (un-squashed circle texture, squashed back onto the
 				     perspective ellipse), its lighting stays put (multiply), the
@@ -565,13 +606,21 @@
 					{#if i === 0}<Sprite key="cam3_belt" anchor={{ x: 0.5, y: 1 }} scale={CAM_PX} />{/if}
 				{/each}
 			</Container>
+			<!-- crank: arm turns about the knob, the handle keeps its orientation -->
 			<Sprite
-				key="pip_camera_crank"
+				key="crank3_arm"
 				anchor={CRANK_PIVOT}
 				x={CRANK_HUB.x}
 				y={CRANK_HUB.y}
-				scale={CRANK_SCALE}
+				scale={{ x: CRANK_K * CRANK_THICK, y: CRANK_K }}
 				rotation={crankAngle}
+			/>
+			<Sprite
+				key="crank3_handle"
+				anchor={HANDLE_ANCHOR}
+				x={crankPin.x - CAMERA_X}
+				y={crankPin.y}
+				scale={{ x: CRANK_K * HANDLE_FORESHORTEN, y: CRANK_K }}
 			/>
 		</Container>
 	{/if}
@@ -614,8 +663,8 @@
 			/>
 		</Container>
 
-		<SkinnedMesh key={rig.meshes.armR.key} verts={rig.meshes.armR.verts} uvs={rig.meshes.armR.uvs} indices={rig.meshes.armR.indices} weights={rig.meshes.armR.weights} size={[1, 1]} {bones} />
-		<SkinnedMesh key={rig.meshes.armL.key} verts={rig.meshes.armL.verts} uvs={rig.meshes.armL.uvs} indices={rig.meshes.armL.indices} weights={rig.meshes.armL.weights} size={[1, 1]} {bones} />
+		<ArmMesh key={rig.meshes.armR.key} verts={rig.meshes.armR.verts} uvs={rig.meshes.armR.uvs} indices={rig.meshes.armR.indices} fractions={rig.meshes.armR.fractions} shoulder={SH_R} elbow={EL_R} wrist={WR_R} angles={meshR} />
+		<ArmMesh key={rig.meshes.armL.key} verts={rig.meshes.armL.verts} uvs={rig.meshes.armL.uvs} indices={rig.meshes.armL.indices} fractions={rig.meshes.armL.fractions} shoulder={SH_L} elbow={EL_L} wrist={WR_L} angles={meshL} />
 
 		<!-- head on the collar; both head slots stay mounted (pixi-svelte appends a
 		     sprite mounted later by an {#if} on top of its siblings) -->

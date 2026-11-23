@@ -346,5 +346,8 @@ export default {
 	cam3_light_front: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/cam3_light_front.png', import.meta.url).href },
 	cam3_light_back: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/cam3_light_back.png', import.meta.url).href },
 	cam3_belt: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/cam3_belt.png', import.meta.url).href },
+	// crank v3 (tools/assets/build_crank3.py): turning arm + free handle
+	crank3_arm: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/crank3_arm.png', import.meta.url).href },
+	crank3_handle: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/crank3_handle.png', import.meta.url).href },
 	pip_camera_crank: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/camera_crank_arm.png', import.meta.url).href },
 } as const;
