@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Text } from 'pixi-svelte';
+	import { Container, Text } from 'pixi-svelte';
 
 	import UiSprite from './UiSprite.svelte';
 	import { UI_BASE_FONT_SIZE } from '../constants';
@@ -9,6 +9,9 @@
 	const skin = getUiSkin();
 	const panelKey = skin.labelKey ?? 'base_ticker';
 	const panelRatio = skin.labelRatio ?? 326 / 73;
+	const LabelArt = skin.labelArt;
+	const PW = UI_BASE_FONT_SIZE * 3 * panelRatio;
+	const PH = UI_BASE_FONT_SIZE * 3;
 
 	type Props = {
 		label: string;
@@ -29,7 +32,11 @@
 </script>
 
 {#if props.stacked}
-	{#if props.tiled}
+	{#if props.tiled && LabelArt}
+		<Container y={-20 + PH / 2}>
+			<LabelArt width={PW} height={PH} />
+		</Container>
+	{:else if props.tiled}
 		<UiSprite
 			y={-20}
 			anchor={{ x: 0.5, y: 0 }}
@@ -47,7 +54,11 @@
 		y={UI_BASE_FONT_SIZE * 0.8}
 	/>
 {:else}
-	{#if props.tiled}
+	{#if props.tiled && LabelArt}
+		<Container x={-90 + PW / 2}>
+			<LabelArt width={PW} height={PH} />
+		</Container>
+	{:else if props.tiled}
 		<UiSprite
 			x={-90}
 			anchor={{ x: 0, y: 0.5 }}

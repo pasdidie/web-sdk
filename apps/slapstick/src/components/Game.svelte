@@ -42,6 +42,9 @@
 	import MarqueeLogo from './MarqueeLogo.svelte';
 	import ProjectorBeam from './ProjectorBeam.svelte';
 	import GameClock from './GameClock.svelte';
+	import MarqueeButtonArt from './ui/MarqueeButtonArt.svelte';
+	import MarqueeSpinArt from './ui/MarqueeSpinArt.svelte';
+	import MarqueeTicket from './ui/MarqueeTicket.svelte';
 	import PieGag from './PieGag.svelte';
 	import { Filter } from 'pixi.js';
 
@@ -73,22 +76,14 @@
 		spinReelKey: 'ui_reel',
 		// ui_console.png is 968x207: stepped end caps ~110px wide each
 		console: { key: 'ui_console', slice: { left: 110, right: 110, top: 30, bottom: 30 } },
-		labelKey: 'ui_ticket',
-		labelRatio: 900 / 281,
-		// bet bar v4: each button its own engraved silver artwork, the spin a
-		// film reel with a marquee rim (only the reel turns)
-		buttonKeys: {
-			menu: 'ui4_btn_menu',
-			autoSpin: 'ui4_btn_autoSpin',
-			turbo: 'ui4_btn_turbo',
-			decrease: 'ui4_btn_minus',
-			increase: 'ui4_btn_plus',
-			soundOn: 'ui4_btn_sound',
-			soundOff: 'ui4_btn_sound',
-			info: 'ui4_btn_info',
-			settings: 'ui4_btn_settings',
-		},
-		spinLayers: { rim: 'ui4_spin_rim', reel: 'ui4_spin_reel', hub: 'ui4_spin_hub' },
+		// bet bar v5: every control a little theatre-marquee piece with its bulbs
+		// painted in (tools/assets/build_ui_buttons.py, OFF/ON Gemini sheets),
+		// lit per state by ui/MarqueeBulbs.svelte
+		labelKey: 'ui5_ticket',
+		labelRatio: 691 / 237,
+		labelArt: MarqueeTicket,
+		buttonArt: MarqueeButtonArt,
+		spinArt: MarqueeSpinArt,
 		layouts: {
 			desktop: LayoutDesktopSlapstick,
 			portrait: LayoutPortraitSlapstick,

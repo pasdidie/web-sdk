@@ -31,11 +31,23 @@
 	const fontScale = $derived(label.length <= 1 ? theme.buttonGlyphScale : 1);
 	const iconKey = $derived(getUiSkin().iconKeys[icon]);
 	const artKey = $derived(getUiSkin().buttonKeys?.[icon]);
+	const ButtonArt = getUiSkin().buttonArt;
 </script>
 
 <Button {...buttonProps}>
 	{#snippet children({ center, hovered, pressed })}
-		{#if artKey}
+		{#if ButtonArt}
+			<Container {...center}>
+				<ButtonArt
+					{icon}
+					size={buttonProps.sizes.width}
+					{hovered}
+					{pressed}
+					disabled={!!buttonProps.disabled}
+					active={!!active}
+				/>
+			</Container>
+		{:else if artKey}
 			<!-- skinned artwork: soft glow on hover / active, press depresses, disabled greys out -->
 			{@const w = buttonProps.sizes.width}
 			{@const lit = !buttonProps.disabled && (hovered || active)}

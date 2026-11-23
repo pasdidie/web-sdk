@@ -23,7 +23,7 @@
 	const playing = $derived(!context.stateXstateDerived.isIdle());
 	let reelAngle = $state(0);
 	onMount(() => {
-		if (!skin.spinReelKey && !skin.spinLayers) return;
+		if (skin.spinArt || (!skin.spinReelKey && !skin.spinLayers)) return;
 		let speed = 0;
 		let last = performance.now();
 		let frame = requestAnimationFrame(function tick(now) {
@@ -43,7 +43,20 @@
 		<OnHotkey hotkey="Space" {disabled} {onpress} />
 		<Button {...props} {sizes} {onpress} {disabled}>
 			{#snippet children({ center, hovered, pressed })}
-				{#if skin.spinLayers}
+				{#if skin.spinArt}
+					{@const SpinArt = skin.spinArt}
+					<Container {...center}>
+						<SpinArt
+							size={sizes.width}
+							{hovered}
+							{pressed}
+							dimmed={disabled || ['spin_disabled', 'stop_disabled'].includes(key)}
+							{playing}
+							isSpin={['spin_default', 'spin_disabled'].includes(key)}
+							stopLabel={i18nDerived.stop()}
+						/>
+					</Container>
+				{:else if skin.spinLayers}
 					{@const isSpin = ['spin_default', 'spin_disabled'].includes(key)}
 					{@const dimmed = disabled || ['spin_disabled', 'stop_disabled'].includes(key)}
 					{@const D = sizes.width * 1.35}

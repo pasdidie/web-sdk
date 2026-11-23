@@ -26,8 +26,35 @@ type UiSkin = {
 	buttonKeys?: Partial<Record<ButtonIcon, string>>;
 	// ButtonBet: a three-layer spin button (static rim, turning reel, static hub)
 	spinLayers?: { rim: string; reel: string; hub: string };
+	// UiButton: a game component drawing the whole button (art + animated lights),
+	// takes precedence over buttonKeys
+	buttonArt?: Component<ButtonArtProps>;
+	// ButtonBet: a game component drawing the whole spin button, takes precedence
+	// over spinLayers / spinReelKey
+	spinArt?: Component<SpinArtProps>;
+	// UiLabel: a game component drawing the readout panel instead of labelKey
+	labelArt?: Component<{ width: number; height: number }>;
 	// UIDefault: a game's own layout component per layout type (opt-in)
 	layouts?: Partial<Record<'desktop' | 'portrait' | 'landscape' | 'tablet', Component<LayoutUiProps>>>;
+};
+
+export type ButtonArtProps = {
+	icon: ButtonIcon;
+	size: number;
+	hovered: boolean;
+	pressed: boolean;
+	disabled: boolean;
+	active: boolean;
+};
+
+export type SpinArtProps = {
+	size: number;
+	hovered: boolean;
+	pressed: boolean;
+	dimmed: boolean;
+	playing: boolean;
+	isSpin: boolean;
+	stopLabel: string;
 };
 
 const uiSkin: UiSkin = { iconKeys: {} };
