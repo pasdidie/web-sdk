@@ -11,6 +11,8 @@ import { hasArt, tex } from './textures';
 export type Slice = { left: number; right: number; top: number; bottom: number; rim?: number; uniform?: boolean };
 /** ui_plaque (1000x481): visible ornate rim ~50 px all round, slices a bit larger to keep the corner pearls whole */
 export const PLAQUE_SLICE: Slice = { left: 90, right: 90, top: 80, bottom: 80, rim: 50 };
+/** ui2_plaque (904x429, the v2 kit drawn on the frame's style): rim ~60 px, coral crest in the top middle */
+export const PLAQUE2_SLICE: Slice = { left: 130, right: 130, top: 120, bottom: 90, rim: 70 };
 /** Rim never takes more than this share of the plaque height, so small plaques keep room for text. */
 const MAX_RIM_SHARE = 0.17;
 
@@ -19,8 +21,12 @@ export class Plaque extends PIXI.Container {
 	private g = new PIXI.Graphics();
 	private w = 100;
 	private h = 50;
-	constructor(private accent = COLORS.cyan, private artKey = 'ui_plaque', private slice: Slice = PLAQUE_SLICE) {
+	constructor(private accent = COLORS.cyan, private artKey = 'ui2_plaque', private slice: Slice = PLAQUE2_SLICE) {
 		super();
+		if (artKey === 'ui2_plaque' && !hasArt('ui2_plaque')) {
+			this.artKey = 'ui_plaque';
+			this.slice = PLAQUE_SLICE;
+		}
 		this.addChild(this.g);
 		this.refreshArt();
 	}

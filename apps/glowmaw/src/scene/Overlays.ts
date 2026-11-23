@@ -258,13 +258,24 @@ export class MaxWinPlaque {
 		this.b.y = 2;
 		this.c.y = 40;
 		this.root.addChild(this.plaque, this.a, this.b, this.c);
+		// the amount flashes white-gold every few seconds (additive copy)
+		this.shimmer = makeText(this.b.text, 48, { gold: true });
+		this.shimmer.position.copyFrom(this.b.position);
+		this.shimmer.blendMode = 'add';
+		this.shimmer.alpha = 0;
+		this.root.addChild(this.shimmer);
 	}
+	private shimmer: PIXI.Text;
 	refreshArt() {
 		this.plaque.refreshArt();
 	}
 	update(dt: number) {
 		this.t += dt / 1000;
-		this.b.scale.set(1 + Math.sin(this.t * 2.2) * 0.03);
+		const k = 1 + Math.sin(this.t * 2.2) * 0.03;
+		this.b.scale.set(k);
+		this.shimmer.scale.set(k);
+		this.shimmer.alpha = Math.max(0, Math.sin(this.t * 1.25)) ** 12 * 0.85;
+		this.plaque.alpha = 0.94 + 0.06 * Math.sin(this.t * 1.3);
 	}
 }
 
@@ -538,7 +549,7 @@ export class FsPanel {
 	private veil = new PIXI.Graphics();
 	private halo = new PIXI.Sprite(fx.glow());
 	private rays = new PIXI.Sprite(fx.rays());
-	private plaque = new Plaque(COLORS.magenta, 'ui_plaque');
+	private plaque = new Plaque(COLORS.magenta);
 	private title = makeText('', 62, { gold: true, glow: COLORS.magenta });
 	private big = makeText('', 150, { gold: true, glow: COLORS.amber });
 	private sub = makeText('', 30, { weight: '800', glow: COLORS.magenta });

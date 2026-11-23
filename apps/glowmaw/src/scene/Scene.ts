@@ -6,6 +6,7 @@ import { BoardView, cellX, cellY, type Position, type WinEntry, type RevealEvent
 import { Mascot } from './Mascot';
 import { WinBanner, LureMeter, FsCounter, MaxWinPlaque, BigWin, FsPanel, Transition, makeText } from './Overlays';
 import { Plaque } from './Plaque';
+import { Sweep } from './UiBar';
 import { ParticleSystem } from './particles';
 import { BOARD_W, BOARD_H, C, COLORS } from './theme';
 import { fx, tex, hasArt, setLoadedAssets } from './textures';
@@ -55,23 +56,24 @@ export type Placement = {
 
 const PLACEMENT: Record<LayoutType, Placement> = {
 	desktop: {
-		board: { x: 665, y: 392, s: 1.1 },
-		mascot: { x: 1322, y: 400, h: 312 }, // v2 art: lure bulb on the frame rim, never over a cell; tail tip inside 1600
-		logo: { x: 150, y: 86, s: 0.74 },
-		banner: { x: 665, y: 722, s: 1 },
-		lure: { x: 1250, y: 165, s: 1 },
-		fsCounter: { x: 172, y: 300, s: 1 },
-		maxWin: { x: 172, y: 300, s: 1 },
+		// frame ~733 px wide: the left column gets ~300 px of air, Maw ~530 px on the right
+		board: { x: 700, y: 388, s: 1.04 },
+		mascot: { x: 1328, y: 404, h: 290 },
+		logo: { x: 152, y: 92, s: 0.72 },
+		banner: { x: 700, y: 712, s: 1 },
+		lure: { x: 1265, y: 165, s: 1 },
+		fsCounter: { x: 152, y: 292, s: 0.92 },
+		maxWin: { x: 152, y: 292, s: 0.92 },
 		winReadout: { x: 1130, y: 835 },
 	},
 	landscape: {
-		board: { x: 680, y: 372, s: 1.06 },
-		mascot: { x: 1320, y: 360, h: 304 },
-		logo: { x: 150, y: 82, s: 0.74 },
-		banner: { x: 680, y: 700, s: 1.05 },
-		lure: { x: 1250, y: 150, s: 1 },
-		fsCounter: { x: 172, y: 290, s: 1.1 },
-		maxWin: { x: 172, y: 300, s: 1.05 },
+		board: { x: 704, y: 372, s: 1.0 },
+		mascot: { x: 1328, y: 364, h: 284 },
+		logo: { x: 152, y: 84, s: 0.72 },
+		banner: { x: 704, y: 690, s: 1.02 },
+		lure: { x: 1265, y: 150, s: 1 },
+		fsCounter: { x: 152, y: 300, s: 1.0 },
+		maxWin: { x: 152, y: 300, s: 0.98 },
 		winReadout: { x: 1108, y: 832 },
 	},
 	portrait: {
@@ -119,6 +121,12 @@ export class Scene {
 	readonly transition = new Transition();
 	private frame = new PIXI.Container();
 	private frameArt = new PIXI.Sprite();
+	/** additive copy of the frame: its cyan veins breathe; pearls on the frame twinkle */
+	private frameGlow = new PIXI.Sprite();
+	private pearls: PIXI.Sprite[] = [];
+	private logoSweep: Sweep | null = null;
+	private logoY = 0;
+	private liveT = 0;
 	private frameFallback = new Plaque(COLORS.cyan, '__none__');
 	private orbSumText = makeText('', 90, { gold: true, glow: COLORS.amber });
 	private flashG = new PIXI.Graphics();
@@ -180,7 +188,25 @@ export class Scene {
 		this.fsPanel = new FsPanel(hooks.formatCurrency);
 		this.logo.anchor.set(0.5);
 		this.frameArt.anchor.set(0.5);
-		this.frame.addChild(this.frameFallback, this.frameArt);
+		this.frameGlow.blendMode = 'add';
+		this.frameGlow.alpha = 0;
+		this.frame.addChild(this.frameFallback, this.frameArt, this.frameGlow);
+		// frame pearls (frame-art px): four corners + the crest
+		for (const [x, y] of [
+			[69, 126],
+			[1527, 126],
+			[69, 1231],
+			[1527, 1231],
+			[799, 119],
+		]) {
+			const sp = new PIXI.Sprite(fx.spark());
+			sp.anchor.set(0.5);
+			sp.blendMode = 'add';
+			(sp as any).art = { x, y, ph: Math.random() * 6 };
+			sp.alpha = 0;
+			this.pearls.push(sp);
+			this.frame.addChild(sp);
+		}
 		this.boardWrap.addChild(this.board.root);
 		this.frameLayer.addChild(this.frame);
 		// Maw above the board: its lure rests on the frame rim (it used to slip under the board's edge)
@@ -205,6 +231,13 @@ export class Scene {
 		this.logo.texture = hasArt('logo') ? tex('logo') : PIXI.Texture.EMPTY;
 		this.logoFallback.visible = !hasArt('logo');
 		this.frameArt.texture = hasArt('frame') ? tex('frame') : PIXI.Texture.EMPTY;
+		this.frameGlow.texture = this.frameArt.texture;
+		if (!this.logoSweep && hasArt('logo')) {
+			const m = new PIXI.Sprite(tex('logo'));
+			m.anchor.set(0.5);
+			this.logoSweep = new Sweep(m, 7000, 0.7);
+			this.logo.addChild(this.logoSweep);
+		}
 		this.frameFallback.visible = !hasArt('frame');
 		this.board.settle(this.board.cells.map((r) => r.map((s) => s.raw)));
 		this.resize(this.screenW, this.screenH, true);
@@ -235,6 +268,14 @@ export class Scene {
 			this.frameArt.anchor.set(0, 0);
 			this.frameArt.scale.set(sx, sy);
 			this.frameArt.position.set(-bw / 2 - f.holeX * sx, -bh / 2 - f.holeY * sy);
+			this.frameGlow.anchor.set(0, 0);
+			this.frameGlow.scale.copyFrom(this.frameArt.scale);
+			this.frameGlow.position.copyFrom(this.frameArt.position);
+			for (const sp of this.pearls) {
+				const a = (sp as any).art;
+				sp.position.set(this.frameArt.x + a.x * sx, this.frameArt.y + a.y * sy);
+				sp.scale.set((sx * 90) / 64);
+			}
 		}
 		this.frameFallback.resize(BOARD_W * p.board.s + 34, BOARD_H * p.board.s + 34);
 		this.mascot.root.position.set(p.mascot.x, p.mascot.y);
@@ -255,7 +296,7 @@ export class Scene {
 			let x1 = p.mascot.x;
 			if (besideBoard && right) {
 				x0 = Math.min(p.mascot.x, p.board.x + half + 560 * k);
-				x1 = Math.max(p.mascot.x, vx1 - 420 * k);
+				x1 = Math.max(p.mascot.x, vx1 - 570 * k);
 			} else if (besideBoard) {
 				x0 = Math.min(p.mascot.x, vx0 + 420 * k);
 				x1 = Math.max(p.mascot.x, p.board.x - half - 560 * k);
@@ -274,6 +315,7 @@ export class Scene {
 		const logoTex = this.logo.texture;
 		if (logoTex !== PIXI.Texture.EMPTY) this.logo.scale.set((300 * p.logo.s) / logoTex.width);
 		this.logo.position.set(p.logo.x, p.logo.y);
+		this.logoY = p.logo.y;
 		this.logoFallback.position.set(p.logo.x, p.logo.y);
 		this.logoFallback.scale.set(p.logo.s);
 		const set = (c: PIXI.Container, q: { x: number; y: number; s: number }) => {
@@ -307,6 +349,7 @@ export class Scene {
 		this.lure.update(real);
 		this.maxWin.update(real);
 		this.flyFx.update(real);
+		this.liveTick(real);
 		// free-spins mood follows the background grade: frame and tiles tint magenta-violet
 		const fz = this.bg.frenzyLevel;
 		if (fz !== this.frenzyShown) {
@@ -326,6 +369,24 @@ export class Scene {
 		if (this.idleT > 380 && !this.board.spinning) {
 			this.idleT = 0;
 			this.board.randomSparkle();
+		}
+	}
+
+	/** small ambient life on the static pieces: logo float + glint, frame veins breathe, pearls twinkle */
+	private liveTick(dt: number) {
+		const reduced = this.hooks.reducedMotion();
+		this.liveT += dt / 1000;
+		const t = this.liveT;
+		if (!reduced) this.logo.y = this.logoY + Math.sin(t * 0.9) * 4;
+		if (this.logoSweep && this.logo.texture !== PIXI.Texture.EMPTY) this.logoSweep.update(dt, this.logo.texture.width, this.logo.texture.height);
+		this.frameGlow.visible = this.frameArt.texture !== PIXI.Texture.EMPTY;
+		this.frameGlow.alpha = reduced ? 0 : 0.06 + 0.06 * (0.5 + 0.5 * Math.sin(t * 1.15)) * (1 + this.bg.frenzyLevel);
+		this.frameGlow.tint = this.bg.frenzyLevel > 0.5 ? 0xff6ad5 : 0x5ff6ff;
+		for (const sp of this.pearls) {
+			const a = (sp as any).art;
+			const k = Math.max(0, Math.sin(t * 1.7 + a.ph));
+			sp.alpha = reduced ? 0 : k ** 6 * 0.9;
+			sp.rotation = t * 0.6 + a.ph;
 		}
 	}
 
