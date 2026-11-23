@@ -857,7 +857,11 @@ export class Scene {
 
 	private async bigWinFor(bookAmount: number, isMax: boolean) {
 		this.hooks.music('bgm_bigwin');
+		// Maw leaves his post to sweep across the big-win screen (one Maw on screen, never two)
+		const fade = (to: number) => anim.tween({ duration: 220 }, (t) => (this.mascot.root.alpha = to ? t : 1 - t));
+		void fade(0);
 		await this.bigWin.play(this.hooks.bookToCurrency(bookAmount), bookAmount / 100, isMax, this.hooks.turbo() ? 0.6 : 1);
+		void fade(1);
 		this.hooks.music(this.inFreeSpins ? 'bgm_freespin' : 'bgm_main');
 	}
 

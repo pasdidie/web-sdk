@@ -3,7 +3,6 @@ import { COLORS, FONT } from './theme';
 
 import { anim, ease } from './anim';
 import { fx, hasArt, tex } from './textures';
-import { Plaque } from './Plaque';
 import type { LayoutType } from './Scene';
 
 export type UiIcon = 'menu' | 'sound' | 'mute' | 'info' | 'turbo' | 'auto' | 'plus' | 'minus' | 'spin' | 'stop' | 'close' | 'settings';
@@ -161,7 +160,7 @@ class Pressable extends PIXI.Container {
 		this.on('pointerupoutside', () => (this.pressed = false));
 	}
 	tickPress(dimTo = 0.38) {
-		const target = this.disabled ? 1 : this.pressed ? 0.92 : this.hovered ? 1.05 : 1;
+		const target = this.disabled ? 1 : this.pressed ? 0.97 : this.hovered ? 1.02 : 1;
 		const cur = this.scale.x / this.scaleBase;
 		const n = cur + (target - cur) * 0.35;
 		this.scale.set(n * this.scaleBase);
@@ -530,39 +529,36 @@ export class BuyButton extends Pressable {
 	}
 }
 
-/** LURE BAIT: carved panel, title + "+25% BET", a coral track whose knob is Maw's glowing lure bulb. */
+/**
+ * LURE BAIT: the same carved pill as BUY BONUS but dark glass inside; Maw's lure bulb is the lamp on the left
+ * (dim when OFF, lit and breathing when ON, the glass then glows magenta). Title + "+25% BET" on the right.
+ */
 export class AnteToggle extends Pressable {
 	private plate = new PIXI.Graphics();
-	private panel: Plaque | null = null;
-	private track = new PIXI.Sprite();
-	private trackGlow = new PIXI.Sprite(fx.softGlow());
-	private knob = new PIXI.Sprite();
-	private knobGlow = new PIXI.Sprite(fx.glow());
+	private art: PIXI.NineSliceSprite | null = null;
+	private inner = new PIXI.Sprite(fx.softGlow());
+	private lamp = new PIXI.Sprite();
+	private lampGlow = new PIXI.Sprite(fx.glow());
 	private sw = new PIXI.Graphics();
 	readonly top = flat('LURE BAIT', 22, UI.value, '800', 1.5);
 	readonly bottom = capLabel('+25% BET', 15);
 	private swText = flat('OFF', 13, 0xa9b4c2, '900');
 	active = false;
 	private shownHover: boolean | null = null;
-	private knobPos = 0;
+	private lit = 0;
 	private t = Math.random() * 10;
-	private tw = 0;
 	constructor(
 		private w = 220,
 		private h = 72,
 	) {
 		super();
-		const art = hasArt('ui2_toggle') && hasArt('maw_bulb');
-		if (art) {
-			this.panel = new Plaque(UI.accent);
-			this.track.texture = tex('ui2_toggle');
-			this.knob.texture = tex('maw_bulb');
-			for (const s of [this.track, this.trackGlow, this.knobGlow]) s.anchor.set(0.5);
-			this.knob.anchor.set(0.5, 0.62);
-			this.trackGlow.blendMode = this.knobGlow.blendMode = 'add';
-			this.trackGlow.tint = COLORS.magenta;
-			this.knobGlow.tint = COLORS.magenta;
-			this.addChild(this.panel, this.trackGlow, this.track, this.knobGlow, this.knob, this.top, this.bottom);
+		if (hasArt('ui2_toggle') && hasArt('maw_bulb')) {
+			this.art = new PIXI.NineSliceSprite({ texture: tex('ui2_toggle'), leftWidth: 150, rightWidth: 150, topHeight: 100, bottomHeight: 100 });
+			this.lamp.texture = tex('maw_bulb');
+			for (const s of [this.inner, this.lamp, this.lampGlow]) s.anchor.set(0.5);
+			this.inner.blendMode = this.lampGlow.blendMode = 'add';
+			this.inner.tint = this.lampGlow.tint = COLORS.magenta;
+			this.addChild(this.art, this.inner, this.lampGlow, this.lamp, this.top, this.bottom);
 		} else this.addChild(this.plate, this.top, this.bottom, this.sw, this.swText);
 		this.redraw();
 	}
@@ -577,56 +573,44 @@ export class AnteToggle extends Pressable {
 		this.shownHover = null;
 		this.drawPlate();
 		const on = this.active;
-		const tw = h * (this.panel ? 1.15 : 0.78);
-		const th = h * 0.4;
-		const tx = w / 2 - h * 0.28 - tw / 2;
-		this.tw = tw;
-		if (this.panel) {
-			this.panel.resize(w, h);
-			this.track.width = tw;
-			this.track.height = tw / 2.95;
-			this.track.position.set(tx, 0);
-			this.trackGlow.position.set(tx, 0);
-			this.trackGlow.width = tw * 1.5;
-			this.trackGlow.height = tw * 0.7;
-			const kh = this.track.height * 1.5;
-			this.knob.height = kh;
-			this.knob.width = kh * (90 / 155);
-			this.knobGlow.width = this.knobGlow.height = kh * 1.6;
+		if (this.art) {
+			const ah = h * 1.12;
+			const aw = w * 1.04;
+			const k = ah / 304;
+			this.art.scale.set(k);
+			this.art.width = aw / k;
+			this.art.height = 304;
+			this.art.position.set(-aw / 2, -ah / 2);
+			this.inner.width = w * 0.95;
+			this.inner.height = h * 1.1;
+			const lh = h * 0.62;
+			this.lamp.height = lh;
+			this.lamp.width = lh * (this.lamp.texture.width / (this.lamp.texture.height || 1));
+			this.lamp.position.set(-w / 2 + h * 0.52, 0);
+			this.lampGlow.position.copyFrom(this.lamp.position);
+			this.lampGlow.width = this.lampGlow.height = lh * 1.9;
+			const lx = -w / 2 + h * 0.95;
+			const textW = w / 2 - h * 0.25 - lx;
+			this.top.anchor.set(0, 0.5);
+			this.bottom.anchor.set(0, 0.5);
+			this.top.style.fontSize = h * 0.27;
+			this.bottom.style.fontSize = h * 0.18;
+			this.top.position.set(lx, -h * 0.12);
+			this.bottom.position.set(lx, h * 0.18);
+			for (const t of [this.top, this.bottom]) {
+				t.scale.set(1);
+				if (t.width > textW) t.scale.set(textW / t.width);
+			}
 		} else {
+			const tw = h * 0.78;
+			const th = h * 0.4;
+			const tx = w / 2 - h * 0.25 - tw / 2;
 			this.sw.clear().roundRect(tx - tw / 2, -th / 2, tw, th, th / 2).fill(on ? UI.accent : 0x2a313b);
 			this.sw.circle(on ? tx + tw / 2 - th / 2 : tx - tw / 2 + th / 2, 0, th / 2 - 3).fill(on ? 0x04131a : 0xd9e0e8);
 			this.swText.text = on ? 'ON' : 'OFF';
 			this.swText.style.fontSize = th * 0.5;
 			this.swText.style.fill = on ? 0x04131a : 0xa9b4c2;
 			this.swText.position.set(on ? tx - th * 0.32 : tx + th * 0.32, 1);
-		}
-		if (this.panel) {
-			// stacked: title across the top, "+25% BET" and the lure switch on the row under it
-			const tw2 = w * 0.42;
-			const tx2 = w * 0.2;
-			this.tw = tw2;
-			this.track.width = tw2;
-			this.track.height = tw2 / 2.95;
-			this.track.position.set(tx2, h * 0.17);
-			this.trackGlow.position.copyFrom(this.track.position);
-			this.trackGlow.width = tw2 * 1.5;
-			this.trackGlow.height = tw2 * 0.7;
-			const kh = this.track.height * 1.45;
-			this.knob.height = kh;
-			this.knob.width = kh * (90 / 155);
-			this.knobGlow.width = this.knobGlow.height = kh * 1.7;
-			this.top.anchor.set(0.5, 0.5);
-			this.bottom.anchor.set(0.5, 0.5);
-			this.top.style.fontSize = h * 0.24;
-			this.bottom.style.fontSize = h * 0.17;
-			this.top.position.set(0, -h * 0.17);
-			this.bottom.position.set(-w * 0.2, h * 0.17);
-			this.top.scale.set(1);
-			this.bottom.scale.set(1);
-			if (this.top.width > w * 0.7) this.top.scale.set((w * 0.7) / this.top.width);
-			if (this.bottom.width > w * 0.36) this.bottom.scale.set((w * 0.36) / this.bottom.width);
-		} else {
 			const textW = w - tw - h * 0.85;
 			const lx = -w / 2 + h * 0.36;
 			this.top.anchor.set(0, 0.5);
@@ -634,7 +618,7 @@ export class AnteToggle extends Pressable {
 			this.top.style.fontSize = h * 0.27;
 			this.bottom.style.fontSize = h * 0.18;
 			this.top.position.set(lx, -h * 0.12);
-			this.bottom.position.set(lx, h * 0.18);
+			this.bottom.position.set(lx, h * 0.2);
 			for (const t of [this.top, this.bottom]) {
 				t.scale.set(1);
 				if (t.width > textW) t.scale.set(textW / t.width);
@@ -647,7 +631,10 @@ export class AnteToggle extends Pressable {
 		const hov = this.hovered && !this.disabled;
 		if (hov === this.shownHover) return;
 		this.shownHover = hov;
-		if (this.panel) return;
+		if (this.art) {
+			this.art.tint = hov ? 0xffffff : 0xe2e8ee;
+			return;
+		}
 		const { w, h } = this;
 		const r = Math.min(18, h / 2);
 		this.plate.clear().roundRect(-w / 2, -h / 2, w, h, r).fill({ color: UI.pill, alpha: hov ? 0.94 : UI.pillAlpha });
@@ -667,21 +654,16 @@ export class AnteToggle extends Pressable {
 	update(dt = 16) {
 		this.tickPress();
 		this.drawPlate();
-		if (!this.panel) return;
+		if (!this.art) return;
 		this.t += dt / 1000;
-		// knob = the lure: slides with a little overshoot, lights up when ON, dims and sleeps when OFF
-		const target = this.active ? 1 : 0;
-		this.knobPos += (target - this.knobPos) * Math.min(1, dt * 0.012);
-		const travel = this.tw * 0.3;
-		const kx = this.track.x - travel + travel * 2 * this.knobPos;
-		const sway = Math.sin(this.t * 2.2) * 0.08;
-		this.knob.position.set(kx, this.track.y + Math.sin(this.t * 1.7) * 1.2);
-		this.knob.rotation = sway;
-		this.knob.tint = this.active ? 0xffffff : 0x8c7a96;
-		this.knobGlow.position.copyFrom(this.knob.position);
+		// the lamp lights up / goes out over ~250 ms, then breathes while ON
+		this.lit += ((this.active ? 1 : 0) - this.lit) * Math.min(1, dt * 0.012);
 		const pulse = 0.5 + 0.5 * Math.sin(this.t * 3.1);
-		this.knobGlow.alpha = this.active ? 0.55 + pulse * 0.35 : 0.08 + (this.hovered ? 0.15 : 0);
-		this.trackGlow.alpha = this.active ? 0.18 + pulse * 0.1 : 0;
+		this.lamp.tint = this.lit > 0.5 ? 0xffffff : 0x7d6c88;
+		this.lamp.alpha = 0.75 + 0.25 * this.lit;
+		this.lamp.rotation = Math.sin(this.t * 1.8) * 0.06;
+		this.lampGlow.alpha = this.lit * (0.55 + 0.3 * pulse) + (this.hovered ? 0.1 : 0);
+		this.inner.alpha = this.lit * (0.16 + 0.08 * pulse);
 	}
 }
 
@@ -919,9 +901,9 @@ export class UiBar {
 			} else {
 				const L = type === 'landscape';
 				this.buy.resize(232, 72);
-				this.ante.resize(236, 104);
+				this.ante.resize(232, 72);
 				P(this.buy, 152, L ? 452 : 456, L ? 1.06 : 1);
-				P(this.ante, 152, L ? 566 : 570, L ? 1.06 : 1);
+				P(this.ante, 152, L ? 548 : 552, L ? 1.06 : 1);
 				P(this.msg, 680, L ? 756 : 768, L ? 1.15 : 1);
 			}
 		} else {

@@ -11,6 +11,16 @@ const cache = new Map<string, PIXI.Texture>();
 
 export const setLoadedAssets = (assets: Record<string, unknown> | undefined) => {
 	loaded = assets ?? {};
+	// art is drawn well below its native size (UI kit, Maw layers, symbols): mipmaps keep it smooth
+	// instead of shimmering / aliased when scaled down
+	for (const [key, v] of Object.entries(loaded)) {
+		if (!(v instanceof PIXI.Texture) || key.startsWith('anim_')) continue;
+		const src = v.source;
+		if (src.autoGenerateMipmaps) continue;
+		src.autoGenerateMipmaps = true;
+		src.style.mipmapFilter = 'linear';
+		src.updateMipmaps();
+	}
 };
 
 export const hasArt = (key: string) => loaded[key] instanceof PIXI.Texture;

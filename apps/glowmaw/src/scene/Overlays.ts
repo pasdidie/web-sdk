@@ -4,6 +4,7 @@ import { GText } from './theme';
 import { anim, ease, rand, sleep } from './anim';
 import { ParticleSystem } from './particles';
 import { Plaque } from './Plaque';
+import { Mascot } from './Mascot';
 import { COLORS, textStyle } from './theme';
 import { fx, tex, hasArt } from './textures';
 
@@ -310,8 +311,9 @@ export class BigWin {
 	private amount: CountText;
 	private fountain = new ParticleSystem(240);
 	/** Maw swims across the screen behind the plaque during the count */
-	private maw = new PIXI.Sprite();
-	private mawGlow = new PIXI.Sprite(fx.glow());
+	/** the real rigged Maw (same cut-out rig as the scene) sweeps across the screen during the count */
+	private mawRig = new Mascot();
+	private mawOn = false;
 	private w = 1;
 	private h = 1;
 	private active = false;
@@ -329,12 +331,8 @@ export class BigWin {
 		this.plaque.resize(760, 220);
 		this.title.y = -150;
 		this.amount.text.y = 10;
-		this.maw.anchor.set(0.5);
-		this.maw.alpha = 0;
-		this.mawGlow.anchor.set(0.5);
-		this.mawGlow.blendMode = 'add';
-		this.mawGlow.tint = COLORS.magenta;
-		this.mawGlow.alpha = 0;
+		this.mawRig.root.visible = false;
+		this.mawRig.setRoamLocal(0, 0, 0, 0);
 		const tiers = [...WIN_TIERS, { key: 'max', title: 'MAX WIN', min: 0, color: COLORS.amber }];
 		for (const t of tiers) {
 			const goldTier = t.key === 'epic' || t.key === 'max';
@@ -348,34 +346,66 @@ export class BigWin {
 			r.blendMode = 'add';
 			r.alpha = 0;
 		}
-		this.root.addChild(this.veil, this.halo, this.rays, this.rays2, this.maw, this.mawGlow, this.fountain.container, this.shock, this.shock2, this.plaque, ...this.titles.values(), this.amount.text);
+		this.root.addChild(this.veil, this.halo, this.rays, this.rays2, this.mawRig.root, this.fountain.container, this.shock, this.shock2, this.plaque, ...this.titles.values(), this.amount.text);
 		this.root.visible = false;
 		this.root.eventMode = 'static';
 		this.root.on('pointertap', () => (this.skip = true));
 	}
 	refreshArt() {
 		this.plaque.refreshArt();
-		if (hasArt('mascot')) this.maw.texture = tex('mascot');
+		this.mawRig.refreshArt();
 	}
-	/** Maw crosses right to left behind the plaque, jaws towards the coins, lure glowing. */
+	/**
+	 * Maw sweeps across the screen behind the plaque: dives in from the upper right on an S-curve, surges with
+	 * each tail beat, pitches along his path, roars as he passes the amount, and leaves low on the left.
+	 */
 	private swim(ms: number) {
-		if (this.maw.texture === PIXI.Texture.EMPTY) return;
-		const k = (this.h * 0.42) / this.maw.texture.height;
-		const fromX = this.w + this.maw.texture.width * k * 0.6;
-		const toX = -this.maw.texture.width * k * 0.6;
+		const m = this.mawRig;
+		const W = this.w;
+		const H = this.h;
+		const fishH = H * 0.4;
+		m.setHeight(fishH);
+		m.excitement = 1;
+		m.reduced = false;
+		const p0 = { x: W + fishH * 1.6, y: H * 0.18 };
+		const p1 = { x: W * 0.72, y: H * 0.02 };
+		const p2 = { x: W * 0.3, y: H * 0.95 };
+		const p3 = { x: -fishH * 1.8, y: H * 0.55 };
+		const at = (t: number) => {
+			const a = (1 - t) ** 3;
+			const b = 3 * (1 - t) ** 2 * t;
+			const c = 3 * (1 - t) * t * t;
+			const d = t ** 3;
+			return { x: a * p0.x + b * p1.x + c * p2.x + d * p3.x, y: a * p0.y + b * p1.y + c * p2.y + d * p3.y };
+		};
+		this.mawOn = true;
+		m.root.visible = true;
+		m.root.alpha = 1;
+		let roared = false;
+		let u = 0;
+		let last = 0;
 		anim.tween({ duration: ms, ease: ease.linear }, (t) => {
-			// eases in and out so Maw lingers behind the plaque mid-count
-			this.maw.x = fromX + (toX - fromX) * (t * 0.15 + ease.inOutQuad(t) * 0.85);
-			this.maw.y = this.cy + Math.sin(t * Math.PI * 3) * this.h * 0.03 - this.h * 0.02;
-			this.maw.rotation = Math.cos(t * Math.PI * 3) * 0.05;
-			this.maw.scale.set(k * (1 + 0.04 * Math.sin(t * Math.PI * 8)), k);
-			this.maw.alpha = Math.min(1, t * 6, (1 - t) * 6) * 0.75;
-			this.mawGlow.position.set(this.maw.x - this.maw.texture.width * k * 0.43, this.maw.y - this.maw.texture.height * k * 0.2);
-			this.mawGlow.scale.set((this.h * 0.25) / 256);
-			this.mawGlow.alpha = this.maw.alpha * (0.7 + 0.3 * Math.sin(t * 40));
+			// progress surges with tail beats (thrust then glide), slower through the middle of the screen
+			const dt = Math.max(0, t - last);
+			last = t;
+			const mid = 1 - 0.55 * Math.sin(Math.PI * Math.min(1, u * 1.05));
+			const surge = 0.65 + 0.7 * Math.max(0, Math.sin(t * Math.PI * 14));
+			u = Math.min(1, Math.max(u + dt * mid * surge * 1.6, t * t));
+			const pos = at(u);
+			const nxt = at(Math.min(1, u + 0.01));
+			m.root.position.set(pos.x, pos.y);
+			// nose follows the path (he faces left, travelling left)
+			const ang = Math.atan2(nxt.y - pos.y, nxt.x - pos.x) - Math.PI;
+			const a2 = Math.atan2(Math.sin(ang), Math.cos(ang));
+			m.root.rotation += (Math.max(-0.55, Math.min(0.55, a2)) - m.root.rotation) * 0.15;
+			if (!roared && u > 0.42) {
+				roared = true;
+				void m.roar(900);
+			}
 		}).then(() => {
-			this.maw.alpha = 0;
-			this.mawGlow.alpha = 0;
+			this.mawOn = false;
+			m.root.visible = false;
+			m.excitement = 0;
 		});
 	}
 	layout(w: number, h: number, cx: number, cy: number, scale: number) {
@@ -537,6 +567,7 @@ export class BigWin {
 		if (L >= 1 && Math.random() < dt * 0.004 * L)
 			this.fountain.spawn({ texture: tex(`orb_${1 + Math.min(3, Math.floor(Math.random() * (L + 1)))}`), x: rand(0, this.w), y: -40, count: 1, angle: Math.PI / 2, cone: 0.3, speed: [250, 450], gravity: 500, life: [1800, 2600], size: [30, 52], endSizeRatio: 1, spin: [-3, 3], blend: 'normal' });
 		this.fountain.update(dt);
+		if (this.mawOn) this.mawRig.update(dt);
 	}
 	get isActive() {
 		return this.active;

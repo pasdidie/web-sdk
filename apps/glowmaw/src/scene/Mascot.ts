@@ -40,8 +40,9 @@ const MOUTH = { x: 470, y: 470 };
 const TAIL_ROOT = { x: 1060, y: 384 };
 const PEC_ROOT = { x: 672, y: 430 };
 /** lure stalk rest curve (the painted stalk's centre line, base under the head skin -> bulb neck) */
-const STALK = META._stalk.pts;
-const BULB_NECK = { x: STALK[STALK.length - 1][0], y: STALK[STALK.length - 1][1] };
+const BULB_NECK = (META as any)._bulbNeck as { x: number; y: number };
+// the rope runs into the bulb's neck (a few px of overlap, so they never part)
+const STALK = [...META._stalk.pts, [BULB_NECK.x, BULB_NECK.y + 3]];
 const SEG = 18;
 
 const L = (x: number, y: number) => new PIXI.Point(x - P0.x, y - P0.y);
@@ -143,6 +144,8 @@ export class Mascot {
 	private socket = new PIXI.Graphics();
 	private socketMask = new PIXI.Graphics();
 	private iris = new PIXI.Sprite();
+	private pupilS = new PIXI.Sprite();
+	private pupilRest = new PIXI.Point();
 	private lidS = new PIXI.Sprite();
 	private lash = new PIXI.Graphics();
 	private sparks = new ParticleSystem(120);
@@ -203,6 +206,40 @@ export class Mascot {
 	private face = 1; // 1 = facing left (the board), -1 = facing right
 	private faceDrawn = 1;
 	private roamBox = { x0: -260, x1: 240, y0: -110, y1: 110 };
+	private path: Path | null = null;
+	private hoverAt = new PIXI.Point();
+	private hoverT = 0;
+	private faceV = 0;
+	private bankS = 0;
+
+	/** swim to (x, y) along a gentle S-curve (never a straight line) */
+	private goTo(x: number, y: number, fast = false) {
+		const dx = x - this.pos.x;
+		const dy = y - this.pos.y;
+		const len = Math.hypot(dx, dy);
+		this.dest.set(x, y);
+		if (len < 12) return;
+		const nx = -dy / len;
+		const ny = dx / len;
+		const bend = rand(0.18, 0.4) * len * (Math.random() < 0.5 ? -1 : 1);
+		const p0 = { x: this.pos.x, y: this.pos.y };
+		// leave along the current motion a bit, so a new leg flows out of the last one
+		const vl = Math.hypot(this.vel.x, this.vel.y);
+		const lead = vl > 20 ? { x: (this.vel.x / vl) * len * 0.25, y: (this.vel.y / vl) * len * 0.25 } : { x: 0, y: 0 };
+		const p1 = { x: p0.x + dx * 0.3 + nx * bend + lead.x, y: p0.y + dy * 0.3 + ny * bend + lead.y };
+		const p2 = { x: p0.x + dx * 0.72 - nx * bend * 0.6, y: p0.y + dy * 0.72 - ny * bend * 0.6 };
+		const p3 = { x, y };
+		const P: Path = { p0, p1, p2, p3, u: 0, len: 1, fast };
+		let L = 0;
+		let prev = bez(P, 0);
+		for (let i = 1; i <= 16; i++) {
+			const q = bez(P, i / 16);
+			L += Math.hypot(q.x - prev.x, q.y - prev.y);
+			prev = q;
+		}
+		P.len = Math.max(1, L);
+		this.path = P;
+	}
 	onTap: (kind: 'snap' | 'wiggle' | 'bubbles') => void = () => {};
 
 	constructor() {
@@ -211,7 +248,7 @@ export class Mascot {
 	}
 
 	private get hasLayers() {
-		return ['maw_body', 'maw_jaw', 'maw_mouth', 'maw_tail', 'maw_dorsal', 'maw_dorsal2', 'maw_ventral', 'maw_pectoral', 'maw_bulb', 'maw_stalk', 'maw_iris'].every(hasArt);
+		return ['maw_body', 'maw_jaw', 'maw_mouth', 'maw_tail', 'maw_dorsal', 'maw_dorsal2', 'maw_ventral', 'maw_pectoral', 'maw_bulb', 'maw_stalk', 'maw_iris', 'maw_pupil'].every(hasArt);
 	}
 
 	private build() {
@@ -297,10 +334,17 @@ export class Mascot {
 			this.lidS.width = lw;
 			this.lidS.height = lh;
 			this.lidS.position.set(-E.rx - 4, -E.ry - lh);
-			this.eye.addChild(this.socket, this.iris, this.lidS, this.lash, this.socketMask);
-			this.iris.mask = null;
+			// the painted pupil (cut from the iris, which was inpainted under it) is the only moving part
+			const pp = part('pupil');
+			this.pupilS.texture = tex('maw_pupil');
+			this.pupilS.width = pp.w;
+			this.pupilS.height = pp.h;
+			this.pupilS.anchor.set(0.5);
+			this.pupilRest.set(pp.x + pp.w / 2 - E.x, pp.y + pp.h / 2 - E.y);
+			this.pupilS.position.copyFrom(this.pupilRest);
+			this.eye.addChild(this.socket, this.socketMask);
 			const inner = new PIXI.Container();
-			inner.addChild(this.iris, this.lidS, this.lash);
+			inner.addChild(this.iris, this.pupilS, this.lidS, this.lash);
 			inner.mask = this.socketMask;
 			this.eye.addChildAt(inner, 1);
 		}
@@ -356,7 +400,9 @@ export class Mascot {
 	setRoamLocal(x0: number, x1: number, y0: number, y1: number) {
 		this.roamBox = { x0: Math.min(0, x0), x1: Math.max(0, x1), y0: Math.min(0, y0), y1: Math.max(0, y1) };
 		// already outside (resize): swim back in
-		this.dest.set(clamp(this.dest.x, this.roamBox.x0, this.roamBox.x1), clamp(this.dest.y, this.roamBox.y0, this.roamBox.y1));
+		const cx = clamp(this.pos.x, this.roamBox.x0, this.roamBox.x1);
+		const cy = clamp(this.pos.y, this.roamBox.y0, this.roamBox.y1);
+		if (cx !== this.pos.x || cy !== this.pos.y) this.goTo(cx, cy);
 	}
 
 	/** Roaming area for the swim between spins, in global coordinates (where the fish's centre may go). */
@@ -388,12 +434,8 @@ export class Mascot {
 
 	/** the game needs Maw at his post facing the board */
 	private comeHome(fast = false) {
-		this.dest.set(0, 0);
 		this.nextRoam = this.now + rand(5000, 9000);
-		if (fast) {
-			this.vel.x *= 0.3;
-			this.vel.y *= 0.3;
-		}
+		if (Math.hypot(this.pos.x, this.pos.y) > 12) this.goTo(0, 0, fast);
 	}
 
 	// --- gaze ----------------------------------------------------------------
@@ -742,10 +784,10 @@ export class Mascot {
 		const b = this.roamBox;
 		const far = Math.random() < 0.35;
 		const home = Math.random() < 0.3;
-		if (home) this.dest.set(0, 0);
-		else if (far) this.dest.set(rand(b.x0, b.x1), rand(b.y0, b.y1));
-		else this.dest.set(clamp(this.pos.x + rand(-160, 160), b.x0, b.x1), clamp(this.pos.y + rand(-90, 90), b.y0, b.y1));
-		this.nextRoam = this.now + rand(3500, 7500);
+		if (home) this.goTo(0, 0);
+		else if (far) this.goTo(rand(b.x0, b.x1), rand(b.y0, b.y1));
+		else this.goTo(clamp(this.pos.x + rand(-200, 200), b.x0, b.x1), clamp(this.pos.y + rand(-110, 110), b.y0, b.y1));
+		this.nextRoam = this.now + rand(4500, 9000);
 	}
 
 	update(dt: number) {
@@ -776,25 +818,42 @@ export class Mascot {
 		}
 		this.roamTick();
 
-		// --- locomotion: steer to the destination, arrive softly, face the way we swim ------------------
-		const dx = this.dest.x - this.pos.x;
-		const dy = this.dest.y - this.pos.y;
-		const dist = Math.hypot(dx, dy);
-		const maxV = 150 + this.excitement * 120;
-		const want = dist > 4 ? Math.min(maxV, dist * 1.6) : 0;
-		const tvx = dist > 0 ? (dx / dist) * want : 0;
-		const tvy = dist > 0 ? (dy / dist) * want : 0;
-		const steer = Math.min(1, s * 2.2);
-		this.vel.x += (tvx - this.vel.x) * steer;
-		this.vel.y += (tvy - this.vel.y) * steer;
-		this.pos.x += this.vel.x * s;
-		this.pos.y += this.vel.y * s;
+		// --- locomotion: glide along a curved path; thrust on each tail beat, glide between, ease in / out ---
+		const P = this.path;
+		let dist = 0;
+		if (P) {
+			const vmax = (P.fast ? 330 : 190) + this.excitement * 120;
+			const prof = 0.22 + 0.78 * Math.sin(Math.PI * Math.min(1, Math.max(0.02, P.u)));
+			const surge = 0.5 + 0.5 * Math.max(0, Math.sin(this.swimPhase * 2.6 + 0.6));
+			P.u = Math.min(1, P.u + (vmax * prof * surge * s) / P.len);
+			const q = bez(P, P.u);
+			const d = bezD(P, P.u);
+			const dl = Math.hypot(d.x, d.y) || 1;
+			const sp = vmax * prof * surge;
+			this.vel.set((d.x / dl) * sp, (d.y / dl) * sp);
+			this.pos.set(q.x, q.y);
+			dist = P.len * (1 - P.u);
+			if (P.u >= 1) {
+				this.path = null;
+				this.hoverAt.copyFrom(this.pos);
+				this.hoverT = 0;
+			}
+		} else {
+			// hovering: a slow figure-of-eight drift around the spot, blended in after arrival
+			this.hoverT += s;
+			const k = Math.min(1, this.hoverT / 1.5);
+			const tx = this.hoverAt.x + Math.sin(this.t * 0.55) * 14 * k;
+			const ty = this.hoverAt.y + Math.sin(this.t * 1.1) * 7 * k;
+			this.vel.set((tx - this.pos.x) / Math.max(s, 1e-3), (ty - this.pos.y) / Math.max(s, 1e-3));
+			this.pos.set(tx, ty);
+		}
 		const speed = Math.hypot(this.vel.x, this.vel.y);
 		// facing: the board (left) at rest; turn round only for a real swim to the right
-		const wantFace = this.vel.x > 45 && dist > 60 ? -1 : this.vel.x < -20 || dist < 30 ? 1 : this.face;
+		const wantFace = this.vel.x > 60 && dist > 80 ? -1 : (this.vel.x < -30 && dist > 20) || !this.path ? 1 : this.face;
 		this.face = wantFace;
-		const fk = Math.min(1, s * 5.5);
-		this.faceDrawn += (this.face - this.faceDrawn) * fk;
+		// turn round on a spring (eases in and out, a touch of overshoot), not a linear flip
+		this.faceV += ((this.face - this.faceDrawn) * 60 - this.faceV * 11) * Math.min(s, 0.034);
+		this.faceDrawn = clamp(this.faceDrawn + this.faceV * Math.min(s, 0.034), -1.04, 1.04);
 		const turning = 1 - Math.abs(this.faceDrawn);
 		this.swimLayer.position.set(this.pos.x, this.pos.y);
 		// turning squash: thin in the middle of the turn, a little taller (reads as a 3/4 turn)
@@ -837,7 +896,10 @@ export class Mascot {
 		for (const sp of [this.tilt, this.sx, this.sy, this.ox, this.oy]) sp.step(dt);
 		this.tilt.x = clamp(this.tilt.x, -0.22, this.headroom);
 		const bob = Math.sin(t * 0.9) * 9 * amp;
-		const bank = clamp(this.vel.y * 0.0011, -0.18, 0.18) * this.faceDrawn;
+		// pitch along the travel: nose down when diving, up when rising (in the facing frame)
+		const pitch = clamp(Math.atan2(this.vel.y, Math.abs(this.vel.x) + 60) * 0.55, -0.32, 0.32) * Math.sign(this.faceDrawn || 1);
+		this.bankS += (pitch - this.bankS) * Math.min(1, s * 3);
+		const bank = -this.bankS;
 		this.body.position.set(this.ox.x, this.oy.x + bob);
 		this.body.rotation = this.tilt.x + bank + Math.sin(t * 0.55) * 0.015 * amp;
 		const breathe = 1 + Math.sin(t * 1.7) * 0.008 * amp;
@@ -1037,11 +1099,15 @@ export class Mascot {
 		const k = Math.min(1, dt * 0.02);
 		this.pupilX += (dx * 20 - this.pupilX) * k;
 		this.pupilY += (dy * 5 - this.pupilY) * k;
-		// the iris slides (whole painted disc: pupil, highlights), a little more sideways than up/down
-		this.iris.position.set(this.irisRest.x + this.pupilX * 0.32, this.irisRest.y + this.pupilY * 0.9);
-		// eye wide = iris swells a touch
-		const sw = 1 + this.eyeWide * 0.05;
-		this.iris.scale.set((this.iris.texture.width ? META.iris.w / this.iris.texture.width : 1) * sw, (this.iris.texture.height ? META.iris.h / this.iris.texture.height : 1) * sw);
+		// only the pupil moves, inside the iris (an ellipse a bit smaller than the iris); it dilates when excited
+		const Ei = META._eye;
+		const gx2 = clamp(this.pupilX / 20, -1, 1);
+		const gy2 = clamp(this.pupilY / 5, -1, 1);
+		const tx2 = gx2 * Ei.rx * 0.55;
+		const ty2 = gy2 * Ei.ry * 0.32;
+		this.pupilS.position.set(tx2, ty2);
+		const dil = 1 + this.eyeWide * 0.25 - this.excitement * 0.12;
+		this.pupilS.scale.set((META.pupil.w / (this.pupilS.texture.width || 1)) * dil * (1 - Math.abs(gx2) * 0.12), (META.pupil.h / (this.pupilS.texture.height || 1)) * dil);
 		const lid = clamp(Math.max(this.lidLevel, this.blink));
 		const E = META._eye;
 		const lh = E.ry * 2 + 6;
@@ -1085,4 +1151,22 @@ function resample(pts: PIXI.Point[], n: number) {
 		out.push(new PIXI.Point(dense[j].x + (dense[j + 1].x - dense[j].x) * f, dense[j].y + (dense[j + 1].y - dense[j].y) * f));
 	}
 	return out;
+}
+
+type Path = { p0: PIXI.PointData; p1: PIXI.PointData; p2: PIXI.PointData; p3: PIXI.PointData; u: number; len: number; fast: boolean };
+function bez(P: Path, t: number) {
+	const a = (1 - t) ** 3;
+	const b = 3 * (1 - t) ** 2 * t;
+	const c = 3 * (1 - t) * t * t;
+	const d = t ** 3;
+	return { x: a * P.p0.x + b * P.p1.x + c * P.p2.x + d * P.p3.x, y: a * P.p0.y + b * P.p1.y + c * P.p2.y + d * P.p3.y };
+}
+function bezD(P: Path, t: number) {
+	const a = 3 * (1 - t) ** 2;
+	const b = 6 * (1 - t) * t;
+	const c = 3 * t * t;
+	return {
+		x: a * (P.p1.x - P.p0.x) + b * (P.p2.x - P.p1.x) + c * (P.p3.x - P.p2.x),
+		y: a * (P.p1.y - P.p0.y) + b * (P.p2.y - P.p1.y) + c * (P.p3.y - P.p2.y),
+	};
 }
