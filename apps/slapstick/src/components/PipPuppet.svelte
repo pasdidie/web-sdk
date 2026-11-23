@@ -522,15 +522,6 @@
 		hitArea={HIT}
 		onpointertap={poke}
 	>
-		<!-- legs + boots -->
-		<Container x={-38} y={-448} rotation={legKick}>
-			<Sprite key="pip_leg_L" anchor={{ x: 0.5, y: 0 }} />
-			<Sprite key="pip_boot_L" anchor={{ x: 0.6, y: 0.75 }} x={-12} y={400} />
-		</Container>
-		<Container x={38} y={-448} rotation={-legKick}>
-			<Sprite key="pip_leg_R" anchor={{ x: 0.5, y: 0 }} />
-			<Sprite key="pip_boot_R" anchor={{ x: 0.4, y: 0.75 }} x={12} y={400} />
-		</Container>
 
 		<!-- both arms hang BEHIND the torso: their rounded sleeve tops hide under the coat's shoulders -->
 		<!-- crank arm (screen left): turns the camera crank, tips the hat -->
@@ -562,6 +553,19 @@
 			<Sprite key="pip_arm_R_grip_upper" anchor={{ x: 0.5, y: 0.04 }} />
 		</Container>
 		<Sprite key="pip_torso" anchor={{ x: 0.5, y: 0 }} y={-700} scale={{ x: 1, y: 1 + breathe }} />
+
+		<!-- legs + boots IN FRONT of the torso: a tailcoat's tails hang behind the
+		     legs, and drawn behind, the dark coat lining between the tails cut the
+		     trousers off at the hips. leg_*_front.png = leg minus its waistband
+		     (top 84 px), top edge feathered into the checked seat of the torso. -->
+		<Container x={-38} y={-448} rotation={legKick}>
+			<Sprite key="pip_leg_L_front" anchor={{ x: 0.5, y: 0 }} y={84} />
+			<Sprite key="pip_boot_L" anchor={{ x: 0.6, y: 0.75 }} x={-12} y={400} />
+		</Container>
+		<Container x={38} y={-448} rotation={-legKick}>
+			<Sprite key="pip_leg_R_front" anchor={{ x: 0.5, y: 0 }} y={84} />
+			<Sprite key="pip_boot_R" anchor={{ x: 0.4, y: 0.75 }} x={12} y={400} />
+		</Container>
 
 		<!-- head in front of the torso, chin tucked into the collar (the torso piece has an empty collar) -->
 		<Container x={0} y={NECK_Y} rotation={headTilt}>

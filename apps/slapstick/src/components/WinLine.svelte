@@ -1,12 +1,13 @@
 <script lang="ts">
 	/**
-	 * The winning payline as a projector beam with marquee bulbs.
-	 * - drawn on from the left edge of the screen through each winning symbol
-	 *   (stateGame.winLine), corners rounded so the diagonals read as one path;
-	 * - layered strokes: a wide soft halo, a silver body and a hot cream core
-	 *   (additive), instead of a flat cream pen stroke;
-	 * - once drawn, a chain of small bulbs runs along it like a theatre
-	 *   marquee chase, and each winning cell gets a ring that pops then breathes.
+	 * The winning payline as a string of theatre-marquee bulbs (user review:
+	 * the old wide glowing stroke + rings looked off-theme, short and heavy).
+	 * - path from the board's left edge to its right edge through each winning
+	 *   symbol (stateGame.winLine), corners rounded so diagonals read as one;
+	 * - a thin dark wire carries small bulbs in brass sockets; they switch on
+	 *   one after another as the line is drawn (a little flash each), then a
+	 *   classic marquee chase runs along them. No strokes or rings over the
+	 *   symbols themselves.
 	 * Sits in the animated board layer: above the dimmed symbols, below the
 	 * winners stepping into the spotlight.
 	 */
@@ -22,6 +23,8 @@
 	import { ANIMATION_CONFIG, prefersReducedMotion } from '../game/animationConfig';
 
 	const context = getContext();
+	// dev only: window.__winline([{reel:0,row:1},{reel:1,row:2},{reel:2,row:3}]) to inspect the line
+	if (import.meta.env.DEV) (window as any).__winline = (p: Position[]) => (context.stateGame.winLine = p);
 	const cfg = ANIMATION_CONFIG.winLine;
 
 	type Point = { x: number; y: number };
@@ -62,9 +65,9 @@
 	const path = $derived.by(() => {
 		if (!nodes.length) return [] as Point[];
 		const corners: Point[] = [
-			{ x: nodes[0].x - REEL_PITCH * 0.55, y: nodes[0].y },
+			{ x: nodes[0].x - REEL_PITCH * 0.5, y: nodes[0].y },
 			...nodes,
-			{ x: nodes[nodes.length - 1].x + REEL_PITCH * 0.55, y: nodes[nodes.length - 1].y },
+			{ x: nodes[nodes.length - 1].x + REEL_PITCH * 0.5, y: nodes[nodes.length - 1].y },
 		];
 		const out: Point[] = [corners[0]];
 		for (let i = 1; i < corners.length - 1; i++) {
@@ -123,12 +126,17 @@
 		return () => cancelAnimationFrame(frame);
 	});
 
-	const BULB_GAP = 34;
-	const CHASE_SPEED = 120; // px per second
+	const BULB_GAP = SYMBOL_SIZE * 0.18;
+	const BULB_R = SYMBOL_SIZE * 0.034;
+	const CHASE_HZ = 7; // marquee steps per second
 
 	const draw = (g: import('pixi.js').Graphics) => {
 		if (path.length < 2) return;
 		const reached = totalLength * progress.current;
+		const since = (performance.now() - shownAt) / 1000;
+		const drawS = Math.max(0.001, cfg.drawMs / 1000);
+
+		// thin wire along the drawn part
 		const visible: Point[] = [path[0]];
 		let remaining = reached;
 		for (let i = 1; i < path.length && remaining > 0; i++) {
@@ -137,37 +145,34 @@
 			visible.push({ x: from.x + (path[i].x - from.x) * step, y: from.y + (path[i].y - from.y) * step });
 			remaining -= segLengths[i - 1];
 		}
-		const stroke = (width: number, color: number, alpha: number) => {
-			g.moveTo(visible[0].x, visible[0].y);
-			visible.slice(1).forEach((point) => g.lineTo(point.x, point.y));
-			g.stroke({ width, color, alpha, cap: 'round', join: 'round' });
-		};
-		const shimmer = 0.85 + Math.sin(time * 5) * 0.15;
-		stroke(cfg.width * 7, 0xffffff, 0.06 * shimmer); // halo
-		stroke(cfg.width * 4, 0xffffff, 0.1 * shimmer);
-		stroke(cfg.shadowWidth, 0x0d0d0d, 0.6); // contrast underlay
-		stroke(cfg.width + 2, 0x9a958a, 0.95); // silver body
-		stroke(cfg.width * 0.45, 0xfffdf6, 1); // hot core
+		g.moveTo(visible[0].x, visible[0].y);
+		visible.slice(1).forEach((point) => g.lineTo(point.x, point.y));
+		g.stroke({ width: 4, color: 0x0d0d0d, alpha: 0.75, cap: 'round', join: 'round' });
+		g.moveTo(visible[0].x, visible[0].y);
+		visible.slice(1).forEach((point) => g.lineTo(point.x, point.y));
+		g.stroke({ width: 1.5, color: 0x8a857b, alpha: 0.9, cap: 'round', join: 'round' });
 
-		// marquee chase: bulbs travel along the drawn part
-		const offset = (time * CHASE_SPEED) % BULB_GAP;
-		for (let d = offset; d < reached; d += BULB_GAP) {
+		const count = Math.floor(totalLength / BULB_GAP);
+		const gap = totalLength / Math.max(1, count);
+		const step = Math.floor(time * CHASE_HZ);
+		for (let k = 0; k <= count; k++) {
+			const d = k * gap;
+			if (d > reached + 0.5) break;
 			const p = pointAt(d);
-			const lit = (Math.floor((d - offset) / BULB_GAP) + Math.floor(time * 6)) % 3 === 0;
-			g.circle(p.x, p.y, lit ? cfg.width * 1.25 : cfg.width * 0.8).fill({ color: lit ? 0xfffbe8 : 0xcfcabf, alpha: lit ? 1 : 0.7 });
-			if (lit) g.circle(p.x, p.y, cfg.width * 2.6).fill({ color: 0xffffff, alpha: 0.14 });
+			// switched on when the drawing passes it: a short flash, then settles
+			const onAt = (d / Math.max(1, totalLength)) * drawS;
+			const age = since - onAt;
+			const flash = age < 0 ? 0 : Math.max(0, 1 - age / 0.25);
+			const chase = (k + step) % 3 === 0 ? 1 : 0.55;
+			const glow = Math.min(1, chase + flash * 0.6);
+			// brass socket
+			g.circle(p.x, p.y, BULB_R * 1.55).fill({ color: 0x1a1814, alpha: 0.95 });
+			g.circle(p.x, p.y, BULB_R * 1.55).stroke({ width: 1.2, color: 0x9a958a, alpha: 0.9 });
+			// halo + bulb
+			g.circle(p.x, p.y, BULB_R * (2.6 + flash * 1.4)).fill({ color: 0xfff6dc, alpha: 0.1 * glow + 0.12 * flash });
+			g.circle(p.x, p.y, BULB_R).fill({ color: glow > 0.9 ? 0xfffbea : 0xd8d1bf, alpha: 0.65 + 0.35 * glow });
+			g.circle(p.x - BULB_R * 0.3, p.y - BULB_R * 0.3, BULB_R * 0.35).fill({ color: 0xffffff, alpha: 0.6 * glow });
 		}
-
-		// a ring pops on each winning cell the beam has reached, then breathes
-		const since = (performance.now() - shownAt) / 1000;
-		nodes.forEach((node, i) => {
-			if (!visible.some((point) => point.x >= node.x - 0.5)) return;
-			const pop = Math.min(1, Math.max(0, since * 3 - i * 0.35));
-			const r = SYMBOL_SIZE * (0.12 + 0.05 * (1 - pop)) * (1 + Math.sin(time * 4 + i) * 0.06);
-			g.circle(node.x, node.y, r + 6).fill({ color: 0xffffff, alpha: 0.08 * pop });
-			g.circle(node.x, node.y, r).stroke({ width: 3, color: 0xf2eee4, alpha: 0.9 * pop });
-			g.circle(node.x, node.y, cfg.width * 1.4).fill({ color: 0xfffdf6, alpha: pop });
-		});
 	};
 </script>
 

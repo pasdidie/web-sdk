@@ -6,6 +6,7 @@
 	import Game from '../components/Game.svelte';
 	import LoaderSlapstick from '../components/LoaderSlapstick.svelte';
 	import BuyBonusModal from '../components/BuyBonusModal.svelte';
+	import BetMenuModal from '../components/BetMenuModal.svelte';
 	import '../menus.css';
 	import { panelArt } from '../game/menuArt';
 	import { setContext } from '../game/context';
@@ -33,6 +34,7 @@
 		<LoadI18n {messagesMap}>
 			<Game />
 			<BuyBonusModal />
+			<BetMenuModal />
 		</LoadI18n>
 	</Authenticate>
 </GlobalStyle>

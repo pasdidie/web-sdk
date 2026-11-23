@@ -15,7 +15,6 @@
 	import { SYMBOL_SIZE } from '../game/constants';
 	import { ANIMATION_CONFIG, prefersReducedMotion } from '../game/animationConfig';
 	import { getBeamTexture, getHaloTexture } from '../game/lightTextures';
-	import SymbolClip, { clipDuration, symbolClip } from './SymbolClip.svelte';
 
 	type Mode = 'idle' | 'land' | 'win';
 
@@ -27,8 +26,6 @@
 		sizeRatios: { width: number; height: number };
 		mode: Mode;
 		loop?: boolean;
-		/** symbol name (win mode): plays its authored win clip when one exists */
-		clip?: string;
 		oncomplete?: () => void;
 	};
 
@@ -37,10 +34,7 @@
 	const height = $derived(SYMBOL_SIZE * props.sizeRatios.height);
 	const winCfg = ANIMATION_CONFIG.symbolWin;
 	const landCfg = ANIMATION_CONFIG.symbolLand;
-	const clipMeta = $derived(props.clip ? symbolClip(props.clip) : undefined);
-	// with an authored clip, one win cycle = the clip, then a short cross-fade back
-	const CLIP_EXIT_MS = 320;
-	const WIN_CYCLE_MS = $derived(clipMeta ? clipDuration(clipMeta) * 1000 + CLIP_EXIT_MS : 900);
+	const WIN_CYCLE_MS = 800;
 	// Projector lens on sym_S_body, relative to the symbol centre (fraction of width).
 	const LENS = { x: 0.2, y: 0.03 };
 
@@ -111,16 +105,7 @@
 	// Projector: rattles while it runs (win).
 	const rattle = $derived(props.motion === 'projector' && winning ? Math.sin(t * 46) * 0.035 : 0);
 	const rattleY = $derived(props.motion === 'projector' && winning ? Math.sin(t * 61) * height * 0.012 : 0);
-	const bodyScale = $derived(landScale.current * (1 + winWave * (winCfg.scaleTo - 1) * (clipMeta ? 0.4 : 1)));
-	// clip alpha: 1 while it plays, smoothstep down over the last CLIP_EXIT_MS
-	const clipAlpha = $derived.by(() => {
-		if (!clipMeta || props.mode !== 'win') return 0;
-		if (props.loop) return 1;
-		const u = Math.min(1, Math.max(0, (t * 1000 - (WIN_CYCLE_MS - CLIP_EXIT_MS)) / CLIP_EXIT_MS));
-		return t * 1000 >= WIN_CYCLE_MS ? 0 : Math.min(1, t / 0.12) * (1 - u * u * (3 - 2 * u));
-	});
-	// the clip carries the motion: the coded hop / rattle step aside
-	const codeMotion = $derived(clipMeta && props.mode === 'win' ? 0 : 1);
+	const bodyScale = $derived(landScale.current * (1 + winWave * (winCfg.scaleTo - 1)));
 </script>
 
 <Container x={props.x} y={props.y}>
@@ -144,10 +129,7 @@
 			blendMode="add"
 		/>
 	{/if}
-	<Container y={(hatY + rattleY) * codeMotion} rotation={(hatRotation + rattle) * codeMotion} scale={bodyScale}>
-		<Sprite anchor={0.5} key={props.bodyKey} {width} {height} alpha={1 - clipAlpha} />
-		{#if clipMeta && props.clip}
-			<SymbolClip name={props.clip} meta={clipMeta} {width} {height} {t} loop={props.loop} alpha={clipAlpha} />
-		{/if}
+	<Container y={hatY + rattleY} rotation={hatRotation + rattle} scale={bodyScale}>
+		<Sprite anchor={0.5} key={props.bodyKey} {width} {height} />
 	</Container>
 </Container>

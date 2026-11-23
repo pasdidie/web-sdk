@@ -36,7 +36,6 @@
 		assetKey={symbolInfo.assetKey}
 		sizeRatios={symbolInfo.sizeRatios}
 		loop={props.loop}
-		clip={props.rawSymbol.name}
 		oncomplete={props.oncomplete}
 	/>
 {:else if symbolInfo.type === 'sprite-aura'}
@@ -48,7 +47,6 @@
 		sizeRatios={symbolInfo.sizeRatios}
 		mode={symbolInfo.mode}
 		loop={props.loop}
-		clip={symbolInfo.mode === 'win' ? props.rawSymbol.name : undefined}
 		oncomplete={props.oncomplete}
 	/>
 {:else}

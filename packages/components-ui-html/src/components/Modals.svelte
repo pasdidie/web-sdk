@@ -22,7 +22,9 @@
 </script>
 
 <ModalError />
-<ModalBetMenu />
+{#if !stateBonus.betMenuReplaced}
+	<ModalBetMenu />
+{/if}
 {#if !stateBonus.replaced}
 	<ModalBuyBonus />
 	<ModalBuyBonusConfirm />
