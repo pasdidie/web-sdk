@@ -19,6 +19,7 @@
 	import { getShadowTexture } from '../game/lightTextures';
 	import { pipMotion } from '../game/pipMotion.svelte';
 	import cam from '../game/camera3.json';
+	import { PIP_CAMERA } from '../game/stage';
 
 	type Props = { x: number; y: number; height: number; showCamera?: boolean };
 	const props: Props = $props();
@@ -26,9 +27,9 @@
 	const tex = getShadowTexture();
 	const scale = $derived(props.height / 1000);
 
-	// --- camera (keep in sync with PipPuppet.svelte)
-	const CAMERA_X = -200;
-	const CAMERA_SCALE = 1.15 * 0.62 * (938 / 700);
+	// --- camera (shared with PipPuppet: game/stage.ts PIP_CAMERA)
+	const CAMERA_X = PIP_CAMERA.x;
+	const CAMERA_SCALE = PIP_CAMERA.scale;
 	const CAM_PX = (CAMERA_SCALE * 700) / cam.size[1];
 	// tripod feet on cam3_body.png (camera px): front pairs reach y 914, the
 	// two back legs stop at ~905 (further back on the floor)
@@ -73,19 +74,20 @@
 		{/each}
 	{/if}
 
-	<!-- Pip: occlusion pool under the whole figure, then the boot contacts -->
-	<BaseSprite texture={tex} anchor={0.5} x={lean * -120} y={FORWARD} width={380 * (1 - air * 0.25)} height={54 * (1 - air * 0.3)} alpha={0.42 * (1 - air * 0.45)} />
+	<!-- Pip: occlusion pool under the whole figure (follows the step), then one
+	     contact per boot that follows its foot and fades as it lifts -->
+	<BaseSprite texture={tex} anchor={0.5} x={pipMotion.bodyX + lean * -120} y={FORWARD} width={380 * (1 - air * 0.25)} height={54 * (1 - air * 0.3)} alpha={0.42 * (1 - air * 0.45)} />
 	{#each BOOTS as b, i (i)}
-		{@const side = i === 0 ? -1 : 1}
-		<!-- a kicked foot slides out sideways; the lean shifts the weight -->
+		{@const f = i === 0 ? pipMotion.footL : pipMotion.footR}
+		{@const up = Math.min(1, Math.max(0, f.lift / 40))}
 		<BaseSprite
 			texture={tex}
 			anchor={0.5}
-			x={b.x + side * Math.sin(kick) * 380 + lean * -40}
+			x={b.x + f.x}
 			y={FORWARD * 0.5}
-			width={b.w * (1 - air * 0.45)}
-			height={30 * (1 - air * 0.5)}
-			alpha={0.8 * (1 - air * 0.75)}
+			width={b.w * (1 - up * 0.45)}
+			height={30 * (1 - up * 0.5)}
+			alpha={0.8 * (1 - up * 0.75)}
 		/>
 	{/each}
 </Container>

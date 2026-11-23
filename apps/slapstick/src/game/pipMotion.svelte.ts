@@ -9,4 +9,7 @@ export const pipMotion = $state({
 	legKick: 0, // feet splay (rad, mirrored per leg)
 	lean: 0, // whole-body rotation around the feet (rad)
 	cameraLift: 0, // camera judder lift (rig units, negative = up)
+	bodyX: 0, // body shift from his mark (step to the camera, weight shift)
+	footL: { x: 0, lift: 0 }, // each boot's offset from its rest spot (x) and height off the floor
+	footR: { x: 0, lift: 0 },
 });

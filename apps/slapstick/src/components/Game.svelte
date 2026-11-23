@@ -11,7 +11,7 @@
 	import LayoutPortraitSlapstick from './ui/LayoutPortraitSlapstick.svelte';
 	import LayoutLandscapeSlapstick from './ui/LayoutLandscapeSlapstick.svelte';
 	import LayoutTabletSlapstick from './ui/LayoutTabletSlapstick.svelte';
-	import { STAGES, PORTRAIT_BASE, artToMain } from '../game/stage';
+	import { STAGES, PORTRAIT_BASE, PIP_CAMERA, artToMain } from '../game/stage';
 	import StageShadow from './StageShadow.svelte';
 	import { ColorMatrixFilter } from 'pixi.js';
 	import { UI, UiGameName, setMetalTextTheme, setUiSkin } from 'components-ui-pixi';
@@ -114,7 +114,14 @@
 		// so Pip steps a little stage-right and the camera stays in the wings
 		const phoneLandscape = context.stateLayoutDerived.layoutType() === 'landscape';
 		const at = artToMain(st.pipX + (phoneLandscape ? 45 : 0), st.floorY);
-		return { x: at.x, y: at.y, height: 380 * at.k, showCamera: !phoneLandscape };
+		const height = 380 * at.k;
+		// narrow screens (4:3) crop the painting's sides: slide Pip stage-right
+		// just enough for the whole camera (left of him) to stay on screen
+		const main = context.stateLayoutDerived.mainLayout();
+		const visibleLeft = main.width / 2 - context.stateLayoutDerived.canvasSizes().width / 2 / main.scale;
+		const cameraLeft = at.x + (PIP_CAMERA.x - 180) * (height / 1000);
+		const shift = phoneLandscape ? 0 : Math.min(70, Math.max(0, visibleLeft + 12 - cameraLeft));
+		return { x: at.x + shift, y: at.y, height, showCamera: !phoneLandscape };
 	});
 
 	// Pixi draws canvas text once and never re-renders it when a web font

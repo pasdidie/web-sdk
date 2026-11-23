@@ -45,3 +45,13 @@ export const artToMain = (px: number, py: number, bg: { width: number; height: n
 		k: cover.width / bg.width / main.scale,
 	};
 };
+
+/**
+ * Monsieur Pip's camera, in his rig units (1000 = his height, origin between
+ * his boots at his mark). Shared by PipPuppet and StageShadow. At rest the
+ * camera stands clear of him (user review: they overlapped); to crank he
+ * steps PIP_CRANK_STEP toward it, which puts him exactly where the crank
+ * reach was tuned (camera 200 units to his left).
+ */
+export const PIP_CAMERA = { x: -330, scale: 1.15 * 0.62 * (938 / 700) };
+export const PIP_CRANK_STEP = -130;

@@ -38,6 +38,7 @@
 	import crank from '../game/crank3.json';
 	import ArmMesh from './ArmMesh.svelte';
 	import { pipMotion } from '../game/pipMotion.svelte';
+	import { PIP_CAMERA, PIP_CRANK_STEP } from '../game/stage';
 	import SkinnedMesh from './SkinnedMesh.svelte';
 	import { stateBet } from 'state-shared';
 
@@ -51,10 +52,9 @@
 	const PUPPET_HEIGHT = 1000;
 	// v3 rig: 15% bigger than v2 so the crank hub sits within reach of the new,
 	// correctly proportioned arm (shoulder 687 units up, arm 291 long)
-	const CAMERA_SCALE = 1.15 * 0.62 * (938 / 700); // camera_body was exported at 700px max side
-	// camera stands at Pip's screen-left, lens towards the screen, close
-	// enough that his hand can follow the crank handle all the way round
-	const CAMERA_X = -200;
+	// camera stands at Pip's screen-left, clear of him (game/stage.ts PIP_CAMERA)
+	const CAMERA_SCALE = PIP_CAMERA.scale; // camera_body was exported at 700px max side
+	const CAMERA_X = PIP_CAMERA.x;
 	// Camera v3 (game/camera3.json, camera px of cam3_body 472x918, anchored at
 	// its feet): same displayed size as v2 (v2 texture was 700 px tall for the
 	// same 917 source px). Crank axle = the round knob on the box side.
@@ -92,6 +92,12 @@
 	const EL_R = bone('elbowR');
 	const HIP_L = bone('hipL');
 	const HIP_R = bone('hipR');
+	const KNEE_L = bone('kneeL');
+	const KNEE_R = bone('kneeR');
+	const ANKLE_L = pt('ankleL' as any);
+	const ANKLE_R = pt('ankleR' as any);
+	const SOLE_L = pt('soleL' as any);
+	const SOLE_R = pt('soleR' as any);
 	const WR_L = bone('wristL');
 	const WR_R = bone('wristR');
 	const HAND_L = pt('handL');
@@ -378,6 +384,24 @@
 	});
 	const HIT = new Rectangle(-200, -900, 400, 900);
 
+	// ---------------------------------------------------------------- legs
+	// Feet are planted on the floor and the legs are solved from them (2-bone
+	// IK, knees bend outward like a front-view puppet): crouches, weight
+	// shifts and the step to the camera bend the knees instead of sliding or
+	// stretching the trousers.
+	let bodyX = $state(0); // body shift from the mark (step), rig units
+	let footOffL = $state(0); // boot offsets from their rest spot
+	let footOffR = $state(0);
+	let liftL = $state(0); // boot heights off the floor (rig units, >0 = up)
+	let liftR = $state(0);
+	let stepT = -1; // 0..1 while stepping
+	let stepFrom = 0;
+	let stepTo = 0;
+	const weight = new Spring(0, { stiffness: 0.05, damping: 0.7 }); // -1 left leg, +1 right leg
+	let nextShift = 4;
+	let tapT = -1; // foot tap timeline (s)
+	let nextTap = 9;
+
 	// dev only: window.__pip('winBig') to inspect each pose by hand
 	if (import.meta.env.DEV) (window as any).__pip = setMood;
 
@@ -419,12 +443,66 @@
 					swingVelocity += 5;
 				}
 			}
+			// ---- step to the camera and back (lead foot, then the trailing one)
+			const wantX = mood === 'crank' && (props.showCamera ?? true) ? PIP_CRANK_STEP : 0;
+			if (stepT < 0 && Math.abs(wantX - stepTo) > 0.5) {
+				stepFrom = stepTo;
+				stepTo = wantX;
+				stepT = 0;
+			}
+			if (stepT >= 0) {
+				stepT = still ? 1 : Math.min(1, stepT + dt / (stateBet.isTurbo ? 0.34 : 0.5));
+				const leftLeads = stepTo < stepFrom; // the camera side foot goes first
+				const lead = smooth(Math.min(1, stepT / 0.55));
+				const trail = smooth(Math.max(0, (stepT - 0.42) / 0.58));
+				const leadLift = Math.sin(Math.PI * Math.min(1, stepT / 0.55)) * 30;
+				const trailLift = stepT > 0.42 ? Math.sin((Math.PI * (stepT - 0.42)) / 0.58) * 26 : 0;
+				const d = stepTo - stepFrom;
+				footOffL = stepFrom + d * (leftLeads ? lead : trail);
+				footOffR = stepFrom + d * (leftLeads ? trail : lead);
+				liftL = leftLeads ? leadLift : trailLift;
+				liftR = leftLeads ? trailLift : leadLift;
+				if (stepT >= 1) {
+					stepT = -1;
+					liftL = liftR = 0;
+				}
+			}
+			// ---- idle life: weight shifts from one leg to the other, a foot tap
+			if (!still && mood === 'idle' && stepT < 0) {
+				if (time > nextShift) {
+					const options = [-1, 0, 1].filter((v) => v !== weight.target);
+					weight.set(options[Math.floor(Math.random() * options.length)]);
+					nextShift = time + 3.5 + Math.random() * 3.5;
+				}
+				if (tapT < 0 && time > nextTap) {
+					tapT = 0;
+					nextTap = time + 8 + Math.random() * 7;
+				}
+			} else if (mood !== 'idle' && weight.target !== 0) weight.set(0);
+			if (tapT >= 0) {
+				tapT += dt;
+				// two quick toe taps of the boot away from the weight
+				const u = tapT / 0.7;
+				const tap = u < 1 ? Math.max(0, Math.sin(u * Math.PI * 2)) * 11 : 0;
+				if (weight.current > 0.2) liftL = tap;
+				else liftR = tap;
+				if (u >= 1) {
+					tapT = -1;
+					liftL = liftR = 0;
+				}
+			}
+			bodyX = (footOffL + footOffR) / 2 + weight.current * 9;
 			// shared with the stage (StageShadow.svelte): contact shadows follow
-			// hops, leg kicks and lean; the camera no longer lifts
+			// hops, the step and the weight; the camera no longer lifts
 			pipMotion.bob = bob;
 			pipMotion.legKick = legKick;
 			pipMotion.lean = bodyRot;
 			pipMotion.cameraLift = 0;
+			pipMotion.bodyX = bodyX;
+			pipMotion.footL.x = footL.x - SOLE_L.x;
+			pipMotion.footL.lift = -footL.y;
+			pipMotion.footR.x = footR.x - SOLE_R.x;
+			pipMotion.footR.lift = -footR.y;
 			frame = requestAnimationFrame(tick);
 		};
 		frame = requestAnimationFrame(tick);
@@ -443,14 +521,21 @@
 	const bob = $derived(-hopBig * 45 * wBig - hopMed * 30 * wMed + Math.sin(time * 2.1) * 3 * wCalm + jolt.current);
 	// Squash on each landing of a hop (bob back near 0), stretch at take-off.
 	const squashOf = (phase: number) => Math.max(0, 0.25 - phase) * 0.32 - phase * 0.03;
-	const squash = $derived(squashOf(hopBig) * wBig + squashOf(hopMed) * wMed);
+	const squashRaw = $derived(squashOf(hopBig) * wBig + squashOf(hopMed) * wMed);
+	// landings / take-offs crouch on bent knees (feet planted) rather than
+	// squashing the whole drawing; a little squash is kept for the cartoon feel
+	const squash = $derived(squashRaw * 0.35);
+	const crouch = $derived(Math.max(0, squashRaw) * 240 + Math.abs(weight.current) * 3 + Math.max(0, -squashRaw) * 0);
+	const bodyY = $derived(bob + crouch);
 	const sway = $derived(Math.sin(time * 4.5) * 0.06 * wBig + Math.sin(time * 0.7) * 0.015 * (1 - wBig));
 	// legs splay outwards in the air and close on landing (positive = the
 	// left leg's foot moves out to screen-left, the right one mirrors it;
 	// the old signed sine crossed the legs into an X every other hop)
 	const legKick = $derived(hopBig * 0.16 * wBig + hopMed * 0.1 * wMed);
+	// airborne: feet leave the floor with the body, splay out on big hops
+	const air = $derived(Math.max(0, Math.min(1, -bob / 12)));
 	// whole-body rotation (pose lean + sway + a little of the pointer look)
-	const bodyRot = $derived(lean.current + sway + look * 0.3);
+	const bodyRot = $derived(lean.current + sway + look * 0.3 + weight.current * 0.012);
 	const headTilt = $derived(Math.sin(time * 0.9) * 0.04 + 0.12 * wShrug + look);
 	const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 	// Hat tip timeline: reach (hand travels to the brim), lift and put back
@@ -521,7 +606,7 @@
 	// body container transform (puppet coords -> body coords), for IK targets
 	// that live outside it (the crank handle)
 	const toBody = (p: Vec): Vec => {
-		const local = rot({ x: p.x, y: p.y - bob }, -bodyRot);
+		const local = rot({ x: p.x - bodyX, y: p.y - bodyY }, -bodyRot);
 		return { x: local.x / (1 + squash * 0.6), y: local.y / (1 - squash) };
 	};
 	// crank: arm end (pin) on its circle, handle with a fixed orientation; the
@@ -547,7 +632,9 @@
 		if (cranking) {
 			// in body space the hand direction must cancel the body rotation
 			const t = toBody(crankGrip);
-			a = blendAbs(a, reachL(t, CRANK_HAND_DIR - bodyRot, 1), wCrank);
+			// the hand only reaches for the handle as he arrives next to the camera
+			const near = Math.max(0, Math.min(1, bodyX / PIP_CRANK_STEP));
+			a = blendAbs(a, reachL(t, CRANK_HAND_DIR - bodyRot, 1), wCrank * smooth(near));
 		}
 		if (tipW > 0.001) {
 			// reach for the brim with the elbow raised to the side, the hand
@@ -575,8 +662,48 @@
 		const sn = Math.sin(a);
 		return [c, sn, -sn, c, p.x - c * p.x + sn * p.y, p.y - sn * p.x - c * p.y];
 	};
-	// rig.bones order: root, shoulderL, elbowL, shoulderR, elbowR, hipL, hipR, wristL, wristR
-	const bones = $derived([I, I, I, I, I, rotAbout(HIP_L, legKick), rotAbout(HIP_R, -legKick), I, I]);
+	const mul = (m: M, n: M): M => [
+		m[0] * n[0] + m[2] * n[1],
+		m[1] * n[0] + m[3] * n[1],
+		m[0] * n[2] + m[2] * n[3],
+		m[1] * n[2] + m[3] * n[3],
+		m[0] * n[4] + m[2] * n[5] + m[4],
+		m[1] * n[4] + m[3] * n[5] + m[5],
+	];
+	// feet on the floor (puppet coords): rest spot + step/tap offsets; in the
+	// air they hang under the body, tucked a little and splayed on big hops
+	const footL = $derived({
+		x: SOLE_L.x + footOffL - legKick * 260 * air,
+		y: Math.min(-liftL, (bob + 14) * air),
+	});
+	const footR = $derived({
+		x: SOLE_R.x + footOffR + legKick * 260 * air,
+		y: Math.min(-liftR, (bob + 14) * air),
+	});
+	const dirTo = (a: P2, b: P2) => Math.atan2(b.y - a.y, b.x - a.x);
+	const legIK = (hip: P2, knee: P2, ankle: P2, sole: P2, foot: P2, outward: number): M[] => {
+		const l1 = Math.hypot(knee.x - hip.x, knee.y - hip.y);
+		const l2 = Math.hypot(ankle.x - knee.x, ankle.y - knee.y);
+		// the boot is rigid with the shin: aim the ankle above the planted sole
+		const t = toBody({ x: foot.x + (ankle.x - sole.x), y: foot.y + (ankle.y - sole.y) });
+		const dx = t.x - hip.x;
+		const dy = t.y - hip.y;
+		const dist = Math.min(Math.max(Math.hypot(dx, dy), Math.abs(l1 - l2) + 1), l1 + l2 - 0.3);
+		const bend = Math.acos(Math.min(1, Math.max(-1, (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist))));
+		const base = Math.atan2(dy, dx);
+		// knee outward: + bend swings the thigh toward +x when the leg points down
+		const thigh = base + bend * -outward;
+		const kp = { x: hip.x + Math.cos(thigh) * l1, y: hip.y + Math.sin(thigh) * l1 };
+		const shin = Math.atan2(hip.y + dy - kp.y, hip.x + dx - kp.x);
+		const hipRot = thigh - dirTo(hip, knee);
+		const kneeRot = shin - dirTo(knee, ankle) - hipRot;
+		const mHip = rotAbout(hip, hipRot);
+		return [mHip, mul(mHip, rotAbout(knee, kneeRot))];
+	};
+	const legL = $derived(legIK(HIP_L, KNEE_L, ANKLE_L, SOLE_L, footL, -1));
+	const legR = $derived(legIK(HIP_R, KNEE_R, ANKLE_R, SOLE_R, footR, 1));
+	// rig.bones order: root, shoulderL, elbowL, shoulderR, elbowR, hipL, hipR, wristL, wristR, kneeL, kneeR
+	const bones = $derived([I, I, I, I, I, legL[0], legR[0], I, I, legL[1], legR[1]]);
 	const grip = $derived(fkHand(GRIP_R, meshR, SH_R, EL_R, WR_R));
 	// the umbrella frame turns with the hand; at a hanging arm it is upright
 	const umbFrameRot = $derived(meshR.up + meshR.fore + meshR.hand);
@@ -626,8 +753,9 @@
 	{/if}
 
 	<Container
+		x={bodyX}
 		rotation={bodyRot}
-		y={bob}
+		y={bodyY}
 		scale={{ x: 1 + squash * 0.6, y: 1 - squash }}
 		eventMode="static"
 		cursor="pointer"
