@@ -57,6 +57,9 @@
 		{ key: 'ante', name: 'Double Chance', cost: config.betModes.ante.cost, rtp: config.betModes.ante.rtp, max: config.betModes.ante.max_win },
 		{ key: 'bonus', name: 'Matinee', cost: config.betModes.bonus.cost, rtp: config.betModes.bonus.rtp, max: config.betModes.bonus.max_win },
 		{ key: 'super', name: 'Premiere', cost: config.betModes.super.cost, rtp: config.betModes.super.rtp, max: config.betModes.super.max_win },
+		...((config.betModes as any).reels
+			? [{ key: 'reels', name: 'Silver Reels', cost: (config.betModes as any).reels.cost, rtp: (config.betModes as any).reels.rtp, max: (config.betModes as any).reels.max_win }]
+			: []),
 	];
 </script>
 

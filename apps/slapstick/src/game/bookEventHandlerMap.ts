@@ -207,6 +207,11 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		if (winLevelData?.type === 'big') eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 	},
 	finalWin: async (bookEvent: BookEventOfType<'finalWin'>) => {
+		if (stateGame.holdActive) {
+			stateGame.holdActive = false;
+			await eventEmitter.broadcastAsync({ type: 'holdHide' });
+			eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_main' });
+		}
 		// A bought round (Matinee / Premiere) is over: go back to the base
 		// game, so the bar shows the spin amount again (not the bonus price)
 		// and autoplay is available. The SDK only did this on the next press.
@@ -215,6 +220,26 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 	},
 	// v2: base game pie gag. Pip winds up and throws; PieGag.svelte flies one
 	// pie per cell, splats it and swaps the cell to a Wild on impact.
+	// v3 Silver Reels (hold & win buy): HoldAndWin.svelte draws it over the screen
+	holdStart: async (bookEvent: BookEventOfType<'holdStart'>) => {
+		stateGame.holdActive = true;
+		eventEmitter.broadcast({ type: 'pipMood', mood: 'anticipation' });
+		await eventEmitter.broadcastAsync({ type: 'holdShow', coins: bookEvent.coins, respins: bookEvent.respins });
+		eventEmitter.broadcast({ type: 'pipMood', mood: 'crank' });
+	},
+	holdRespin: async (bookEvent: BookEventOfType<'holdRespin'>) => {
+		await eventEmitter.broadcastAsync({ type: 'holdRespin', newCoins: bookEvent.newCoins, respinsLeft: bookEvent.respinsLeft });
+	},
+	holdEnd: async (bookEvent: BookEventOfType<'holdEnd'>) => {
+		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
+		await eventEmitter.broadcastAsync({
+			type: 'holdCollect',
+			coinTotal: bookEvent.coinTotal,
+			fullHouse: bookEvent.fullHouse,
+			doubled: bookEvent.doubled,
+			amount: bookEvent.amount,
+		});
+	},
 	pieGag: async (bookEvent: BookEventOfType<'pieGag'>) => {
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'throwPie' });
 		await eventEmitter.broadcastAsync({ type: 'pieGagPlay', positions: bookEvent.positions });

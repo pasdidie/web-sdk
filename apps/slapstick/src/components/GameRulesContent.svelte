@@ -45,6 +45,9 @@
 			maxWin: config.betModes.super.max_win,
 		},
 	];
+	// v3: Silver Reels (hold & win), only once the math ships the mode
+	const reelsMode = (config.betModes as any).reels as { cost: number; rtp: number; max_win: number } | undefined;
+	const reels = reelsMode ? { cost: reelsMode.cost, rtp: pct(reelsMode.rtp), maxWin: reelsMode.max_win } : undefined;
 	const ante = {
 		cost: config.betModes.ante.cost,
 		rtp: pct(config.betModes.ante.rtp),
@@ -140,6 +143,22 @@
 			</div>
 		</div>
 	{/each}
+	{#if reels}
+		<div class="sk-card sk-feature">
+			<img class="sk-feature-art" src={bonusArt.reels} alt="" />
+			<div>
+				<h2>{t('Silver Reels')}</h2>
+				<p>
+					{t('A hold & win feature. 3 to 5 film reels carrying a value (1× to 250×) lock on the screen and you get 3 respins. Every respin, each empty cell can land a new reel; each new reel locks in and resets the respins to 3. The feature ends when no respin is left or all 9 cells are filled.')}
+				</p>
+				<p>
+					{t('Each reel pays its value. A rare ×2 reel pays its value and doubles the total at the end. Filling all 9 cells adds a 250× full house bonus.')}
+					{t('Cost:')} {reels.cost}{per()}
+				</p>
+				<ul class="sk-chips"><li>RTP {reels.rtp}%</li><li>{t('Max win')} {reels.maxWin}×</li></ul>
+			</div>
+		</div>
+	{/if}
 
 	<h2 class="sk-section">{t('RTP and max win')}</h2>
 	<p>
@@ -148,6 +167,7 @@
 		{#each bonusTiers as tier}
 			{t(tier.name)} {t('RTP:')} {tier.rtp}%. {t('Max win:')} {tier.maxWin}{per()}{' '}
 		{/each}
+		{#if reels}{t('Silver Reels')} {t('RTP:')} {reels.rtp}%. {t('Max win:')} {reels.maxWin}{per()}{/if}
 	</p>
 
 	<h2 class="sk-section">{t('Independent rounds')}</h2>
@@ -179,7 +199,7 @@
 		</li>
 		<li>
 			<span class="sk-ctl-icon"><img src={bonusArt.bonus} alt="" style="border-radius: 50%; width: 80%; height: 80%; object-fit: cover;" /></span>
-			<span><strong>{social() ? t('Bonus') : t('Buy Bonus')}</strong> — {t('opens the bonus menu: switch Double Chance on or off, or start the Matinee or the Premiere after a confirmation showing the cost.')}</span>
+			<span><strong>{social() ? t('Bonus') : t('Buy Bonus')}</strong> — {t('opens the bonus menu: switch Double Chance on or off, or start the Matinee, Silver Reels or the Premiere after a confirmation showing the cost.')}</span>
 		</li>
 		<li>
 			<span class="sk-ctl-icon"><img src={art('icon_soundOn')} alt="" /></span>

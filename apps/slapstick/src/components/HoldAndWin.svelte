@@ -1,0 +1,258 @@
+<script lang="ts" module>
+	import type { HoldCoin } from '../game/typesBookEvent';
+
+	export type EmitterEventHold =
+		| { type: 'holdShow'; coins: HoldCoin[]; respins: number }
+		| { type: 'holdRespin'; newCoins: HoldCoin[]; respinsLeft: number }
+		| { type: 'holdCollect'; coinTotal: number; fullHouse: number; doubled: boolean; amount: number }
+		| { type: 'holdHide' };
+</script>
+
+<script lang="ts">
+	/**
+	 * Silver Reels (v3 hold & win buy mode), drawn over the 3x3 screen in
+	 * board-container coordinates (inside BoardContainer, like StickyWilds).
+	 * - the reels are hidden under a dark velvet plate with 9 silver-ruled
+	 *   slots; film reels (the L1 symbol art) carrying a cash value lock in
+	 *   with a slam + flash, the x2 reel glows and wears a big "×2";
+	 * - a row of 3 marquee bulbs above the screen counts the respins left
+	 *   (back to 3, all bulbs flashing, when a reel lands);
+	 * - before each respin the empty slots flicker like a projector
+	 *   warming up, then the new reels drop in;
+	 * - collect: every reel pulses in turn while the total climbs, then the
+	 *   full house bonus and the x2 stamp, before the regular win screen.
+	 * Amounts: reel values are bet multiples (shown in currency).
+	 */
+	import { onMount } from 'svelte';
+	import { Tween } from 'svelte/motion';
+	import { backOut, cubicOut } from 'svelte/easing';
+	import { BaseSprite, Container, Graphics, Rectangle, Sprite, Text } from 'pixi-svelte';
+	import { stateBet } from 'state-shared';
+	import { numberToCurrencyString } from 'utils-shared/amount';
+
+	import { getContext } from '../game/context';
+	import { shakeCamera } from '../game/camera.svelte';
+	import { SYMBOL_SIZE, REEL_PITCH } from '../game/constants';
+	import { getSymbolX } from '../game/utils';
+	import { prefersReducedMotion } from '../game/animationConfig';
+	import { getHaloTexture } from '../game/lightTextures';
+	import { silverText } from '../game/textStyles';
+
+	const context = getContext();
+	const halo = getHaloTexture();
+	const still = prefersReducedMotion();
+	const wait = (ms: number) => new Promise((r) => setTimeout(r, still ? 0 : ms * (stateBet.isTurbo ? 0.55 : 1)));
+	const sfx = (name: string) => context.eventEmitter.broadcast({ type: 'soundOnce', name } as any);
+
+	type Reel = HoldCoin & { key: string; slam: Tween<number>; flash: Tween<number>; pulse: number };
+	let active = $state(false);
+	const show = new Tween(0, { duration: 320, easing: cubicOut });
+	let reels = $state<Reel[]>([]);
+	let respins = $state(3);
+	let bulbFlash = $state(0);
+	let flicker = $state(0); // 0..1 while the empty slots warm up
+	let total = $state(0); // bet multiples shown in the TOTAL readout
+	let banner = $state('');
+	const bannerPop = new Tween(0, { duration: 420, easing: backOut });
+	let time = $state(0);
+
+	const cellX = (reel: number) => getSymbolX(reel);
+	const cellY = (row: number) => (row - 0.5) * SYMBOL_SIZE;
+	const money = (betMultiple: number) => numberToCurrencyString(stateBet.betAmount * betMultiple);
+	const boardCenterX = $derived(cellX(1));
+	const top = $derived(cellY(1) - SYMBOL_SIZE * 0.5);
+	const bottom = $derived(cellY(3) + SYMBOL_SIZE * 0.5);
+
+	const land = async (coins: HoldCoin[], ladderStart = 0) => {
+		let k = ladderStart;
+		for (const c of coins) {
+			const reel: Reel = {
+				...c,
+				key: `${c.reel}-${c.row}`,
+				slam: new Tween(still ? 1 : 1.7, { duration: 360, easing: backOut }),
+				flash: new Tween(still ? 0 : 1, { duration: 480 }),
+				pulse: 0,
+			};
+			reels.push(reel);
+			reel.slam.set(1);
+			reel.flash.set(0);
+			sfx(c.kind === 'double' ? 'sfx_multiplier_landing' : `sfx_scatter_stop_${Math.min(3, 1 + (k++ % 3))}`);
+			shakeCamera(c.kind === 'double' ? 7 : 3, 200);
+			await wait(c.kind === 'double' ? 420 : 220);
+		}
+	};
+
+	context.eventEmitter.subscribeOnMount({
+		holdShow: async ({ coins, respins: n }) => {
+			reels = [];
+			total = 0;
+			banner = '';
+			respins = n;
+			active = true;
+			context.eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_freespin' } as any);
+			await show.set(1, { duration: still ? 0 : 320 });
+			await land(coins);
+			await wait(300);
+		},
+		holdRespin: async ({ newCoins, respinsLeft }) => {
+			// the empty slots warm up like a projector lamp
+			if (!still) {
+				const t0 = performance.now();
+				const dur = stateBet.isTurbo ? 260 : 520;
+				await new Promise<void>((resolve) => {
+					requestAnimationFrame(function tick(now) {
+						const u = (now - t0) / dur;
+						flicker = u >= 1 ? 0 : Math.abs(Math.sin(u * Math.PI * 5)) * (1 - u * 0.5);
+						if (u >= 1) resolve();
+						else requestAnimationFrame(tick);
+					});
+				});
+			}
+			if (newCoins.length) {
+				await land(newCoins, reels.length);
+				bulbFlash = 1;
+				sfx('sfx_fs_respins');
+			}
+			respins = respinsLeft;
+			await wait(newCoins.length ? 260 : 160);
+		},
+		holdCollect: async ({ coinTotal, fullHouse, doubled, amount }) => {
+			context.eventEmitter.broadcast({ type: 'pipMood', mood: 'winMedium' } as any);
+			const ordered = [...reels].sort((a, b) => a.reel - b.reel || a.row - b.row);
+			for (const r of ordered) {
+				r.pulse = 1;
+				total += r.value;
+				sfx('sfx_winlevel_small');
+				await wait(170);
+				r.pulse = 0;
+			}
+			total = coinTotal / 100;
+			if (fullHouse) {
+				banner = 'FULL HOUSE';
+				bannerPop.set(0, { duration: 0 });
+				bannerPop.set(1);
+				total += fullHouse / 100;
+				sfx('sfx_youwon_panel');
+				shakeCamera(8, 400);
+				await wait(900);
+			}
+			if (doubled) {
+				banner = '×2';
+				bannerPop.set(0, { duration: 0 });
+				bannerPop.set(1);
+				total = amount / 100;
+				sfx('sfx_multiplier_win');
+				shakeCamera(8, 400);
+				await wait(900);
+			}
+			total = amount / 100;
+			await wait(400);
+		},
+		holdHide: async () => {
+			if (!active) return;
+			await show.set(0, { duration: still ? 0 : 320 });
+			active = false;
+			reels = [];
+			banner = '';
+		},
+	});
+
+	// dev only: window.__hold() plays a sample round (start, respins, x2, full house, collect)
+	if (import.meta.env.DEV)
+		(window as any).__hold = async () => {
+			const e = context.eventEmitter;
+			const C = (reel: number, row: number, value: number, kind: 'coin' | 'double' = 'coin') => ({ reel, row, value, kind });
+			await e.broadcastAsync({ type: 'holdShow', coins: [C(0, 1, 5), C(1, 2, 2), C(2, 3, 25)], respins: 3 });
+			await e.broadcastAsync({ type: 'holdRespin', newCoins: [], respinsLeft: 2 });
+			await e.broadcastAsync({ type: 'holdRespin', newCoins: [C(0, 3, 10), C(2, 1, 3, 'double')], respinsLeft: 3 });
+			await e.broadcastAsync({ type: 'holdRespin', newCoins: [C(0, 2, 1), C(1, 1, 50), C(1, 3, 2), C(2, 2, 5)], respinsLeft: 0 });
+			await e.broadcastAsync({ type: 'holdCollect', coinTotal: 10300, fullHouse: 25000, doubled: true, amount: 70600 });
+			await e.broadcastAsync({ type: 'holdHide' });
+		};
+
+	onMount(() => {
+		let frame = requestAnimationFrame(function tick(now) {
+			time = now / 1000;
+			if (bulbFlash > 0) bulbFlash = Math.max(0, bulbFlash - 0.03);
+			frame = requestAnimationFrame(tick);
+		});
+		return () => cancelAnimationFrame(frame);
+	});
+
+	const occupied = $derived(new Set(reels.map((r) => r.key)));
+
+	const drawSlots = (g: import('pixi.js').Graphics) => {
+		for (let reel = 0; reel < 3; reel++) {
+			for (let row = 1; row <= 3; row++) {
+				const x = cellX(reel);
+				const y = cellY(row);
+				const s = SYMBOL_SIZE * 0.92;
+				const lit = occupied.has(`${reel}-${row}`) ? 0 : flicker;
+				g.roundRect(x - s / 2, y - s / 2, s, s, 6).fill({ color: 0x15140f, alpha: 0.95 });
+				g.roundRect(x - s / 2, y - s / 2, s, s, 6).fill({ color: 0xfff6dc, alpha: 0.18 * lit });
+				g.roundRect(x - s / 2, y - s / 2, s, s, 6).stroke({ width: 1.5, color: 0x8a857b, alpha: 0.7 });
+			}
+		}
+	};
+
+	const BULB_R = SYMBOL_SIZE * 0.055;
+	const drawBulbs = (g: import('pixi.js').Graphics) => {
+		for (let i = 0; i < 3; i++) {
+			const x = boardCenterX + (i - 1) * BULB_R * 4;
+			const y = top - SYMBOL_SIZE * 0.34;
+			const on = i < respins;
+			const glow = on ? 0.75 + 0.25 * Math.sin(time * 6 + i) : 0.15;
+			const f = bulbFlash * (0.6 + 0.4 * Math.sin(time * 40));
+			g.circle(x, y, BULB_R * 1.5).fill({ color: 0x1a1814, alpha: 0.95 });
+			g.circle(x, y, BULB_R * 1.5).stroke({ width: 1.5, color: 0x9a958a });
+			g.circle(x, y, BULB_R * (2.8 + f)).fill({ color: 0xfff6dc, alpha: 0.12 * glow + 0.2 * f });
+			g.circle(x, y, BULB_R).fill({ color: on ? 0xfffbea : 0x4a463e, alpha: 0.5 + 0.5 * glow });
+		}
+	};
+</script>
+
+{#if active}
+	<Container alpha={show.current}>
+		<!-- velvet plate over the reels + the nine slots -->
+		<Rectangle
+			anchor={0.5}
+			x={boardCenterX}
+			y={(top + bottom) / 2}
+			width={REEL_PITCH * 3}
+			height={bottom - top + 8}
+			backgroundColor={0x0b0b0a}
+			alpha={0.97}
+		/>
+		<Graphics draw={(g) => drawSlots(g)} />
+
+		{#each reels as r (r.key)}
+			{@const x = cellX(r.reel)}
+			{@const y = cellY(r.row)}
+			<Container {x} {y} scale={r.slam.current * (1 + r.pulse * 0.12)}>
+				{#if r.kind === 'double'}
+					<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 1.5} alpha={0.55 + 0.25 * Math.sin(time * 5)} blendMode="add" />
+				{/if}
+				<Sprite key="sym_L1" anchor={0.5} width={SYMBOL_SIZE * 0.78} height={SYMBOL_SIZE * 0.78} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.06} />
+				<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.3} height={SYMBOL_SIZE * 1.3} alpha={r.flash.current * 0.9} blendMode="add" />
+				{#if r.kind === 'double'}
+					<Text anchor={0.5} y={-SYMBOL_SIZE * 0.05} text="×2" style={silverText(SYMBOL_SIZE * 0.42)} />
+				{/if}
+				<Text anchor={0.5} y={SYMBOL_SIZE * 0.32} text={money(r.value)} style={silverText(SYMBOL_SIZE * 0.2, { stroke: { color: 0x000000, width: 5 } })} />
+			</Container>
+		{/each}
+
+		<!-- respins left: three marquee bulbs, the total under the screen -->
+		<Rectangle anchor={0.5} x={boardCenterX} y={top - SYMBOL_SIZE * 0.42} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 0.42} backgroundColor={0x0b0b0a} alpha={0.9} borderRadius={8} />
+		<Text anchor={{ x: 0.5, y: 1 }} x={boardCenterX} y={top - SYMBOL_SIZE * 0.47} text="RESPINS" style={silverText(SYMBOL_SIZE * 0.13)} />
+		<Graphics draw={(g) => drawBulbs(g)} />
+		{#if total > 0}
+			<Rectangle anchor={0.5} x={boardCenterX} y={bottom + SYMBOL_SIZE * 0.3} width={SYMBOL_SIZE * 2.6} height={SYMBOL_SIZE * 0.42} backgroundColor={0x0b0b0a} alpha={0.92} borderRadius={8} />
+			<Text anchor={0.5} x={boardCenterX} y={bottom + SYMBOL_SIZE * 0.3} text={`TOTAL ${money(total)}`} style={silverText(SYMBOL_SIZE * 0.24)} />
+		{/if}
+		{#if banner}
+			<Container x={boardCenterX} y={(top + bottom) / 2} scale={bannerPop.current}>
+				<Text anchor={0.5} text={banner} style={silverText(SYMBOL_SIZE * 0.6, { stroke: { color: 0x000000, width: 10 } })} />
+			</Container>
+		{/if}
+	</Container>
+{/if}

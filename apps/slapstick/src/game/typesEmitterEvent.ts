@@ -9,6 +9,7 @@ import type { EmitterEventTransition } from '../components/Transition.svelte';
 import type { EmitterEventPip } from '../components/PipPuppet.svelte';
 import type { EmitterEventPieGag } from '../components/PieGag.svelte';
 import type { EmitterEventStickyWilds } from '../components/StickyWilds.svelte';
+import type { EmitterEventHold } from '../components/HoldAndWin.svelte';
 
 export type EmitterEventGame =
 	| EmitterEventBoard
@@ -21,4 +22,5 @@ export type EmitterEventGame =
 	| EmitterEventTransition
 	| EmitterEventPip
 	| EmitterEventPieGag
-	| EmitterEventStickyWilds;
+	| EmitterEventStickyWilds
+	| EmitterEventHold;

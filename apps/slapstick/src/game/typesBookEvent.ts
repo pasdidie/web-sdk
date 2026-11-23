@@ -106,6 +106,31 @@ type BookEventStickyWilds = {
 	totalSticky: number;
 };
 
+// v3: Silver Reels (hold & win buy mode). Positions use padded rows; value
+// = multiple of the bet; kind 'double' = the x2 reel (pays its value too).
+export type HoldCoin = Position & { value: number; kind: 'coin' | 'double' };
+type BookEventHoldStart = {
+	index: number;
+	type: 'holdStart';
+	coins: HoldCoin[];
+	respins: number;
+};
+type BookEventHoldRespin = {
+	index: number;
+	type: 'holdRespin';
+	newCoins: HoldCoin[];
+	respinsLeft: number;
+};
+// amounts x100 like the other SDK amounts (bet multiples)
+type BookEventHoldEnd = {
+	index: number;
+	type: 'holdEnd';
+	coinTotal: number;
+	fullHouse: number;
+	doubled: boolean;
+	amount: number;
+};
+
 // customised
 type BookEventCreateBonusSnapshot = {
 	index: number;
@@ -127,6 +152,9 @@ export type BookEvent =
 	| BookEventFreeSpinEnd
 	| BookEventPieGag
 	| BookEventStickyWilds
+	| BookEventHoldStart
+	| BookEventHoldRespin
+	| BookEventHoldEnd
 	// customised
 	| BookEventCreateBonusSnapshot;
 

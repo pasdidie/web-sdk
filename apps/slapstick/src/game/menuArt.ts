@@ -12,4 +12,6 @@ export const bonusArt: Record<string, string> = {
 	ante: new URL('../../assets/sprites/slapstick/menu/card_ante.jpg', import.meta.url).href,
 	bonus: new URL('../../assets/sprites/slapstick/menu/card_matinee.jpg', import.meta.url).href,
 	super: new URL('../../assets/sprites/slapstick/menu/card_premiere.jpg', import.meta.url).href,
+	// v3 Silver Reels: placeholder until its own Gemini card exists
+	reels: new URL('../../assets/sprites/slapstick/sym_L1.png', import.meta.url).href,
 };

@@ -87,6 +87,8 @@ export const stateGame = $state({
 	winSpotlight: false,
 	// payline currently shown (WinLine.svelte), empty when none
 	winLine: [] as Position[],
+	// v3 Silver Reels round on screen (HoldAndWin.svelte)
+	holdActive: false,
 	// Premiere free spins: locked Wilds drawn above the reels (StickyWilds.svelte)
 	stickyWilds: [] as StickyWild[],
 	// true during a Premiere (sticky Wilds) free spin round

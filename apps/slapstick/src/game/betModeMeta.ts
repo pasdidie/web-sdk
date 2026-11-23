@@ -32,7 +32,7 @@ const EMPTY_ASSETS = { icon: '', volatility: '', button: '', dialogImage: '', di
 const bonusIllustration = (assets as any).bonus_illustration?.src ?? '';
 
 type BonusTier = {
-	mode: 'bonus' | 'super';
+	mode: 'bonus' | 'reels' | 'super';
 	title: string;
 	description: string;
 	dialog: string;
@@ -50,6 +50,16 @@ const bonusTiers: BonusTier[] = [
 			'Buy the Matinee: 8 free spins straight away. Every Wild carries a ×2, ×3 or ×5 multiplier. Same return to player as the base game.',
 		dialogSocial:
 			'Play the Matinee: 8 free spins straight away. Every Wild carries a ×2, ×3 or ×5 multiplier. Same return as regular play.',
+	},
+	// v3: Silver Reels, a hold & win feature (very different from the reels)
+	{
+		mode: 'reels',
+		title: 'Silver Reels',
+		description: 'Hold & win: film reels lock in, 3 respins.',
+		dialog:
+			'Buy Silver Reels: film reels with cash values lock on the screen and you get 3 respins, back to 3 every time a new reel lands. A ×2 reel doubles the total, a full screen adds 250×. Same return to player as the base game.',
+		dialogSocial:
+			'Play Silver Reels: film reels with values lock on the screen and you get 3 respins, back to 3 every time a new reel lands. A ×2 reel doubles the total, a full screen adds 250×. Same return as regular play.',
 	},
 	{
 		mode: 'super',
@@ -108,11 +118,12 @@ export const betModeMeta: BetModeMeta = {
 		maxWin: config.betModes.ante.max_win,
 	},
 	...Object.fromEntries(
-		bonusTiers.map((tier) => [
+		// a mode only exists once the math ships it (config.ts from the math)
+		bonusTiers.filter((tier) => (config.betModes as any)[tier.mode]).map((tier) => [
 			tier.mode,
 			{
 				mode: tier.mode,
-				costMultiplier: config.betModes[tier.mode].cost,
+				costMultiplier: (config.betModes as any)[tier.mode].cost,
 				type: 'buy',
 				parent: '',
 				children: '',
@@ -122,11 +133,11 @@ export const betModeMeta: BetModeMeta = {
 					dialog: social ? tier.dialogSocial : tier.dialog,
 					description: tier.description,
 					button: social ? 'GET BONUS' : 'BUY',
-					betAmountLabel: costLabel(config.betModes[tier.mode].cost),
+					betAmountLabel: costLabel((config.betModes as any)[tier.mode].cost),
 					tickerIdle: '',
 					tickerSpin: 'GOOD LUCK',
 				},
-				maxWin: config.betModes[tier.mode].max_win,
+				maxWin: (config.betModes as any)[tier.mode].max_win,
 			},
 		]),
 	),
