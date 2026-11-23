@@ -1,183 +1,169 @@
 <script lang="ts">
 	/**
-	 * The winning payline as a string of theatre-marquee bulbs (user review:
-	 * the old wide glowing stroke + rings looked off-theme, short and heavy).
-	 * - path from the board's left edge to its right edge through each winning
-	 *   symbol (stateGame.winLine), corners rounded so diagonals read as one;
-	 * - a thin dark wire carries small bulbs in brass sockets; they switch on
-	 *   one after another as the line is drawn (a little flash each), then a
-	 *   classic marquee chase runs along them. No strokes or rings over the
-	 *   symbols themselves.
-	 * Sits in the animated board layer: above the dimmed symbols, below the
-	 * winners stepping into the spotlight.
+	 * Winning payline, layer UNDER the symbols (Stake review 4: "the line win
+	 * animations are too simple"). WinLineOverlay.svelte draws the layer above
+	 * the symbols (marquee frames, sparks, line badge, win plaque, banner).
+	 * - a strip of film unrolls along the payline (game/winPath.ts) from the
+	 *   board's left edge: dark celluloid with sprocket holes on both edges,
+	 *   running behind the winning pictures like film behind a projector gate;
+	 * - a beam of light runs along it while it unrolls, then keeps travelling
+	 *   along the strip (projector running);
+	 * - each winning cell gets a soft pool of light under it the moment the
+	 *   light reaches it;
+	 * - multi-line wins: every line shows at once as a thinner strip
+	 *   (stateGame.winAllLines) before the lines are cycled one by one.
+	 * The old line fades out (160 ms) before the next one unrolls.
 	 */
 	import { onMount, untrack } from 'svelte';
 	import { Tween } from 'svelte/motion';
 	import { cubicOut } from 'svelte/easing';
-	import { Container, Graphics } from 'pixi-svelte';
+	import { BaseSprite, Container, Graphics } from 'pixi-svelte';
 	import type { Position } from '../game/types';
 
 	import { getContext } from '../game/context';
-	import { REEL_PITCH, SYMBOL_SIZE } from '../game/constants';
-	import { getSymbolX } from '../game/utils';
+	import { SYMBOL_SIZE } from '../game/constants';
 	import { ANIMATION_CONFIG, prefersReducedMotion } from '../game/animationConfig';
+	import { getHaloTexture } from '../game/lightTextures';
+	import { buildWinPath, type WinPath } from '../game/winPath';
 
 	const context = getContext();
-	// dev only: window.__winline([{reel:0,row:1},{reel:1,row:2},{reel:2,row:3}]) to inspect the line
-	if (import.meta.env.DEV) (window as any).__winline = (p: Position[]) => (context.stateGame.winLine = p);
-	const cfg = ANIMATION_CONFIG.winLine;
-
-	type Point = { x: number; y: number };
-
-	// The line on screen lags stateGame.winLine by a short fade: the old line
-	// fades out before the next one is drawn on, and the last one fades away
-	// instead of vanishing on a hard cut.
+	const DRAW_MS = ANIMATION_CONFIG.winLine.drawMs + 120; // unroll time
 	const FADE_MS = 160;
+	const halo = getHaloTexture();
+
+	// dev only: window.__winline([{reel:0,row:1},{reel:1,row:2},{reel:2,row:3}]) to inspect the line
+	if (import.meta.env.DEV)
+		(window as any).__winline = (p: Position[], amount = 150, lineIndex = 4, multiplier = 1) => {
+			context.stateGame.winLineData = p.length ? { lineIndex, amount, multiplier } : null;
+			context.stateGame.winLine = p;
+		};
+	// dev only: window.__winall([[...],[...]], 400) shows the multi-line summary
+	if (import.meta.env.DEV)
+		(window as any).__winall = (lines: Position[][], total = 400) => {
+			context.stateGame.winAllLines = lines;
+			context.stateGame.winBanner = lines.length ? total : 0;
+		};
+
 	let shown = $state<Position[]>([]);
 	const fade = new Tween(1, { easing: cubicOut });
 	let swapToken = 0;
+	let shownAt = $state(0);
 	$effect(() => {
 		const next = [...context.stateGame.winLine];
 		const token = ++swapToken;
 		const reduced = prefersReducedMotion();
 		if (!untrack(() => shown.length) || reduced) {
 			shown = next;
+			shownAt = performance.now();
 			fade.set(1, { duration: 0 });
 			return;
 		}
 		fade.set(0, { duration: FADE_MS }).then(() => {
 			if (token !== swapToken) return;
 			shown = next;
+			shownAt = performance.now();
 			fade.set(1, { duration: 0 });
 		});
 	});
 
-	// Reel symbols are padded with one hidden row on top (reelY rests at -SYMBOL_SIZE).
-	const nodes = $derived(
-		[...shown]
-			.sort((a, b) => a.reel - b.reel)
-			.map((position) => ({ x: getSymbolX(position.reel), y: (position.row - 0.5) * SYMBOL_SIZE })),
-	);
+	const line = $derived(buildWinPath(shown));
+	const allLines = $derived(context.stateGame.winAllLines.map((p) => buildWinPath(p)).filter(Boolean) as WinPath[]);
 
-	// Corner points, then each inner corner replaced by a short quadratic arc.
-	const CORNER = SYMBOL_SIZE * 0.22;
-	const STEPS = 10;
-	const path = $derived.by(() => {
-		if (!nodes.length) return [] as Point[];
-		const corners: Point[] = [
-			{ x: nodes[0].x - REEL_PITCH * 0.5, y: nodes[0].y },
-			...nodes,
-			{ x: nodes[nodes.length - 1].x + REEL_PITCH * 0.5, y: nodes[nodes.length - 1].y },
-		];
-		const out: Point[] = [corners[0]];
-		for (let i = 1; i < corners.length - 1; i++) {
-			const [a, b, c] = [corners[i - 1], corners[i], corners[i + 1]];
-			const toward = (p: Point, q: Point, d: number) => {
-				const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
-				const k = Math.min(d, len / 2) / len;
-				return { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k };
-			};
-			const p0 = toward(b, a, CORNER);
-			const p2 = toward(b, c, CORNER);
-			for (let s = 0; s <= STEPS; s++) {
-				const t = s / STEPS;
-				const u = 1 - t;
-				out.push({ x: u * u * p0.x + 2 * u * t * b.x + t * t * p2.x, y: u * u * p0.y + 2 * u * t * b.y + t * t * p2.y });
-			}
-		}
-		out.push(corners[corners.length - 1]);
-		return out;
-	});
-
-	const segLengths = $derived(path.slice(1).map((p, i) => Math.hypot(p.x - path[i].x, p.y - path[i].y)));
-	const totalLength = $derived(segLengths.reduce((s, l) => s + l, 0));
-
-	// point at distance d along the path
-	const pointAt = (d: number): Point => {
-		let rest = Math.max(0, d);
-		for (let i = 0; i < segLengths.length; i++) {
-			if (rest <= segLengths[i]) {
-				const k = segLengths[i] ? rest / segLengths[i] : 0;
-				return { x: path[i].x + (path[i + 1].x - path[i].x) * k, y: path[i].y + (path[i + 1].y - path[i].y) * k };
-			}
-			rest -= segLengths[i];
-		}
-		return path[path.length - 1];
-	};
-
-	const progress = new Tween(0, { easing: cubicOut });
-	let shownAt = 0;
-	$effect(() => {
-		if (!path.length) return;
-		progress.set(0, { duration: 0 });
-		progress.set(1, { duration: prefersReducedMotion() ? 0 : cfg.drawMs });
-		shownAt = performance.now();
-	});
-
-	let time = $state(0);
+	let now = $state(performance.now());
 	onMount(() => {
-		if (prefersReducedMotion()) return;
-		let frame = 0;
-		const tick = (now: number) => {
-			time = now / 1000;
+		let frame = requestAnimationFrame(function tick(t) {
+			now = t;
 			frame = requestAnimationFrame(tick);
-		};
-		frame = requestAnimationFrame(tick);
+		});
 		return () => cancelAnimationFrame(frame);
 	});
+	const elapsed = $derived(prefersReducedMotion() ? 1e6 : now - shownAt);
+	const progress = $derived(Math.min(1, elapsed / DRAW_MS));
+	const ease = (u: number) => 1 - (1 - u) ** 3;
 
-	const BULB_GAP = SYMBOL_SIZE * 0.18;
-	const BULB_R = SYMBOL_SIZE * 0.034;
-	const CHASE_HZ = 7; // marquee steps per second
+	const STRIP = SYMBOL_SIZE * 0.2; // film width
+	const HOLE_GAP = SYMBOL_SIZE * 0.085;
 
-	const draw = (g: import('pixi.js').Graphics) => {
-		if (path.length < 2) return;
-		const reached = totalLength * progress.current;
-		const since = (performance.now() - shownAt) / 1000;
-		const drawS = Math.max(0.001, cfg.drawMs / 1000);
-
-		// thin wire along the drawn part
-		const visible: Point[] = [path[0]];
-		let remaining = reached;
-		for (let i = 1; i < path.length && remaining > 0; i++) {
-			const step = Math.min(1, remaining / (segLengths[i - 1] || 1));
-			const from = path[i - 1];
-			visible.push({ x: from.x + (path[i].x - from.x) * step, y: from.y + (path[i].y - from.y) * step });
-			remaining -= segLengths[i - 1];
+	const drawStrip = (g: import('pixi.js').Graphics, wp: WinPath, reached: number, width: number, alpha: number, lightAt: number | null) => {
+		if (reached <= 0.5) return;
+		const steps = Math.max(2, Math.ceil(reached / 4));
+		const pts = Array.from({ length: steps + 1 }, (_, i) => wp.pointAt((reached * i) / steps));
+		const trace = (w: number, color: number, a: number) => {
+			g.moveTo(pts[0].x, pts[0].y);
+			for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+			g.stroke({ width: w, color, alpha: a * alpha, cap: 'butt', join: 'round' });
+		};
+		trace(width + 6, 0x000000, 0.55); // drop shadow
+		trace(width + 2, 0x8f8a7f, 0.95); // silver film edge
+		trace(width - 2, 0x141310, 0.98); // celluloid
+		trace(width * 0.42, 0x2a2823, 1); // frame window (slightly lighter)
+		// sprocket holes on both edges
+		const off = width * 0.34;
+		const hw = width * 0.09;
+		for (let d = HOLE_GAP * 0.5; d < reached; d += HOLE_GAP) {
+			const p = wp.pointAt(d);
+			const t = wp.tangentAt(d);
+			const n = { x: -t.y, y: t.x };
+			for (const side of [-1, 1]) {
+				const cx = p.x + n.x * off * side;
+				const cy = p.y + n.y * off * side;
+				g.poly([
+					cx - t.x * hw - n.x * hw * 0.8, cy - t.y * hw - n.y * hw * 0.8,
+					cx + t.x * hw - n.x * hw * 0.8, cy + t.y * hw - n.y * hw * 0.8,
+					cx + t.x * hw + n.x * hw * 0.8, cy + t.y * hw + n.y * hw * 0.8,
+					cx - t.x * hw + n.x * hw * 0.8, cy - t.y * hw + n.y * hw * 0.8,
+				]).fill({ color: 0xd9d3c4, alpha: 0.85 * alpha });
+			}
 		}
-		g.moveTo(visible[0].x, visible[0].y);
-		visible.slice(1).forEach((point) => g.lineTo(point.x, point.y));
-		g.stroke({ width: 4, color: 0x0d0d0d, alpha: 0.75, cap: 'round', join: 'round' });
-		g.moveTo(visible[0].x, visible[0].y);
-		visible.slice(1).forEach((point) => g.lineTo(point.x, point.y));
-		g.stroke({ width: 1.5, color: 0x8a857b, alpha: 0.9, cap: 'round', join: 'round' });
-
-		const count = Math.floor(totalLength / BULB_GAP);
-		const gap = totalLength / Math.max(1, count);
-		const step = Math.floor(time * CHASE_HZ);
-		for (let k = 0; k <= count; k++) {
-			const d = k * gap;
-			if (d > reached + 0.5) break;
-			const p = pointAt(d);
-			// switched on when the drawing passes it: a short flash, then settles
-			const onAt = (d / Math.max(1, totalLength)) * drawS;
-			const age = since - onAt;
-			const flash = age < 0 ? 0 : Math.max(0, 1 - age / 0.25);
-			const chase = (k + step) % 3 === 0 ? 1 : 0.55;
-			const glow = Math.min(1, chase + flash * 0.6);
-			// brass socket
-			g.circle(p.x, p.y, BULB_R * 1.55).fill({ color: 0x1a1814, alpha: 0.95 });
-			g.circle(p.x, p.y, BULB_R * 1.55).stroke({ width: 1.2, color: 0x9a958a, alpha: 0.9 });
-			// halo + bulb
-			g.circle(p.x, p.y, BULB_R * (2.6 + flash * 1.4)).fill({ color: 0xfff6dc, alpha: 0.1 * glow + 0.12 * flash });
-			g.circle(p.x, p.y, BULB_R).fill({ color: glow > 0.9 ? 0xfffbea : 0xd8d1bf, alpha: 0.65 + 0.35 * glow });
-			g.circle(p.x - BULB_R * 0.3, p.y - BULB_R * 0.3, BULB_R * 0.35).fill({ color: 0xffffff, alpha: 0.6 * glow });
+		// projector light running through the frame window
+		if (lightAt !== null) {
+			for (let k = 0; k < 14; k++) {
+				const d = lightAt - k * 3.2;
+				if (d < 0 || d > reached) continue;
+				const p = wp.pointAt(d);
+				const a = (1 - k / 14) ** 1.6;
+				g.circle(p.x, p.y, width * (0.55 - k * 0.012)).fill({ color: 0xfff6dc, alpha: 0.12 * a * alpha });
+				g.circle(p.x, p.y, width * 0.2).fill({ color: 0xfffbea, alpha: 0.55 * a * alpha });
+			}
 		}
 	};
+
+	const draw = (g: import('pixi.js').Graphics) => {
+		// all lines at once (multi-line summary): thinner strips, no light
+		for (const wp of allLines) drawStrip(g, wp, wp.total, STRIP * 0.7, 0.9, null);
+		if (!line) return;
+		const reached = line.total * ease(progress);
+		// after unrolling the light loops along the strip every ~0.9 s
+		const loop = progress < 1 ? reached : ((elapsed - DRAW_MS) / 900) % 1 * line.total;
+		drawStrip(g, line, reached, STRIP, 1, loop);
+	};
+
+	// light pools under the winning cells, lit when the light reaches them
+	const pools = $derived.by(() => {
+		if (!line) return [] as { x: number; y: number; a: number }[];
+		const reached = line.total * ease(progress);
+		return line.nodes.map((n, i) => {
+			const since = reached >= line.nodeAt[i] ? 1 : 0;
+			return { x: n.x, y: n.y, a: since };
+		});
+	});
+	const breathe = $derived(0.85 + Math.sin(now / 260) * 0.15);
 </script>
 
-{#if path.length}
+{#if line || allLines.length}
 	<Container alpha={fade.current}>
+		{#each pools as p, i (i)}
+			<BaseSprite
+				texture={halo}
+				anchor={0.5}
+				x={p.x}
+				y={p.y}
+				width={SYMBOL_SIZE * 1.55}
+				height={SYMBOL_SIZE * 1.55}
+				alpha={p.a * 0.55 * breathe}
+				blendMode="add"
+			/>
+		{/each}
 		<Graphics draw={(g) => draw(g)} />
 	</Container>
 {/if}

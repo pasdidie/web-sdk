@@ -22,6 +22,7 @@
 	import WinLine from './WinLine.svelte';
 	import StickyWilds from './StickyWilds.svelte';
 	import HoldAndWin from './HoldAndWin.svelte';
+	import WinLineOverlay from './WinLineOverlay.svelte';
 
 	const context = getContext();
 
@@ -73,6 +74,7 @@
 			<WinLine />
 			<BoardBase />
 			<StickyWilds />
+			<WinLineOverlay />
 			<HoldAndWin />
 		</BoardContainer>
 	</BoardContext>

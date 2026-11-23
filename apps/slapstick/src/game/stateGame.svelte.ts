@@ -88,6 +88,13 @@ export const stateGame = $state({
 	winSpotlight: false,
 	// payline currently shown (WinLine.svelte), empty when none
 	winLine: [] as Position[],
+	// line win details for the shown payline (WinLineOverlay.svelte): line
+	// number, its win (book amount, x100 bet multiples) and wild multiplier
+	winLineData: null as null | { lineIndex: number; amount: number; multiplier: number },
+	// multi-line wins: every winning line flashes together first, with the
+	// spin's total on an intertitle plaque
+	winAllLines: [] as Position[][],
+	winBanner: 0,
 	// v3 Silver Reels round on screen (HoldAndWin.svelte)
 	holdActive: false,
 	// Premiere free spins: locked Wilds drawn above the reels (StickyWilds.svelte)

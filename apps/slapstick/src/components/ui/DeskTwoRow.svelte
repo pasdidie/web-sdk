@@ -15,6 +15,7 @@
 	import { Container, Rectangle } from 'pixi-svelte';
 	import { getContext } from 'components-ui-pixi/src/context';
 	import UiConsole from 'components-ui-pixi/src/components/UiConsole.svelte';
+	import ConsoleMarquee from './ConsoleMarquee.svelte';
 	import type { LayoutUiProps } from 'components-ui-pixi/src/types';
 
 	import BuyBonusSign from './BuyBonusSign.svelte';
@@ -45,6 +46,7 @@
 	     ~240 px); the plates run past the stage edges so the caps stay mostly off
 	     screen on phones and the buttons sit on the plain channel -->
 	<UiConsole x={X(-80)} y={yA - 105 * props.K} width={1240 * props.K} height={210 * props.K} />
+	<ConsoleMarquee x={X(60)} y={yA - 98 * props.K} width={960 * props.K} gap={26 * props.K} r={3.4 * props.K} />
 	<UiConsole x={X(-80)} y={yB - 95 * props.K} width={1240 * props.K} height={190 * props.K} />
 
 	<!-- the win, on its plaque above the desk -->

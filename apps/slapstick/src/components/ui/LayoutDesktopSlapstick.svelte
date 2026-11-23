@@ -21,6 +21,7 @@
 	import type { LayoutUiProps } from 'components-ui-pixi/src/types';
 
 	import BuyBonusSign from './BuyBonusSign.svelte';
+	import ConsoleMarquee from './ConsoleMarquee.svelte';
 
 	const props: LayoutUiProps = $props();
 	const context = getContext();
@@ -44,6 +45,7 @@
 <MainContainer standard alignVertical="bottom">
 	<Container y={context.stateLayoutDerived.mainLayoutStandard().height - H - 18}>
 		<UiConsole x={30} y={-10} width={W - 60} height={H + 20} />
+		<ConsoleMarquee x={150} y={-4} width={W - 300} />
 
 
 		<!-- left wing: menu · BUY BONUS sign · balance -->
@@ -61,7 +63,8 @@
 		<Container x={800} y={MID} scale={BTN}>
 			{@render props.buttonAutoSpin({ anchor: 0.5 })}
 		</Container>
-		<Container x={960} y={MID} scale={0.84}>
+		<!-- the hero: bigger than the desk, it rises above the rim -->
+		<Container x={960} y={MID - 14} scale={1.0}>
 			{@render props.buttonBet({ anchor: 0.5 })}
 		</Container>
 		<Container x={1120} y={MID} scale={BTN}>

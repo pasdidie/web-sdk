@@ -21,6 +21,11 @@ type UiSkin = {
 	// UiLabel: texture of the balance / win / bet panels (default base_ticker).
 	labelKey?: string;
 	labelRatio?: number;
+	// UiButton: a full button artwork per icon (shape + symbol), drawn instead of
+	// the round plate + icon, with hover / press / disabled / active states
+	buttonKeys?: Partial<Record<ButtonIcon, string>>;
+	// ButtonBet: a three-layer spin button (static rim, turning reel, static hub)
+	spinLayers?: { rim: string; reel: string; hub: string };
 	// UIDefault: a game's own layout component per layout type (opt-in)
 	layouts?: Partial<Record<'desktop' | 'portrait' | 'landscape' | 'tablet', Component<LayoutUiProps>>>;
 };

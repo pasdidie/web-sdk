@@ -73,11 +73,22 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_small' });
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'winSmall' });
 		stateGame.winSpotlight = true;
+		// several lines: all of them flash together with the spin's line total
+		// on an intertitle plaque, then each line plays on its own
+		if (bookEvent.wins.length > 1) {
+			stateGame.winAllLines = bookEvent.wins.map((w) => w.positions);
+			stateGame.winBanner = bookEvent.totalWin;
+			await new Promise((r) => setTimeout(r, stateBet.isTurbo ? 450 : 900));
+			stateGame.winAllLines = [];
+			stateGame.winBanner = 0;
+		}
 		await sequence(bookEvent.wins, async (win) => {
+			stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount: win.win, multiplier: win.meta.multiplier };
 			stateGame.winLine = win.positions;
 			await animateSymbols({ positions: win.positions });
 		});
 		stateGame.winLine = [];
+		stateGame.winLineData = null;
 		stateGame.winSpotlight = false;
 	},
 	setTotalWin: async (bookEvent: BookEventOfType<'setTotalWin'>) => {

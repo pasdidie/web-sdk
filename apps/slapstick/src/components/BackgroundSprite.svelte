@@ -7,7 +7,9 @@
 	 */
 	import { Tween } from 'svelte/motion';
 	import { sineInOut } from 'svelte/easing';
-	import { Rectangle, Sprite } from 'pixi-svelte';
+	import { Rectangle } from 'pixi-svelte';
+	import BackdropMesh from './BackdropMesh.svelte';
+	import StageLife from './StageLife.svelte';
 	import { FadeContainer } from 'components-pixi';
 	import { SECOND } from 'constants-shared/time';
 
@@ -51,6 +53,31 @@
 	const baseKey = $derived(portrait ? 'bg_theatre_portrait' : 'bg_theatre');
 	const baseSize = $derived(cover(portrait ? PORTRAIT_RATIO : LANDSCAPE_RATIO));
 	const freeSize = $derived(cover(LANDSCAPE_RATIO));
+
+	// curtain regions (art px) that breathe in BackdropMesh, per painting
+	const CURTAINS = {
+		base: [
+			{ x0: 55, y0: 15, x1: 292, y1: 612, rodY: 20, amp: 4, phase: 0 },
+			{ x0: 1084, y0: 15, x1: 1321, y1: 612, rodY: 20, amp: 4, phase: 1.7 },
+		],
+		free: [
+			{ x0: 112, y0: 225, x1: 338, y1: 690, rodY: 230, amp: 4, phase: 0.4 },
+			{ x0: 1038, y0: 225, x1: 1264, y1: 690, rodY: 230, amp: 4, phase: 2.1 },
+			{ x0: 250, y0: 85, x1: 1126, y1: 262, rodY: 90, amp: 2, phase: 0.9 },
+		],
+		portrait: [
+			{ x0: 0, y0: 0, x1: 132, y1: 1180, rodY: 0, amp: 4, phase: 0 },
+			{ x0: 636, y0: 0, x1: 768, y1: 1180, rodY: 0, amp: 4, phase: 1.7 },
+		],
+	};
+	const rectOf = (size: { width: number; height: number }, artW: number, artH: number) => ({
+		x: canvas.width / 2 - size.width / 2,
+		y: canvas.height / 2 - size.height / 2,
+		w: size.width,
+		h: size.height,
+		artW,
+		artH,
+	});
 </script>
 
 <Rectangle {...canvas} backgroundColor={0x0d0d0d} zIndex={-3} />
@@ -58,24 +85,23 @@
 <!-- textures arrive with the main bundle: no sprite before that (no console noise) -->
 {#if context.stateApp.loaded}
 <FadeContainer show={showBase} duration={SECOND} zIndex={-2}>
-	<Sprite
-		key={baseKey}
-		anchor={0.5}
-		x={canvas.width / 2}
-		y={canvas.height / 2}
-		width={baseSize.width * zoom.current}
-		height={baseSize.height * zoom.current}
-	/>
+	{#key baseKey}
+		<BackdropMesh
+			key={baseKey}
+			x={canvas.width / 2}
+			y={canvas.height / 2}
+			width={baseSize.width}
+			height={baseSize.height}
+			artW={portrait ? 768 : 1376}
+			artH={portrait ? 1376 : 768}
+			regions={portrait ? CURTAINS.portrait : CURTAINS.base}
+		/>
+		<StageLife theatre={portrait ? 'portrait' : 'base'} rect={rectOf(baseSize, portrait ? 768 : 1376, portrait ? 1376 : 768)} />
+	{/key}
 </FadeContainer>
 
 <FadeContainer show={showFree} duration={SECOND} zIndex={-1}>
-	<Sprite
-		key="bg_free"
-		anchor={0.5}
-		x={canvas.width / 2}
-		y={canvas.height / 2}
-		width={freeSize.width * zoom.current}
-		height={freeSize.height * zoom.current}
-	/>
+	<BackdropMesh key="bg_free" x={canvas.width / 2} y={canvas.height / 2} width={freeSize.width} height={freeSize.height} artW={1376} artH={768} regions={CURTAINS.free} />
+	<StageLife theatre="free" rect={rectOf(freeSize, 1376, 768)} />
 </FadeContainer>
 {/if}

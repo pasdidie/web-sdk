@@ -326,6 +326,8 @@ export default {
 	sticky_frame_thin: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sticky_frame_thin.png', import.meta.url).href },
 	fx_confetti: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/fx_confetti.png', import.meta.url).href },
 	fx_particle: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/fx_confetti.png', import.meta.url).href },
+	// living theatre (StageLife.svelte): engraved marquee bulb (Gemini, tools/assets/build_stage_bulb)
+	stage_bulb: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bulb.png', import.meta.url).href },
 	bg_theatre: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/bg_theatre.png', import.meta.url).href },
 	bg_theatre_portrait: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/bg_theatre_portrait.png', import.meta.url).href },
 	bg_free: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/bg_free.png', import.meta.url).href },
@@ -337,6 +339,18 @@ export default {
 	buyBonus: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_button_buybonus.png', import.meta.url).href },
 	base_ticker: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_ticker_panel.png', import.meta.url).href },
 	// UI v3 skin (setUiSkin in Game.svelte): console plate, spinning reel, ticket labels, engraved icons
+	// bet bar v4 (tools/assets/build_ui_buttons.py): Gemini button set + three-layer spin
+	ui4_btn_menu: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v4/btn_menu.png', import.meta.url).href },
+	ui4_btn_autoSpin: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v4/btn_autoSpin.png', import.meta.url).href },
+	ui4_btn_turbo: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v4/btn_turbo.png', import.meta.url).href },
+	ui4_btn_minus: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v4/btn_minus.png', import.meta.url).href },
+	ui4_btn_plus: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v4/btn_plus.png', import.meta.url).href },
+	ui4_btn_sound: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v4/btn_sound.png', import.meta.url).href },
+	ui4_btn_info: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v4/btn_info.png', import.meta.url).href },
+	ui4_btn_settings: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v4/btn_settings.png', import.meta.url).href },
+	ui4_spin_rim: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v4/spin_rim.png', import.meta.url).href },
+	ui4_spin_reel: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v4/spin_reel.png', import.meta.url).href },
+	ui4_spin_hub: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v4/spin_hub.png', import.meta.url).href },
 	ui_console: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_console.png', import.meta.url).href },
 	ui_reel: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_reel.png', import.meta.url).href },
 	ui_ticket: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_ticket.png', import.meta.url).href },

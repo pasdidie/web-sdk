@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Container, Sprite, Text } from 'pixi-svelte';
+	import { Container, Graphics, Sprite, Text } from 'pixi-svelte';
 	import { Button, type ButtonProps } from 'components-pixi';
 	import { OnHotkey } from 'components-shared';
 	import { stateBetDerived } from 'state-shared';
@@ -23,7 +23,7 @@
 	const playing = $derived(!context.stateXstateDerived.isIdle());
 	let reelAngle = $state(0);
 	onMount(() => {
-		if (!skin.spinReelKey) return;
+		if (!skin.spinReelKey && !skin.spinLayers) return;
 		let speed = 0;
 		let last = performance.now();
 		let frame = requestAnimationFrame(function tick(now) {
@@ -43,7 +43,35 @@
 		<OnHotkey hotkey="Space" {disabled} {onpress} />
 		<Button {...props} {sizes} {onpress} {disabled}>
 			{#snippet children({ center, hovered, pressed })}
-				{#if skin.spinReelKey}
+				{#if skin.spinLayers}
+					{@const isSpin = ['spin_default', 'spin_disabled'].includes(key)}
+					{@const dimmed = disabled || ['spin_disabled', 'stop_disabled'].includes(key)}
+					{@const D = sizes.width * 1.35}
+					<!-- three layers: only the reel turns; while a bet plays the rim's bulb
+					     ring glows and a soft halo breathes around the button -->
+					<Container {...center} y={center.y + (pressed ? 3 : 0)} scale={pressed ? 0.94 : hovered && !dimmed ? 1.04 : 1}>
+						<Graphics
+							draw={(g) => {
+								const pulse = 0.5 + 0.5 * Math.sin(reelAngle * 3);
+								if (playing) {
+									g.circle(0, 0, D * 0.52).fill({ color: 0xfff6dc, alpha: 0.1 + 0.08 * pulse });
+									g.circle(0, 0, D * 0.36).stroke({ width: D * 0.03, color: 0xfffbea, alpha: 0.35 + 0.35 * pulse });
+								} else if (hovered && !dimmed) {
+									g.circle(0, 0, D * 0.5).fill({ color: 0xfff6dc, alpha: 0.1 });
+								}
+							}}
+						/>
+						<Sprite anchor={0.5} key={skin.spinLayers.rim} width={D} height={D} tint={dimmed ? 0x8a8a8a : 0xffffff} />
+						<Container rotation={reelAngle}>
+							<Sprite anchor={0.5} key={skin.spinLayers.reel} width={D} height={D} tint={dimmed ? 0x8a8a8a : 0xffffff} />
+						</Container>
+						<Sprite anchor={0.5} key={skin.spinLayers.hub} width={D} height={D} tint={dimmed ? 0x8a8a8a : 0xffffff} />
+						{#if !isSpin}
+							<Graphics draw={(g) => g.circle(0, 0, D * 0.135).fill({ color: 0x0b0b0a })} />
+							<Text anchor={0.5} text={i18nDerived.stop()} style={metalTextStyle(UI_BASE_FONT_SIZE * 0.36, { fontWeight: '600' })} />
+						{/if}
+					</Container>
+				{:else if skin.spinReelKey}
 					{@const isSpin = ['spin_default', 'spin_disabled'].includes(key)}
 					{@const dimmed = disabled || ['spin_disabled', 'stop_disabled'].includes(key)}
 					<Container {...center} scale={pressed ? 0.94 : hovered ? 1.04 : 1}>
