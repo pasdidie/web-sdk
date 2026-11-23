@@ -14,6 +14,7 @@
 	import { SYMBOL_SIZE } from '../game/constants';
 	import { ANIMATION_CONFIG, prefersReducedMotion } from '../game/animationConfig';
 	import { getHaloTexture } from '../game/lightTextures';
+	import SymbolParts, { PART_SYMBOLS } from './SymbolParts.svelte';
 
 	type Props = {
 		x?: number;
@@ -72,8 +73,10 @@
 	// Then a slow breath (one cycle per loopDurationMs * 2).
 	const breath = $derived((1 - Math.cos((t * 1000 * Math.PI) / cfg.loopDurationMs)) / 2);
 
-	const bodyScale = $derived(1 + (cfg.scaleTo - 1) * (0.6 * entry + 0.4 * breath) * exit);
-	const bodyRotation = $derived(Math.sin((t * 1000 * Math.PI) / cfg.loopDurationMs) * 0.03 * Math.min(1, t * 3) * exit);
+	// symbols with their own gesture (SymbolParts) only get a soft pop, no rock
+	const hasParts = $derived(PART_SYMBOLS.has(props.assetKey));
+	const bodyScale = $derived(1 + (cfg.scaleTo - 1) * (0.6 * entry + 0.4 * breath) * exit * (hasParts ? 0.5 : 1));
+	const bodyRotation = $derived(hasParts ? 0 : Math.sin((t * 1000 * Math.PI) / cfg.loopDurationMs) * 0.03 * Math.min(1, t * 3) * exit);
 	const haloAlpha = $derived(Math.min(1, t * 4) * (0.35 + breath * 0.25) * exit);
 	const haloScale = $derived(1.2 + breath * 0.12);
 </script>
@@ -88,6 +91,10 @@
 		blendMode="add"
 	/>
 	<Container scale={bodyScale} rotation={bodyRotation}>
-		<Sprite anchor={0.5} key={props.assetKey} {width} {height} />
+		{#if hasParts}
+			<SymbolParts assetKey={props.assetKey} {width} {height} t={props.loop ? t % 1.6 : t} {exit} />
+		{:else}
+			<Sprite anchor={0.5} key={props.assetKey} {width} {height} />
+		{/if}
 	</Container>
 </Container>

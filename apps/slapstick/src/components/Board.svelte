@@ -25,6 +25,18 @@
 
 	const context = getContext();
 
+	// dev only: window.__symwin('H2') fills the screen with a symbol and plays its win
+	if (import.meta.env.DEV)
+		(window as any).__symwin = (name: string) => {
+			context.stateGame.board.forEach((reel) =>
+				reel.reelState.symbols.forEach((sym, row) => {
+					if (row < 1 || row > 3) return;
+					sym.rawSymbol = name === 'W' ? { name: 'W', wild: true } : { name } as any;
+					sym.symbolState = 'win';
+				}),
+			);
+		};
+
 	let show = $state(true);
 
 	context.eventEmitter.subscribeOnMount({

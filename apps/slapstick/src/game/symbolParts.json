@@ -1,0 +1,90 @@
+{
+ "L1": {
+  "base": "part_L1_base",
+  "spins": [
+   {
+    "key": "part_L1_spin0",
+    "light": "part_L1_light0",
+    "c": [
+     275,
+     256
+    ],
+    "size": 404,
+    "sx": 0.8333
+   }
+  ],
+  "over": "part_L1_over"
+ },
+ "S_body": {
+  "base": "part_S_body_base",
+  "spins": [
+   {
+    "key": "part_S_body_spin0",
+    "light": "part_S_body_light0",
+    "c": [
+     263.5,
+     94.5
+    ],
+    "size": 128,
+    "sx": 1.0
+   },
+   {
+    "key": "part_S_body_spin1",
+    "light": "part_S_body_light1",
+    "c": [
+     394.0,
+     88.0
+    ],
+    "size": 120,
+    "sx": 1.0
+   }
+  ]
+ },
+ "H2": {
+  "base": "part_H2_base",
+  "hinge": {
+   "key": "part_H2_stick",
+   "pivot": [
+    100,
+    148
+   ],
+   "close": 0.23
+  }
+ },
+ "L2": {
+  "kernels": [
+   {
+    "key": "part_L2_k0",
+    "c": [
+     102,
+     80
+    ],
+    "size": 48
+   },
+   {
+    "key": "part_L2_k1",
+    "c": [
+     240,
+     50
+    ],
+    "size": 48
+   },
+   {
+    "key": "part_L2_k2",
+    "c": [
+     300,
+     62
+    ],
+    "size": 48
+   },
+   {
+    "key": "part_L2_k3",
+    "c": [
+     390,
+     52
+    ],
+    "size": 48
+   }
+  ]
+ }
+}

@@ -15,6 +15,7 @@
 	import { SYMBOL_SIZE } from '../game/constants';
 	import { ANIMATION_CONFIG, prefersReducedMotion } from '../game/animationConfig';
 	import { getBeamTexture, getHaloTexture } from '../game/lightTextures';
+	import SymbolParts from './SymbolParts.svelte';
 
 	type Mode = 'idle' | 'land' | 'win';
 
@@ -106,6 +107,11 @@
 	const rattle = $derived(props.motion === 'projector' && winning ? Math.sin(t * 46) * 0.035 : 0);
 	const rattleY = $derived(props.motion === 'projector' && winning ? Math.sin(t * 61) * height * 0.012 : 0);
 	const bodyScale = $derived(landScale.current * (1 + winWave * (winCfg.scaleTo - 1)));
+	// Wild: the top hat spins once on its brim mid-hop (y-axis turn, cos scale)
+	const winU = $derived(winning ? Math.min(1, (t * 1000) / WIN_CYCLE_MS) : 0);
+	const brimSpin = $derived(props.motion === 'hat' && winning ? Math.cos(Math.PI * 2 * (1 - (1 - winU) ** 3)) : 1);
+	// Scatter: the projector's spoked reels turn (SymbolParts)
+	const projectorParts = $derived(props.bodyKey === 'sym_S_body');
 </script>
 
 <Container x={props.x} y={props.y}>
@@ -129,7 +135,11 @@
 			blendMode="add"
 		/>
 	{/if}
-	<Container y={hatY + rattleY} rotation={hatRotation + rattle} scale={bodyScale}>
-		<Sprite anchor={0.5} key={props.bodyKey} {width} {height} />
+	<Container y={hatY + rattleY} rotation={hatRotation + rattle} scale={{ x: bodyScale * brimSpin, y: bodyScale }}>
+		{#if projectorParts}
+			<SymbolParts assetKey={props.bodyKey} {width} {height} t={winning ? t : 0} exit={1} />
+		{:else}
+			<Sprite anchor={0.5} key={props.bodyKey} {width} {height} />
+		{/if}
 	</Container>
 </Container>
