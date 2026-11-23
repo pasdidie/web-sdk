@@ -572,23 +572,26 @@ export class BoardView {
 			g.width = C * (1.3 + 0.15 * this.anticStep);
 			g.alpha = lvl * (0.7 + 0.3 * Math.sin(k * Math.PI * 9) ** 2);
 			g.height = BOARD_H * (1.15 + 0.12 * Math.sin(k * Math.PI * 3));
-			core.alpha = lvl * (0.55 + 0.35 * Math.sin(k * Math.PI * 13) ** 2) * Math.min(1, p.t / 120);
-			core.tint = 0xffffff;
-			core.width = C * (0.42 + 0.12 * Math.sin(k * Math.PI * 5) ** 2);
+			// soft bioluminescent column (no hard white beam: it read as a laser)
+			core.alpha = lvl * (0.18 + 0.1 * Math.sin(k * Math.PI * 4) ** 2) * Math.min(1, p.t / 200);
+			core.tint = tint;
+			core.width = C * (0.9 + 0.1 * Math.sin(k * Math.PI * 3) ** 2);
 			const chance = 0.5 + 0.25 * this.anticStep;
-			if (Math.random() < chance)
+			if (Math.random() < chance * 0.6)
+				// bubbles rising up the column (no fast sparks)
 				this.particles.spawn({
-					texture: fx.spark(),
+					texture: fx.bubble(),
 					x: cellX(r),
 					y: BOARD_H,
-					spreadX: C * 0.45,
-					count: this.anticStep >= 3 ? 2 : 1,
+					spreadX: C * 0.4,
+					count: 1,
 					angle: -Math.PI / 2,
-					cone: 0.3,
-					speed: [300, 620],
-					life: [500, 900],
-					size: [8, 20],
-					tint: [tint, COLORS.white],
+					cone: 0.25,
+					speed: [110, 220],
+					life: [900, 1500],
+					size: [8, 18],
+					alpha: 0.7,
+					blend: 'normal',
 				});
 		} else {
 			g.alpha = waiting ? 0 : 0.1 * b;
@@ -626,8 +629,8 @@ export class BoardView {
 			// the column collapses into a white flash on the landed reel; the reel stays lit until undimmed
 			const core = this.columnCores[r];
 			anim.tween({ duration: 320, ease: ease.outCubic }, (t) => {
-				core.alpha = 0.9 * (1 - t);
-				core.width = C * (0.5 + 0.9 * t);
+				core.alpha = 0.35 * (1 - t);
+				core.width = C * (0.9 + 0.6 * t);
 			});
 			// the reel just landed joins the 'settled' side: dim it unless it brought a scatter
 			for (const s of m.incoming) if (s.raw.name !== 'S') s.setDim(true);

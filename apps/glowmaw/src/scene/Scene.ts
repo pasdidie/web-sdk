@@ -589,24 +589,57 @@ export class Scene {
 		ghost.destroy({ children: true });
 	}
 
+	/**
+	 * A wisp of bioluminescence drifting from `from` to `to` on a curve, trailing glow motes and bubbles
+	 * (no straight beam: hard light lines read as lasers, off-theme for the abyss).
+	 */
 	private async beam(from: PIXI.PointData, to: PIXI.PointData, tint: number, ms: number) {
-		const s = new PIXI.Sprite(fx.streak());
-		s.anchor.set(0.5, 1);
-		s.blendMode = 'add';
-		s.tint = tint;
-		s.position.copyFrom(from);
+		const halo = new PIXI.Sprite(fx.glow());
+		const core = new PIXI.Sprite(fx.glow());
+		for (const s of [halo, core]) {
+			s.anchor.set(0.5);
+			s.blendMode = 'add';
+			this.flyLayer.addChild(s);
+		}
+		halo.tint = tint;
+		core.tint = 0xffffff;
+		const k = this.k;
+		const side = Math.random() < 0.5 ? -1 : 1;
+		const mx = (from.x + to.x) / 2;
+		const my = (from.y + to.y) / 2;
 		const dx = to.x - from.x;
 		const dy = to.y - from.y;
-		const len = Math.hypot(dx, dy);
-		s.rotation = Math.atan2(dy, dx) + Math.PI / 2;
-		this.flyLayer.addChild(s);
-		await anim.tween({ duration: ms, ease: ease.outCubic }, (t) => {
-			s.height = len * t;
-			s.width = 40 * this.k;
+		const len = Math.hypot(dx, dy) || 1;
+		// control point off the straight line: a soft arc
+		const ctrl = { x: mx - (dy / len) * len * 0.28 * side, y: my + (dx / len) * len * 0.28 * side - 40 * k };
+		const dur = ms * 1.6;
+		await anim.tween({ duration: dur, ease: ease.inOutQuad }, (t) => {
+			const a = (1 - t) * (1 - t);
+			const b2 = 2 * (1 - t) * t;
+			const c = t * t;
+			const x = a * from.x + b2 * ctrl.x + c * to.x;
+			const y = a * from.y + b2 * ctrl.y + c * to.y;
+			const wob = Math.sin(t * Math.PI * 6) * 6 * k;
+			halo.position.set(x + wob, y);
+			core.position.set(x + wob, y);
+			const pulse = 1 + 0.15 * Math.sin(t * Math.PI * 10);
+			halo.scale.set((70 * k * pulse) / 256);
+			core.scale.set((24 * k * pulse) / 256);
+			halo.alpha = 0.75;
+			core.alpha = 0.9;
+			if (Math.random() < 0.7)
+				this.flyFx.spawn({ texture: fx.glow(), x, y, count: 1, speed: [5, 25], life: [400, 800], size: [14 * k, 30 * k], endSizeRatio: 0.2, tint: [tint], alpha: 0.5 });
+			if (Math.random() < 0.25)
+				this.flyFx.spawn({ texture: fx.bubble(), x, y, count: 1, angle: -Math.PI / 2, cone: 0.6, speed: [30, 80], gravity: -60, life: [700, 1200], size: [8 * k, 16 * k], tint: [0xffffff], alpha: 0.6, blend: 'normal' });
 		});
-		this.flyFx.spawn({ texture: fx.spark(), x: to.x, y: to.y, count: 20, speed: [120, 380], drag: 0.1, life: [400, 800], size: [12 * this.k, 28 * this.k], tint: [tint, 0xffffff] });
-		await anim.tween({ duration: 260 }, (t) => (s.alpha = 1 - t));
-		s.destroy();
+		this.flyFx.spawn({ texture: fx.glow(), x: to.x, y: to.y, count: 10, speed: [60, 200], drag: 0.15, life: [400, 800], size: [16 * k, 36 * k], endSizeRatio: 0.2, tint: [tint, 0xffffff], alpha: 0.6 });
+		await anim.tween({ duration: 180 }, (t) => {
+			halo.alpha = 0.75 * (1 - t);
+			core.alpha = 0.9 * (1 - t);
+			halo.scale.set(((70 + 60 * t) * k) / 256);
+		});
+		halo.destroy();
+		core.destroy();
 	}
 
 	private enterFreeSpinsVisual() {

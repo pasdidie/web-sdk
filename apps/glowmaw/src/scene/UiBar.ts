@@ -131,7 +131,7 @@ export class Sweep extends PIXI.Container {
 		this.band.visible = k < 1;
 		if (k >= 1) return;
 		this.band.height = h * 2.4;
-		this.band.width = Math.max(28, h * 0.5);
+		this.band.width = Math.max(60, h * 1.1);
 		this.band.x = -w / 2 - h + (w + 2 * h) * k;
 		this.band.alpha = this.strength * Math.sin(k * Math.PI);
 	}
@@ -799,7 +799,7 @@ export class UiBar {
 		if (hasArt('ui2_bar')) {
 			const mk = () => new PIXI.NineSliceSprite({ texture: tex('ui2_bar'), leftWidth: 110, rightWidth: 110, topHeight: 50, bottomHeight: 50 });
 			this.barArt = mk();
-			this.barSweep = new Sweep(new PIXI.Graphics(), 6500, 0.35);
+			this.barSweep = new Sweep(new PIXI.Graphics(), 9000, 0.16);
 			this.barGlow.anchor.set(0.5);
 			this.barGlow.blendMode = 'add';
 			this.barGlow.tint = UI.accent;

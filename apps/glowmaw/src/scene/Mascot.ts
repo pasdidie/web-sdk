@@ -12,7 +12,7 @@ import { MascotMesh } from './MascotMesh';
  *
  * Layers (tools/assets/maw_parts.py, shared 1400 px canvas): mouth interior, body (deforming mesh), lower jaw
  * on its hinge, tail / dorsal / rear dorsal / belly fins (flexing meshes that ripple from their root),
- * pectoral fin, procedural eye (iris, pupil, lid, glint), and the lure: a simulated rope stalk with the
+ * pectoral fin, the painted iris sliding in its socket under a skin lid, and the lure: a simulated rope stalk with the
  * bulb hanging at its tip.
  *
  * Motion principles: the head leads and stays rigid, the body bends more toward the tail, every
@@ -24,7 +24,11 @@ import { MascotMesh } from './MascotMesh';
  */
 
 type Part = { x: number; y: number; w: number; h: number };
-const META = partsMeta as unknown as Record<string, Part> & { _jawPivot: { x: number; y: number } };
+const META = partsMeta as unknown as Record<string, Part> & {
+	_jawPivot: { x: number; y: number };
+	_stalk: { pts: number[][]; w: number };
+	_eye: { x: number; y: number; rx: number; ry: number };
+};
 /** body pivot on the canvas (rig origin) and the fish height used by setHeight */
 const P0 = { x: 733, y: 383 };
 const CONTENT_H = 613;
@@ -33,21 +37,11 @@ const HEAD_END = 770;
 const TAIL_END = 1112;
 const EYE = { x: 534, y: 322 };
 const MOUTH = { x: 470, y: 470 };
-const TAIL_ROOT = { x: 1072, y: 384 };
+const TAIL_ROOT = { x: 1060, y: 384 };
 const PEC_ROOT = { x: 672, y: 430 };
-/** lure stalk rest curve, canvas px, base (on the head, under the skin) -> bulb neck */
-const STALK = [
-	[498, 214],
-	[470, 150],
-	[432, 112],
-	[380, 94],
-	[326, 100],
-	[284, 128],
-	[256, 172],
-	[242, 222],
-	[236, 268],
-];
-const BULB_NECK = { x: 235, y: 268 };
+/** lure stalk rest curve (the painted stalk's centre line, base under the head skin -> bulb neck) */
+const STALK = META._stalk.pts;
+const BULB_NECK = { x: STALK[STALK.length - 1][0], y: STALK[STALK.length - 1][1] };
 const SEG = 18;
 
 const L = (x: number, y: number) => new PIXI.Point(x - P0.x, y - P0.y);
@@ -115,30 +109,6 @@ class Flex {
 
 type Gaze = { x: number; y: number; until: number; prio: number };
 
-const tubeTexture = () => {
-	const cv = document.createElement('canvas');
-	cv.width = 128;
-	cv.height = 22;
-	const c = cv.getContext('2d')!;
-	// along the stalk: slate blue at the base -> pink toward the bulb (as painted)
-	const gx = c.createLinearGradient(0, 0, 128, 0);
-	gx.addColorStop(0, '#5f7f9c');
-	gx.addColorStop(0.7, '#7d93b4');
-	gx.addColorStop(0.9, '#b98bc4');
-	gx.addColorStop(1, '#ee86c9');
-	c.fillStyle = gx;
-	c.fillRect(0, 2, 128, 18);
-	// round tube shading: dark edges, lit ridge
-	const gy = c.createLinearGradient(0, 2, 0, 20);
-	gy.addColorStop(0, 'rgba(10,16,34,0.75)');
-	gy.addColorStop(0.3, 'rgba(255,255,255,0.28)');
-	gy.addColorStop(0.45, 'rgba(255,255,255,0.05)');
-	gy.addColorStop(1, 'rgba(6,10,24,0.85)');
-	c.fillStyle = gy;
-	c.fillRect(0, 2, 128, 18);
-	return PIXI.Texture.from(cv);
-};
-
 export class Mascot {
 	readonly root = new PIXI.Container();
 	/** locomotion: roaming offset + facing flip (the Scene only places / scales `root`) */
@@ -166,11 +136,13 @@ export class Mascot {
 	private bulb = new PIXI.Sprite();
 	private bulbGlow = new PIXI.Sprite(fx.glow());
 	private bulbCore = new PIXI.Sprite(fx.glow());
-	private eyeGlow = new PIXI.Sprite(fx.glow());
-	private irisPatch = new PIXI.Graphics();
-	private pupil = new PIXI.Graphics();
-	private glint = new PIXI.Sprite(fx.spark());
-	private lid = new PIXI.Graphics();
+	/** painted eye: the iris disc slides inside its socket (gaze), a lid cut from the skin above closes over it */
+	private eye = new PIXI.Container();
+	private socket = new PIXI.Graphics();
+	private socketMask = new PIXI.Graphics();
+	private iris = new PIXI.Sprite();
+	private lidS = new PIXI.Sprite();
+	private lash = new PIXI.Graphics();
 	private sparks = new ParticleSystem(120);
 
 	// state
@@ -202,7 +174,6 @@ export class Mascot {
 	private blink = 0;
 	private blinkT = -1;
 	private nextBlink = 2000;
-	private lidDrawn = -1;
 	private pupilX = 0;
 	private pupilY = 0;
 	private gaze: Gaze | null = null;
@@ -238,7 +209,7 @@ export class Mascot {
 	}
 
 	private get hasLayers() {
-		return ['maw_body', 'maw_jaw', 'maw_mouth', 'maw_tail', 'maw_dorsal', 'maw_dorsal2', 'maw_ventral', 'maw_pectoral', 'maw_bulb'].every(hasArt);
+		return ['maw_body', 'maw_jaw', 'maw_mouth', 'maw_tail', 'maw_dorsal', 'maw_dorsal2', 'maw_ventral', 'maw_pectoral', 'maw_bulb', 'maw_stalk', 'maw_iris'].every(hasArt);
 	}
 
 	private build() {
@@ -271,19 +242,19 @@ export class Mascot {
 		this.ropePts = this.ropeRest.map((p) => p.clone());
 		this.ropeVel = this.ropePts.map(() => new PIXI.Point());
 		this.ropeLen = this.ropeRest.map((p, i) => (i ? Math.hypot(p.x - this.ropeRest[i - 1].x, p.y - this.ropeRest[i - 1].y) : 0));
-		this.rope = new PIXI.MeshRope({ texture: tubeTexture(), points: this.ropePts, textureScale: 0 });
+		// the painted stalk, unrolled into a strip by maw_parts.py, so the rope looks exactly like the art
+		this.rope = new PIXI.MeshRope({ texture: tex('maw_stalk'), points: this.ropePts, textureScale: 0 });
 		this.rope.scale.set(1);
 		const b = part('bulb');
 		this.bulb.texture = tex('maw_bulb');
 		this.bulb.anchor.set((BULB_NECK.x - b.x) / b.w, (BULB_NECK.y - b.y) / b.h);
 		this.bulb.scale.set(b.w / this.bulb.texture.width, b.h / this.bulb.texture.height);
-		for (const s of [this.bulbGlow, this.bulbCore, this.eyeGlow, this.glint]) {
+		for (const s of [this.bulbGlow, this.bulbCore]) {
 			s.anchor.set(0.5);
 			s.blendMode = 'add';
 		}
 		this.bulbGlow.tint = COLORS.magenta;
-		this.bulbCore.tint = 0xfff0c0;
-		this.eyeGlow.tint = COLORS.cyan;
+		this.bulbCore.tint = 0xff9ee0;
 
 		place(this.mouthL, 'mouth');
 		this.tailF = new Flex(tex('maw_tail'), part('tail'), 10, 14);
@@ -300,11 +271,37 @@ export class Mascot {
 		place(this.pecS, 'pectoral');
 		this.pecS.position.set(part('pectoral').x - PEC_ROOT.x, part('pectoral').y - PEC_ROOT.y);
 		this.pec.addChild(this.pecS);
-		const g = this.irisPatch;
-		g.ellipse(0, 0, 13.5, 34.7).fill({ color: 0x22d4f0, alpha: 0.45 });
-		g.ellipse(0, 0, 10, 31).fill({ color: 0x2ae6f6 });
-		this.pupil.ellipse(0, 0, 6.5, 23).fill({ color: 0x01202c, alpha: 0.92 });
-		this.pupil.ellipse(0, 0, 3.2, 16).fill({ color: 0x000000, alpha: 0.9 });
+		{
+			const E = META._eye;
+			const ip = part('iris');
+			this.eye.position.set(E.x - P0.x, E.y - P0.y);
+			// socket: deep iris colour shows in the thin crescent the iris leaves when it looks aside
+			this.socket.ellipse(0, 0, E.rx - 0.5, E.ry - 0.5).fill({ color: 0x0b6f8c });
+			this.socketMask.ellipse(0, 0, E.rx + 0.5, E.ry + 0.5).fill(0xffffff);
+			this.iris.texture = tex('maw_iris');
+			this.iris.width = ip.w;
+			this.iris.height = ip.h;
+			this.iris.position.set(ip.x - E.x, ip.y - E.y);
+			this.irisRest.set(ip.x - E.x, ip.y - E.y);
+			// lid = the painted skin just above the eye, slid down over it
+			const bp = part('body');
+			const bt = tex('maw_body');
+			const kx = bt.width / bp.w;
+			const lw = E.rx * 2 + 8;
+			const lh = E.ry * 2 + 6;
+			const fx0 = E.x - E.rx - 4 - bp.x;
+			const fy0 = E.y - E.ry - lh - bp.y;
+			this.lidS.texture = new PIXI.Texture({ source: bt.source, frame: new PIXI.Rectangle(bt.frame.x + fx0 * kx, bt.frame.y + fy0 * kx, lw * kx, lh * kx) });
+			this.lidS.width = lw;
+			this.lidS.height = lh;
+			this.lidS.position.set(-E.rx - 4, -E.ry - lh);
+			this.eye.addChild(this.socket, this.iris, this.lidS, this.lash, this.socketMask);
+			this.iris.mask = null;
+			const inner = new PIXI.Container();
+			inner.addChild(this.iris, this.lidS, this.lash);
+			inner.mask = this.socketMask;
+			this.eye.addChildAt(inner, 1);
+		}
 
 		this.body.addChild(
 			this.rope,
@@ -316,11 +313,7 @@ export class Mascot {
 			this.bodyF.mesh,
 			this.jaw,
 			this.pec,
-			this.eyeGlow,
-			this.irisPatch,
-			this.pupil,
-			this.glint,
-			this.lid,
+			this.eye,
 			this.bulbGlow,
 			this.bulb,
 			this.bulbCore,
@@ -886,8 +879,8 @@ export class Mascot {
 		// tail fin: rides the end of the body, swings with its slope (lagging), rays ripple
 		const yRoot = this.wave(TAIL_ROOT.x, t, swimA) * amp;
 		const slope = (this.wave(TAIL_ROOT.x + 8, t, swimA) - this.wave(TAIL_ROOT.x - 8, t, swimA)) / 16;
-		const lagSwing = Math.sin(this.swimPhase * 2.6 - 3.1) * 0.22 * swimA * amp;
-		const ang = Math.atan(slope) * 1.3 + lagSwing;
+		const lagSwing = Math.sin(this.swimPhase * 2.6 - 3.1) * 0.13 * swimA * amp;
+		const ang = Math.atan(slope) * 1.0 + lagSwing;
 		const ca = Math.cos(ang);
 		const sa = Math.sin(ang);
 		this.tailF!.deform((x, y, o) => {
@@ -994,12 +987,13 @@ export class Mascot {
 		const c = this.rootLessBulbCentre();
 		this.bulbGlow.position.copyFrom(c);
 		this.bulbGlow.scale.set((CONTENT_H * (0.5 + pulse * 0.08 + fl * 0.45 + hover * 0.3)) / 256);
-		this.bulbGlow.alpha = Math.min(1, 0.55 + pulse * 0.2 + fl * 0.3 + hover);
+		this.bulbGlow.alpha = Math.min(1, 0.32 + pulse * 0.14 + fl * 0.35 + hover * 0.6);
 		this.bulbCore.position.copyFrom(c);
-		this.bulbCore.scale.set((CONTENT_H * (0.1 + fl * 0.06)) / 256);
-		this.bulbCore.alpha = 0.6 + fl * 0.3;
+		this.bulbCore.scale.set((CONTENT_H * (0.16 + fl * 0.08)) / 256);
+		this.bulbCore.alpha = 0.12 + fl * 0.35;
 	}
 	private ropePrevBody = { x: 0, y: 0, r: 0 };
+	private irisRest = new PIXI.Point();
 	private bulbC = new PIXI.Point();
 	private rootLessBulbCentre() {
 		// bulb centre ~92 px below the neck along the bulb's axis (swim-layer space)
@@ -1039,55 +1033,22 @@ export class Mascot {
 		const k = Math.min(1, dt * 0.02);
 		this.pupilX += (dx * 20 - this.pupilX) * k;
 		this.pupilY += (dy * 5 - this.pupilY) * k;
-		const dil = 1 + this.eyeWide * 0.35 - this.excitement * 0.15;
-		this.irisPatch.position.set(ex - 20, ey + 1);
-		this.pupil.position.set(ex - 20 + this.pupilX, ey + this.pupilY + 1);
-		this.pupil.scale.set(dil * (1 - (Math.abs(this.pupilX) / 20) * 0.2), dil);
-		this.glint.position.set(ex - 16, ey - 14);
-		this.glint.scale.set((11 * (1 + this.eyeWide * 0.4)) / 32);
-		this.glint.alpha = 0.9;
-		this.eyeGlow.position.set(ex, ey);
-		this.eyeGlow.scale.set((43 * (3.2 + this.eyeWide * 2)) / 256);
-		this.eyeGlow.alpha = 0.16 + this.eyeWide * 0.4 + 0.08 * Math.sin(t * 5.1) * Math.sin(t * 0.7);
+		// the iris slides (whole painted disc: pupil, highlights), a little more sideways than up/down
+		this.iris.position.set(this.irisRest.x + this.pupilX * 0.32, this.irisRest.y + this.pupilY * 0.9);
+		// eye wide = iris swells a touch
+		const sw = 1 + this.eyeWide * 0.05;
+		this.iris.scale.set((this.iris.texture.width ? META.iris.w / this.iris.texture.width : 1) * sw, (this.iris.texture.height ? META.iris.h / this.iris.texture.height : 1) * sw);
 		const lid = clamp(Math.max(this.lidLevel, this.blink));
-		this.pupil.visible = lid < 0.85;
-		this.glint.visible = lid < 0.5;
-		if (Math.abs(lid - this.lidDrawn) > 0.01) {
-			this.lidDrawn = lid;
-			this.drawLid(lid);
+		const E = META._eye;
+		const lh = E.ry * 2 + 6;
+		// lid bottom edge travels from above the socket to its lower rim
+		const edge = -E.ry - 2 + lid * (E.ry * 2 + 6);
+		this.lidS.y = edge - lh;
+		this.lidS.visible = lid > 0.01;
+		this.lash.visible = lid > 0.01;
+		if (lid > 0.01) {
+			this.lash.clear().moveTo(-E.rx - 4, edge).quadraticCurveTo(0, edge + 5, E.rx + 4, edge).stroke({ color: 0x070b18, width: 4, alpha: 0.9 });
 		}
-		this.lid.position.set(ex, ey);
-	}
-
-	private drawLid(b: number) {
-		const g = this.lid;
-		g.clear();
-		if (b < 0.02) return;
-		const rx = 48;
-		const ry = 39;
-		const curve = ry * 0.18;
-		const edge = -ry + 2 * ry * b;
-		const n = 14;
-		const pts: number[] = [];
-		for (let i = 0; i <= n; i++) {
-			const x = -rx + (2 * rx * i) / n;
-			const sq = Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-			pts.push(x, -ry * sq);
-		}
-		const edgePts: number[] = [];
-		for (let i = n; i >= 0; i--) {
-			const x = -rx + (2 * rx * i) / n;
-			const sq = Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-			edgePts.push(x, Math.min(edge + curve * sq, ry * sq));
-		}
-		const lw = Math.max(2, ry * 0.12);
-		g.poly([...pts, ...edgePts]).fill({ color: 0x2b3d5c });
-		g.moveTo(edgePts[0], edgePts[1] - lw);
-		for (let i = 2; i < edgePts.length; i += 2) g.lineTo(edgePts[i], edgePts[i + 1] - lw);
-		g.stroke({ color: 0x6f8fc0, width: lw * 0.8, alpha: 0.45 });
-		g.moveTo(edgePts[0], edgePts[1]);
-		for (let i = 2; i < edgePts.length; i += 2) g.lineTo(edgePts[i], edgePts[i + 1]);
-		g.stroke({ color: 0x070b18, width: lw * 1.2, alpha: 0.95 });
 	}
 }
 

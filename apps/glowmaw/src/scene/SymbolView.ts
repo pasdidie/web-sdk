@@ -200,7 +200,8 @@ export class SymbolView {
 		const winning = !!this.winAnim && this.winT >= 0;
 		if (this.idleT >= 0) {
 			this.idleT += dt;
-			if (winning || this.motionBlur > 0.01 || !this.winAnim) this.idleT = -1;
+			// a win / dim / spin cuts the idle clip at once (never a ghost clip on a dimmed symbol)
+			if (winning || this.motionBlur > 0.01 || !this.winAnim || this.dimTarget > 0) this.idleT = -1;
 		}
 		const idling = !winning && this.idleT >= 0;
 		const playing = winning || idling;
