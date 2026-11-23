@@ -264,9 +264,13 @@ export default {
 		type: 'sprites',
 		src: new URL('../../assets/sprites/symbolsStatic/symbolsStatic.json', import.meta.url).href,
 	},
+	// Silver Reels hold & win coins (tools/assets/build_hold_reels.py)
+	hold_reel: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/hold/hold_reel.png', import.meta.url).href },
+	hold_reel_x2: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/hold/hold_reel_x2.png', import.meta.url).href },
+	// win shower: cinema particles (reel token, ticket, star, film can), tools/assets/build_particles.py
 	coins: {
 		type: 'spriteSheet',
-		src: new URL('../../assets/sprites/coin/SD2_Coin.json', import.meta.url).href,
+		src: new URL('../../assets/sprites/cinema_particles/cinema_particles.json', import.meta.url).href,
 	},
 	sound: {
 		type: 'audio',

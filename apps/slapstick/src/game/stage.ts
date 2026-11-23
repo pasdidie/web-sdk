@@ -28,16 +28,20 @@ export const STAGES: Record<'basegame' | 'freegame', Stage> = {
 };
 
 /** background-art px -> main-layout coordinates (landscape / desktop) */
-export const artToMain = (px: number, py: number) => {
+// portrait base theatre (bg_theatre_portrait.png, 768x1376); in portrait the
+// free spins still draw the landscape bg_free (cover), so STAGES.freegame applies
+export const PORTRAIT_BASE = { bg: { width: 768, height: 1376 }, screen: { x0: 160, y0: 450, x1: 610, y1: 830 }, floorY: 975, pipX: 150 };
+
+export const artToMain = (px: number, py: number, bg: { width: number; height: number } = BG) => {
 	const canvas = stateLayoutDerived.canvasSizes();
 	const main = stateLayoutDerived.mainLayout();
-	const ratio = BG.width / BG.height;
+	const ratio = bg.width / bg.height;
 	const byWidth = { width: canvas.width, height: canvas.width / ratio };
 	const cover = byWidth.height >= canvas.height ? byWidth : { width: canvas.height * ratio, height: canvas.height };
 	return {
-		x: main.width / 2 + ((px / BG.width - 0.5) * cover.width) / main.scale,
-		y: main.height / 2 + ((py / BG.height - 0.5) * cover.height) / main.scale,
+		x: main.width / 2 + ((px / bg.width - 0.5) * cover.width) / main.scale,
+		y: main.height / 2 + ((py / bg.height - 0.5) * cover.height) / main.scale,
 		// art px -> main units
-		k: cover.width / BG.width / main.scale,
+		k: cover.width / bg.width / main.scale,
 	};
 };

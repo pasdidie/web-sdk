@@ -8,7 +8,7 @@ import { createGetWinLevelDataByWinLevelAlias } from 'utils-shared/winLevel';
 import type { GameType, Position, RawSymbol, SymbolState } from './types';
 import { camera, shakeCamera } from './camera.svelte';
 import { stateLayoutDerived } from './stateLayout';
-import { STAGES, artToMain } from './stage';
+import { STAGES, PORTRAIT_BASE, artToMain } from './stage';
 import { winLevelMap } from './winLevelMap';
 import { eventEmitter } from './eventEmitter';
 import {
@@ -101,7 +101,6 @@ export const stateGame = $state({
 // Portrait: the screen frame (~2.5x the board height wide) is wider than the
 // 800px portrait stage, so the whole screen is drawn at PORTRAIT_BOARD_SCALE
 // and raised to leave Pip a spot on the stage below it.
-const PORTRAIT_BOARD_SCALE = 0.8;
 // Landscape / desktop: the frame's opening is fitted onto the painted cinema
 // screen of the current theatre (game/stage.ts); portrait keeps its layout.
 // BoardFrame: opening = 0.684 x 0.575 of a frame 1.08 / 0.575 board-heights tall.
@@ -109,25 +108,21 @@ const FRAME_OPENING_W = (BOARD_SIZES.height * 1.08 * (1200 / 896) * 0.684) / 0.5
 const FRAME_OPENING_H = BOARD_SIZES.height * 1.08;
 const boardLayout = () => {
 	const portrait = stateLayoutDerived.layoutType() === 'portrait';
-	if (portrait) {
-		return {
-			x: stateLayoutDerived.mainLayout().width * 0.5 + camera.x,
-			y: stateLayoutDerived.mainLayout().height * 0.34 + camera.y,
-			scale: PORTRAIT_BOARD_SCALE,
-			anchor: { x: 0.5, y: 0.5 },
-			pivot: { x: BOARD_SIZES.width / 2, y: BOARD_SIZES.height / 2 },
-			...BOARD_SIZES,
-		};
-	}
-	const st = STAGES[stateGame.gameType === 'freegame' ? 'freegame' : 'basegame'].screen;
-	const a = artToMain(st.x0, st.y0);
-	const b = artToMain(st.x1, st.y1);
+	const free = stateGame.gameType === 'freegame';
+	const usePortraitArt = portrait && !free;
+	const st = usePortraitArt ? PORTRAIT_BASE.screen : STAGES[free ? 'freegame' : 'basegame'].screen;
+	const bg = usePortraitArt ? PORTRAIT_BASE.bg : undefined;
+	const a = artToMain(st.x0, st.y0, bg);
+	const b = artToMain(st.x1, st.y1, bg);
 	// opening a little inside the painted screen so the frame sits within the arch
 	const scale = 0.86 * Math.min((b.x - a.x) / FRAME_OPENING_W, (b.y - a.y) / FRAME_OPENING_H);
+	// never wider than the stage (portrait free spins crop the landscape art)
+	const frameW = FRAME_OPENING_W / 0.684;
+	const fit = Math.min(scale, (stateLayoutDerived.mainLayout().width * 0.96) / frameW);
 	return {
 		x: (a.x + b.x) / 2 + camera.x,
 		y: (a.y + b.y) / 2 + camera.y,
-		scale,
+		scale: fit,
 		anchor: { x: 0.5, y: 0.5 },
 		pivot: { x: BOARD_SIZES.width / 2, y: BOARD_SIZES.height / 2 },
 		...BOARD_SIZES,

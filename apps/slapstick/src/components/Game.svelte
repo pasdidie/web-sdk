@@ -8,7 +8,10 @@
 	import { stateModal } from 'state-shared';
 
 	import LayoutDesktopSlapstick from './ui/LayoutDesktopSlapstick.svelte';
-	import { STAGES, artToMain } from '../game/stage';
+	import LayoutPortraitSlapstick from './ui/LayoutPortraitSlapstick.svelte';
+	import LayoutLandscapeSlapstick from './ui/LayoutLandscapeSlapstick.svelte';
+	import LayoutTabletSlapstick from './ui/LayoutTabletSlapstick.svelte';
+	import { STAGES, PORTRAIT_BASE, artToMain } from '../game/stage';
 	import StageShadow from './StageShadow.svelte';
 	import { ColorMatrixFilter } from 'pixi.js';
 	import { UI, UiGameName, setMetalTextTheme, setUiSkin } from 'components-ui-pixi';
@@ -67,7 +70,12 @@
 		console: { key: 'ui_console', slice: { left: 110, right: 110, top: 30, bottom: 30 } },
 		labelKey: 'ui_ticket',
 		labelRatio: 900 / 281,
-		layouts: { desktop: LayoutDesktopSlapstick },
+		layouts: {
+			desktop: LayoutDesktopSlapstick,
+			portrait: LayoutPortraitSlapstick,
+			landscape: LayoutLandscapeSlapstick,
+			tablet: LayoutTabletSlapstick,
+		},
 	});
 
 	// Tone match (stage integration): the actors' textures are warmer and their
@@ -91,14 +99,22 @@
 	const pipPlacement = $derived.by(() => {
 		const board = context.stateGameDerived.boardLayout();
 		if (context.stateLayoutDerived.layoutType() === 'portrait') {
-			// stage-left of the WIN panel, below the screen frame; no camera (no room)
-			return { x: 125, y: board.y + board.height * board.scale * 0.5 + 410, height: 360, showCamera: false };
+			// feet on the painted floor, stage-left; no camera (no room)
+			if (context.stateGame.gameType === 'freegame') {
+				const at = artToMain(0, STAGES.freegame.floorY);
+				return { x: context.stateLayoutDerived.mainLayout().width * 0.15, y: at.y, height: 380 * at.k, showCamera: false };
+			}
+			const at = artToMain(PORTRAIT_BASE.pipX, PORTRAIT_BASE.floorY, PORTRAIT_BASE.bg);
+			return { x: at.x, y: at.y, height: 330 * at.k, showCamera: false };
 		}
 		// Feet on the painted stage floor, stage-left of the cinema screen
 		// (game/stage.ts: measured on each theatre's art)
 		const st = STAGES[context.stateGame.gameType === 'freegame' ? 'freegame' : 'basegame'];
-		const at = artToMain(st.pipX, st.floorY);
-		return { x: at.x, y: at.y, height: 380 * at.k, showCamera: true };
+		// phone landscape: the left control column stands where the camera is,
+		// so Pip steps a little stage-right and the camera stays in the wings
+		const phoneLandscape = context.stateLayoutDerived.layoutType() === 'landscape';
+		const at = artToMain(st.pipX + (phoneLandscape ? 45 : 0), st.floorY);
+		return { x: at.x, y: at.y, height: 380 * at.k, showCamera: !phoneLandscape };
 	});
 
 	// Pixi draws canvas text once and never re-renders it when a web font

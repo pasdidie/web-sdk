@@ -232,7 +232,8 @@
 				{#if r.kind === 'double'}
 					<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 1.5} alpha={0.55 + 0.25 * Math.sin(time * 5)} blendMode="add" />
 				{/if}
-				<Sprite key="sym_L1" anchor={0.5} width={SYMBOL_SIZE * 0.78} height={SYMBOL_SIZE * 0.78} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.06} />
+				<!-- dedicated silver reel coins (tools/assets/build_hold_reels.py); the x2 one wears a sunburst -->
+				<Sprite key={r.kind === 'double' ? 'hold_reel_x2' : 'hold_reel'} anchor={0.5} width={SYMBOL_SIZE * (r.kind === 'double' ? 0.98 : 0.8)} height={SYMBOL_SIZE * (r.kind === 'double' ? 0.98 : 0.8)} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.06} />
 				<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.3} height={SYMBOL_SIZE * 1.3} alpha={r.flash.current * 0.9} blendMode="add" />
 				{#if r.kind === 'double'}
 					<Text anchor={0.5} y={-SYMBOL_SIZE * 0.05} text="×2" style={silverText(SYMBOL_SIZE * 0.42)} />

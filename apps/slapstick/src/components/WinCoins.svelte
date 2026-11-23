@@ -21,8 +21,8 @@
 	);
 	const config = $derived({ ...baseConfig, ...extraConfig });
 
-	// The SDK's coin sprites are gold; desaturated they read as silver coins
-	// in the black-and-white print.
+	// Cinema particles (reel tokens, tickets, stars, film cans) drawn in the
+	// game's own engraved style; desaturated to sit in the black-and-white print.
 	const silver = new ColorMatrixFilter();
 	silver.desaturate();
 	onDestroy(() => silver.destroy());
