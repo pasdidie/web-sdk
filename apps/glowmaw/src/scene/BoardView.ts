@@ -524,7 +524,8 @@ export class BoardView {
 	/** Per-frame look of a moving reel: blur from speed, strip culling, column streak, tease fx. */
 	private dressReel(r: number, m: Reel, dt: number) {
 		const speed = Math.abs(m.vel);
-		const b = Math.min(1, Math.max(0, (speed - VMAX * 0.3) / (VMAX * 0.45)));
+		// capped below a full smear: the creatures stay readable while the strip runs (pre-blurred copy over crisp)
+		const b = 0.7 * Math.min(1, Math.max(0, (speed - VMAX * 0.3) / (VMAX * 0.45)));
 		const top = -C * 0.5;
 		const bottom = BOARD_H + C * 0.5;
 		for (const sl of m.slots) {
