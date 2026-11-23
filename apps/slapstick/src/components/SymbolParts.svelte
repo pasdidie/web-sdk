@@ -27,8 +27,12 @@
 	type Props = { assetKey: string; width: number; height: number; t: number; exit: number };
 	const rawProps: Props = $props();
 	// dev only: window.__symT = 0.2 freezes every gesture at that time for inspection
-	const frozen = $derived(import.meta.env.DEV && typeof (window as any).__symT === 'number' && rawProps.t >= 0);
-	const pp = $derived(frozen ? { ...rawProps, t: (window as any).__symT, exit: 1 } : rawProps);
+	// (the whole branch is dropped from production builds)
+	const pp = $derived(
+		import.meta.env.DEV && typeof (window as any).__symT === 'number' && rawProps.t >= 0
+			? { ...rawProps, t: (window as any).__symT, exit: 1 }
+			: rawProps,
+	);
 	const name = $derived(pp.assetKey.replace(/^sym_/, ''));
 	const P = $derived((parts as any)[name] as any);
 	const k = $derived(pp.width / 512);
