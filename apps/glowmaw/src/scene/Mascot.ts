@@ -1,5 +1,6 @@
 import * as PIXI from 'pixi.js';
 
+import { AlphaVideo, type AlphaVideoMeta } from './AlphaVideo';
 import { anim, ease, clamp, rand } from './anim';
 import { ParticleSystem } from './particles';
 import { COLORS } from './theme';
@@ -163,6 +164,7 @@ export class Mascot {
 	/** everything procedural (mesh, fin, face, lure glow); hidden while an authored clip plays */
 	private rigLayer = new PIXI.Container();
 	private clip = new PIXI.Sprite();
+	private clipNext = new PIXI.Sprite();
 	private clipFrames: PIXI.Texture[] | null = null;
 	private clipT = -1; // ms into the clip, -1 = none
 	private clipFps = 10;
@@ -245,7 +247,8 @@ export class Mascot {
 		this.glint.tint = 0xffffff;
 		this.rigLayer.addChild(this.mesh, this.fin, this.irisPatch, this.eyeGlow, this.pupil, this.glint, this.lid, this.bulbGlow, this.bulbCore);
 		this.clip.visible = false;
-		this.body.addChild(this.rigLayer, this.clip);
+		this.clipNext.visible = false;
+		this.body.addChild(this.rigLayer, this.clip, this.clipNext);
 		this.applyRig();
 		this.root.addChild(this.body, this.sparks.container);
 		// interaction: hover notice, tap reactions, gaze follows the pointer. The hit area is the body
@@ -348,6 +351,8 @@ export class Mascot {
 	}
 
 	private busy(ms: number) {
+		// a rig action (chomp, look, gulp...) takes over from the idle swim clip at once
+		if (this.clipName === 'idle' && !this.startingClip) this.fadeClipOut();
 		this.busyUntil = Math.max(this.busyUntil, this.now + ms);
 		this.nextIdle = Math.max(this.nextIdle, this.now + ms + rand(1500, 3000));
 	}
@@ -547,9 +552,37 @@ export class Mascot {
 	 */
 	playClip(name = 'roar', speed = 1.2): Promise<void> {
 		const bb = this.rig.bbox;
+		const rv = this.reactVids[name];
 		const a = bb ? symbolAnim('maw', name) : null;
-		if (!a || !bb || this.reduced) return Promise.resolve();
+		if ((!a && !rv?.ready) || !bb || this.reduced) return Promise.resolve();
+		// a reaction clip cuts the idle swim
+		if (this.clipName === 'idle' && name !== 'idle' && (this.clipT >= 0 || this.clipFade >= 0)) this.stopClip();
 		if (this.clipT >= 0) return Promise.resolve();
+		this.clipName = name;
+		if (rv?.ready) {
+			// full-resolution video reaction (24 fps), registered on the rig bbox like the sheets
+			const [rx, ry, rw, rh] = rv.meta.ref;
+			const sx = bb.w / rw;
+			const sy = bb.h / rh;
+			rv.root.scale.set(sx, sy);
+			rv.root.position.set(bb.x - rx * sx - this.mesh.pivot.x, bb.y - ry * sy - this.mesh.pivot.y);
+			rv.video.playbackRate = speed;
+			rv.video.currentTime = 0;
+			rv.play();
+			rv.root.alpha = 0;
+			rv.root.visible = true;
+			this.clipVid = rv;
+			this.clipFrames = null;
+			this.clipDur = (rv.meta.dur * 1000) / speed;
+			this.clipT = 0;
+			this.clipFade = -1;
+			this.startingClip = true;
+			this.busy(this.clipDur + 400);
+			this.startingClip = false;
+			return new Promise((ok) => (this.clipDone = ok));
+		}
+		if (!a) return Promise.resolve();
+		this.clipVid = null;
 		const [rx, ry, rw, rh] = a.meta.ref;
 		const sx = bb.w / rw;
 		const sy = bb.h / rh;
@@ -560,14 +593,99 @@ export class Mascot {
 		this.clip.scale.set(sx, sy);
 		// canvas px -> body space is (px - mesh pivot); the clip's ref corner lands on the bbox corner
 		this.clip.position.set(bb.x - rx * sx - this.mesh.pivot.x, bb.y - ry * sy - this.mesh.pivot.y);
+		this.clipNext.anchor.set(0);
+		this.clipNext.scale.copyFrom(this.clip.scale);
+		this.clipNext.position.copyFrom(this.clip.position);
 		// the video's first frame is a separate render of the same pose (lure a bit lower, unlit):
 		// a 120 ms crossfade hides the pop instead of a hard cut
 		this.clip.alpha = 0;
 		this.clip.visible = true;
 		this.clipT = 0;
 		this.clipFade = -1;
-		this.busy(a.frames.length * (1000 / this.clipFps) + 400);
+		this.startingClip = true;
+		if (name !== 'idle') this.busy(a.frames.length * (1000 / this.clipFps) + 400);
+		this.startingClip = false;
 		return new Promise((ok) => (this.clipDone = ok));
+	}
+
+	private clipName = '';
+	private startingClip = false;
+	private reactVids: Record<string, AlphaVideo> = {};
+	/** the reaction video playing (instead of a sprite-sheet clip), and its length in ms at the asked speed */
+	private clipVid: AlphaVideo | null = null;
+	private clipDur = 0;
+
+	/** one-shot reaction video (maw_<name>.mp4, stacked alpha) used by playClip(name) instead of the sheet */
+	addReactionVideo(name: string, url: string, meta: AlphaVideoMeta) {
+		if (this.reactVids[name] || this.reduced) return;
+		const v = new AlphaVideo(url, meta);
+		v.root.visible = false;
+		v.root.alpha = 0;
+		this.reactVids[name] = v;
+		this.body.addChildAt(v.root, this.body.getChildIndex(this.clip));
+	}
+	/** ms until the next idle swim clip (between them the rig breathes for a moment) */
+	private nextIdleClip = 1200;
+
+	private endClipVid() {
+		if (!this.clipVid) return;
+		this.clipVid.root.visible = false;
+		this.clipVid.video.pause();
+		this.clipVid = null;
+	}
+
+	/** crossfade from the clip back to the rig now (150 ms) */
+	private fadeClipOut() {
+		if (this.clipT < 0) return;
+		this.clipT = -1;
+		this.clipFade = 0;
+		this.clipNext.visible = false;
+	}
+
+	/** idle swim: whenever Maw is free, the authored idle clip plays (rig crossfades under it) */
+	private idleClipTick() {
+		if (this.reduced || this.clipT >= 0 || this.clipFade >= 0) return;
+		if (this.now < this.busyUntil || this.now < this.nextIdleClip) return;
+		if (!symbolAnim('maw', 'idle')) return;
+		this.nextIdleClip = this.now + 400;
+		void this.playClip('idle', 1).then(() => (this.nextIdleClip = this.now + rand(200, 900)));
+	}
+
+	// --- idle swim video -----------------------------------------------------------
+	private idleVid: AlphaVideo | null = null;
+	/** 0 = rig, 1 = idle video (crossfaded) */
+	private idleMix = 0;
+	/** rig opacity asked by the clip crossfades (before the idle video mix) */
+	private rigClipAlpha = 1;
+
+	/**
+	 * Full-resolution idle swim (Veo clip as a stacked-alpha video, see AlphaVideo). It plays whenever Maw is
+	 * free; any reaction (chomp, look, gulp, roar clip...) crossfades back to the rig and its springs, then
+	 * the swim fades in again. Its ref box is registered on the rig art's fish bbox like the clips.
+	 */
+	setIdleVideo(url: string, meta: AlphaVideoMeta) {
+		if (this.idleVid || this.reduced || !this.rig.bbox) return;
+		this.idleVid = new AlphaVideo(url, meta);
+		this.idleVid.root.alpha = 0;
+		this.body.addChildAt(this.idleVid.root, this.body.getChildIndex(this.rigLayer) + 1);
+	}
+
+	private updateIdleVideo(dt: number) {
+		const v = this.idleVid;
+		const bb = this.rig.bbox;
+		const on = !!v?.ready && !!bb && !this.reduced && this.clipT < 0 && this.clipFade < 0 && this.now >= this.busyUntil;
+		const target = on ? 1 : 0;
+		// in fast (a reaction must show at once), out gentle
+		this.idleMix += Math.sign(target - this.idleMix) * Math.min(Math.abs(target - this.idleMix), dt / (target ? 260 : 120));
+		this.rigLayer.alpha = this.rigClipAlpha * (1 - this.idleMix);
+		if (!v || !bb) return;
+		v.root.alpha = this.idleMix;
+		v.root.visible = this.idleMix > 0.001;
+		const [rx, ry, rw, rh] = v.meta.ref;
+		const sx = bb.w / rw;
+		const sy = bb.h / rh;
+		v.root.scale.set(sx, sy);
+		v.root.position.set(bb.x - rx * sx - this.mesh.pivot.x, bb.y - ry * sy - this.mesh.pivot.y);
 	}
 
 	/** cut the clip at once (scene change behind the transition veil) */
@@ -576,37 +694,61 @@ export class Mascot {
 		this.clipT = -1;
 		this.clipFade = -1;
 		this.clip.visible = false;
-		this.rigLayer.alpha = 1;
+		this.clipNext.visible = false;
+		this.endClipVid();
+		this.clipName = '';
+		this.rigClipAlpha = 1;
 		this.clipDone?.();
 		this.clipDone = null;
 	}
 
+	/** a reaction clip (roar...) is on; the idle swim does not count */
 	get clipPlaying() {
-		return this.clipT >= 0;
+		return this.clipT >= 0 && this.clipName !== 'idle';
 	}
 
 	private updateClip(dt: number) {
-		if (this.clipT >= 0 && this.clipFrames) {
+		if (this.clipT >= 0 && this.clipVid) {
 			this.clipT += dt;
-			const n = this.clipFrames.length;
-			const f = Math.floor((this.clipT / 1000) * this.clipFps);
 			const kin = Math.min(1, this.clipT / 120);
-			this.clip.alpha = kin;
-			this.rigLayer.alpha = 1 - kin;
-			if (f >= n - 1) {
-				this.clip.texture = this.clipFrames[n - 1];
+			this.clipVid.root.alpha = kin;
+			this.rigClipAlpha = 1 - kin;
+			if (this.clipT >= this.clipDur - 60) {
 				this.clipT = -1;
 				this.clipFade = 0;
-			} else this.clip.texture = this.clipFrames[f];
+			}
+		} else if (this.clipT >= 0 && this.clipFrames) {
+			this.clipT += dt;
+			const n = this.clipFrames.length;
+			const pos = (this.clipT / 1000) * this.clipFps;
+			const f = Math.floor(pos);
+			const kin = Math.min(1, this.clipT / 120);
+			this.clip.alpha = kin;
+			this.rigClipAlpha = 1 - kin;
+			if (f >= n - 1) {
+				this.clip.texture = this.clipFrames[n - 1];
+				this.clipNext.visible = false;
+				this.clipT = -1;
+				this.clipFade = 0;
+			} else {
+				// sub-frame crossfade to the next frame: smooth motion from a 12-16 fps sheet
+				this.clip.texture = this.clipFrames[f];
+				this.clipNext.texture = this.clipFrames[f + 1];
+				this.clipNext.visible = true;
+				this.clipNext.alpha = (pos - f) * kin;
+			}
 		}
 		if (this.clipFade >= 0) {
 			this.clipFade += dt;
 			const k = Math.min(1, this.clipFade / 150);
 			this.clip.alpha = 1 - k;
-			this.rigLayer.alpha = k;
+			if (this.clipVid) this.clipVid.root.alpha = 1 - k;
+			this.rigClipAlpha = k;
 			if (k >= 1) {
 				this.clipFade = -1;
 				this.clip.visible = false;
+				this.endClipVid();
+				this.clipName = '';
 				this.clipDone?.();
 				this.clipDone = null;
 			}
@@ -765,7 +907,7 @@ export class Mascot {
 				a.fn();
 			}
 		}
-		if (now >= this.nextIdle && now >= this.busyUntil && !this.reduced) {
+		if (now >= this.nextIdle && now >= this.busyUntil && !this.reduced && !this.idleVid?.ready) {
 			this.idleAction();
 			this.nextIdle = now + rand(2600, 5200) * (this.boredom > 0.5 ? 0.8 : 1);
 		}
@@ -811,6 +953,7 @@ export class Mascot {
 		this.flareLevel = Math.max(0, this.flareLevel - dt * 0.0012);
 
 		this.updateClip(dt);
+		this.updateIdleVideo(dt);
 		this.deform(t, amp);
 		this.face(t, amp, dt);
 

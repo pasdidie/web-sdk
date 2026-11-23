@@ -59,8 +59,46 @@ export class Background {
 		this.vignette.anchor.set(0.5);
 	}
 
+	private video: HTMLVideoElement | null = null;
+	private videoTex: PIXI.Texture | null = null;
+
+	/**
+	 * Living painted backdrop: a Veo loop of bg_far (same framing) plays in place of the still.
+	 * The still stays until the first frame is decoded; any error (codec, autoplay policy) keeps it.
+	 * Autoplay is muted + inline, so it starts without a gesture; a first tap retries just in case.
+	 */
+	startVideo(url: string) {
+		if (this.video || this.reduced || !url) return;
+		const v = document.createElement('video');
+		v.muted = true;
+		v.defaultMuted = true;
+		v.loop = true;
+		v.playsInline = true;
+		v.setAttribute('playsinline', '');
+		v.setAttribute('muted', '');
+		v.preload = 'auto';
+		v.crossOrigin = 'anonymous';
+		v.src = url;
+		this.video = v;
+		const swap = () => {
+			if (this.videoTex) return;
+			const src = new PIXI.VideoSource({ resource: v, autoPlay: true, loop: true, muted: true, playsinline: true, updateFPS: 30 });
+			this.videoTex = new PIXI.Texture({ source: src });
+			this.far.texture = this.videoTex;
+			this.resize(this.w, this.h, true);
+		};
+		v.addEventListener('playing', swap, { once: true });
+		v.addEventListener('error', () => (this.video = null), { once: true });
+		const tryPlay = () => v.play().catch(() => document.addEventListener('pointerdown', () => v.play().catch(() => {}), { once: true }));
+		tryPlay();
+		// tabs in the background pause media; resume when visible again
+		document.addEventListener('visibilitychange', () => {
+			if (!document.hidden && v.paused) v.play().catch(() => {});
+		});
+	}
+
 	refreshArt() {
-		this.far.texture = hasArt('bg_far') ? tex('bg_far') : PIXI.Texture.EMPTY;
+		this.far.texture = this.videoTex ?? (hasArt('bg_far') ? tex('bg_far') : PIXI.Texture.EMPTY);
 		this.near.texture = hasArt('bg_near') ? tex('bg_near') : PIXI.Texture.EMPTY;
 		this.resize(this.w, this.h, true);
 	}

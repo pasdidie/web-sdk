@@ -203,6 +203,31 @@ export class BoardView {
 				s.root.renderable = s.root.y > top && s.root.y < bottom;
 			}
 		this.particles.update(dt);
+		this.idleTick(dt);
+	}
+
+	/** ms until the next idle clip on the resting board */
+	private idleWait = 1500;
+	/** Board at rest: every ~1.2-2.6 s one or two symbols play their authored clip (life between spins). */
+	private idleTick(dt: number) {
+		if (this.spinning) {
+			this.idleWait = 900;
+			return;
+		}
+		this.idleWait -= dt;
+		if (this.idleWait > 0) return;
+		this.idleWait = 1200 + Math.random() * 1400;
+		const free: SymbolView[] = [];
+		let busy = false;
+		this.visible((s) => {
+			if (s.root.destroyed) return;
+			if (s.canIdle) free.push(s);
+			else if (!s.isOrb) busy = true;
+		});
+		// any win / dim / tumble in progress: the board is not at rest
+		if (busy && free.length < REELS * ROWS - 8) return;
+		for (let i = 0, n = Math.random() < 0.35 ? 2 : 1; i < n && free.length; i++)
+			free.splice(Math.floor(Math.random() * free.length), 1)[0].playIdle();
 	}
 
 	get turbo() {

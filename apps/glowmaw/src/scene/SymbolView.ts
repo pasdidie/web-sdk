@@ -29,6 +29,10 @@ export class SymbolView {
 	private flash = new PIXI.Sprite();
 	/** authored win animation (AI-video sprite sheet), plays instead of the still art while winning */
 	private animSprite = new PIXI.Sprite();
+	/** next frame of the clip, crossfaded over animSprite by the sub-frame fraction (smooth at any fps) */
+	private animNext = new PIXI.Sprite();
+	/** ms into an idle play of the clip (board at rest), -1 = none */
+	private idleT = -1;
 	private winAnim: ReturnType<typeof symbolAnim> = null;
 	private value?: PIXI.Text;
 	private shine = new PIXI.Sprite(fx.shine());
@@ -75,7 +79,9 @@ export class SymbolView {
 		this.shine.mask = this.shineMask;
 		this.animSprite.anchor.set(0.5);
 		this.animSprite.visible = false;
-		this.body.addChild(this.glow, this.winRing, this.art, this.animSprite, this.blurArt, this.flash, this.shineMask, this.shine);
+		this.animNext.anchor.set(0.5);
+		this.animNext.visible = false;
+		this.body.addChild(this.glow, this.winRing, this.art, this.animSprite, this.animNext, this.blurArt, this.flash, this.shineMask, this.shine);
 		this.root.addChild(this.body);
 		this.set(raw);
 	}
@@ -90,6 +96,7 @@ export class SymbolView {
 		this.highlight = 0;
 		this.hot = 0;
 		this.winT = -1;
+		this.idleT = -1;
 		this.pop = 1;
 		this.root.alpha = 1;
 		const style = SYMBOL_STYLE[raw.name] ?? SYMBOL_STYLE.L5;
@@ -123,6 +130,8 @@ export class SymbolView {
 			this.animSprite.texture = this.winAnim.frames[0];
 			this.animSprite.scale.set(ka);
 			this.animSprite.position.set((cell / 2 - (rx + rw / 2)) * ka, (cell / 2 - (ry + rh / 2)) * ka);
+			this.animNext.scale.copyFrom(this.animSprite.scale);
+			this.animNext.position.copyFrom(this.animSprite.position);
 		}
 		this.glow.tint = tint;
 		this.winRing.tint = tint;
@@ -188,16 +197,40 @@ export class SymbolView {
 		this.glow.alpha *= 1 - this.dimmed * 0.85;
 		if (this.hot > 0) this.hot = Math.max(0, this.hot - dt * 0.0035);
 		// white-hot burst on the hit, then a steady shimmer while the win holds
-		const playing = !!this.winAnim && this.winT >= 0;
-		this.flash.alpha = playing ? this.hot * 0.9 : Math.min(1, this.highlight * (0.3 + Math.sin(this.phase * 9) * 0.12) + this.hot * 0.9);
+		const winning = !!this.winAnim && this.winT >= 0;
+		if (this.idleT >= 0) {
+			this.idleT += dt;
+			if (winning || this.motionBlur > 0.01 || !this.winAnim) this.idleT = -1;
+		}
+		const idling = !winning && this.idleT >= 0;
+		const playing = winning || idling;
+		this.flash.alpha = winning ? this.hot * 0.9 : Math.min(1, this.highlight * (0.3 + Math.sin(this.phase * 9) * 0.12) + this.hot * 0.9);
 		this.animSprite.visible = playing;
+		this.animNext.visible = playing;
 		this.art.visible = !playing;
 		if (playing) {
-			// plays ~1.6x the clip rate so the main beat lands inside the tumble hold, then loops the tail
 			const { frames, meta } = this.winAnim!;
-			const f = Math.floor((this.winT / 1000) * meta.fps * 1.6);
 			const n = frames.length;
-			this.animSprite.texture = frames[f < n ? f : Math.floor(n * 0.5) + ((f - n) % Math.ceil(n * 0.5))];
+			let pos: number; // fractional frame index
+			if (winning) {
+				// ~1.4x the clip rate so the main beat lands inside the tumble hold, then loops the second half
+				pos = (this.winT / 1000) * meta.fps * 1.4;
+				if (pos >= n - 1) pos = Math.floor(n * 0.5) + ((pos - (n - 1)) % (n - 1 - Math.floor(n * 0.5)));
+			} else {
+				// idle: the opening of the clip forth and back (ends on the still's pose), at 0.85x its rate
+				const m = Math.max(4, Math.floor((n - 1) * 0.45));
+				const p = (this.idleT / 1000) * meta.fps * 0.85;
+				pos = p < m ? p : 2 * m - p;
+				if (pos <= 0) {
+					this.idleT = -1;
+					pos = 0;
+				}
+			}
+			const f = Math.min(n - 1, Math.floor(pos));
+			const fr = pos - f;
+			this.animSprite.texture = frames[f];
+			this.animNext.texture = frames[Math.min(n - 1, f + 1)];
+			this.animNext.alpha = fr;
 		}
 		const ringOn = this.highlight > 0.02 && this.winT >= 0;
 		this.winRing.visible = ringOn;
@@ -214,6 +247,7 @@ export class SymbolView {
 		const tint = (Math.round(255 * k * (1 - this.dimmed * 0.08)) << 16) | (Math.round(255 * k) << 8) | Math.round(255 * kb);
 		this.art.tint = tint;
 		this.animSprite.tint = tint;
+		this.animNext.tint = tint;
 		const mb = this.motionBlur;
 		if (this.taken) this.art.alpha = 0.28;
 		else this.art.alpha = 1 - mb;
@@ -238,6 +272,16 @@ export class SymbolView {
 		});
 		this.squashX = this.squashY = 1;
 		this.bounceY = 0;
+	}
+
+	/** at rest on the board and free to play its idle clip */
+	get canIdle() {
+		return !!this.winAnim && this.winT < 0 && this.idleT < 0 && this.dimTarget === 0 && this.motionBlur < 0.01 && !this.root.destroyed;
+	}
+
+	/** Board at rest: play the authored clip once as an idle (the board picks a few symbols at a time). */
+	playIdle() {
+		if (this.canIdle && !anim.reducedMotion) this.idleT = 0;
 	}
 
 	/** Win highlight: pop + glow, holds until clearHighlight. */
