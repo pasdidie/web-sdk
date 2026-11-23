@@ -45,10 +45,6 @@
 	<Container y={context.stateLayoutDerived.mainLayoutStandard().height - H - 18}>
 		<UiConsole x={30} y={-10} width={W - 60} height={H + 20} />
 
-		<!-- the win, on its own plaque above the spin button -->
-		<Container x={960} y={-128} scale={0.72}>
-			{@render props.amountWin({ stacked: true })}
-		</Container>
 
 		<!-- left wing: menu · BUY BONUS sign · balance -->
 		<Container x={176} y={MID} scale={BTN}>
@@ -72,18 +68,20 @@
 			{@render props.buttonTurbo({ anchor: 0.5 })}
 		</Container>
 
-		<!-- right wing: − bet + · sound -->
-		<Container x={1234} y={MID} scale={BTN}>
+		<!-- right wing: − bet + · win (the win plaque used to float above the spin
+		     button and covered the bottom row once the board sat on the screen;
+		     sound stays in the menu column) -->
+		<Container x={1214} y={MID} scale={BTN}>
 			{@render props.buttonDecrease({ anchor: 0.5 })}
 		</Container>
-		<Container x={1410} y={LABEL_Y} scale={LABEL}>
+		<Container x={1380} y={LABEL_Y} scale={LABEL}>
 			{@render props.amountBet({ stacked: true })}
 		</Container>
-		<Container x={1586} y={MID} scale={BTN}>
+		<Container x={1546} y={MID} scale={BTN}>
 			{@render props.buttonIncrease({ anchor: 0.5 })}
 		</Container>
-		<Container x={1700} y={MID} scale={BTN * 0.86}>
-			{@render props.buttonSoundSwitch({ anchor: 0.5 })}
+		<Container x={1716} y={LABEL_Y} scale={LABEL}>
+			{@render props.amountWin({ stacked: true })}
 		</Container>
 	</Container>
 </MainContainer>

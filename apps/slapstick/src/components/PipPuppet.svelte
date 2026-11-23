@@ -54,7 +54,13 @@
 	// correctly proportioned arm (shoulder 687 units up, arm 291 long)
 	// camera stands at Pip's screen-left, clear of him (game/stage.ts PIP_CAMERA)
 	const CAMERA_SCALE = PIP_CAMERA.scale; // camera_body was exported at 700px max side
-	const CAMERA_X = PIP_CAMERA.x;
+	// v4 layout (user): Pip stage-left, camera to his screen-RIGHT, between him and
+	// the screen. The puppet is drawn MIRRORED (scale.x = -1) so his free hand is
+	// on the camera side and the umbrella in the other; all the puppet maths
+	// below stays in "puppet space" (mirrored world: the camera is at -x there).
+	// The camera itself is not mirrored (its lens keeps pointing at the screen).
+	const CAMERA_WORLD_X = PIP_CAMERA.x; // > 0, world, to Pip's screen-right
+	const CAMERA_X = -PIP_CAMERA.x; // the same camera seen from the mirrored puppet
 	// Camera v3 (game/camera3.json, camera px of cam3_body 472x918, anchored at
 	// its feet): same displayed size as v2 (v2 texture was 700 px tall for the
 	// same 917 source px). Crank axle = the round knob on the box side.
@@ -175,22 +181,23 @@
 	const POSES: Record<PipMood, Pose> = {
 		idle: IDLE,
 		crank: { ...IDLE, lean: -0.08 },
-		anticipation: { ...IDLE, head: 'surprised', lean: 0.06, armUmbrella: -0.45, elbowUmbrella: -0.7 },
+		anticipation: { ...IDLE, head: 'surprised', lean: -0.06, armCrank: 0.45, elbowCrank: 0.7 },
 		winSmall: { ...IDLE, head: 'sly', holdMs: TIP_TOTAL * 1000 },
 		// "ta-da": the umbrella hand presents the screen, the other on the hip
-		winMedium: { ...IDLE, head: 'sly', lean: 0.04, armCrank: 0.55, elbowCrank: -1.7, armUmbrella: -1.25, elbowUmbrella: -0.45, holdMs: 1600 },
+		winMedium: { ...IDLE, head: 'sly', lean: -0.04, armCrank: 1.25, elbowCrank: 0.45, armUmbrella: -0.55, elbowUmbrella: 1.7, holdMs: 1600 },
 		winBig: { ...IDLE, head: 'ecstatic', armCrank: 2.3, elbowCrank: 0.55, armUmbrella: -2.6, elbowUmbrella: -0.35, umbrellaOpen: true },
-		freeSpins: { ...IDLE, head: 'surprised', lean: 0.06, armUmbrella: -1.3, elbowUmbrella: -0.6 },
+		freeSpins: { ...IDLE, head: 'surprised', lean: -0.06, armCrank: 1.3, elbowCrank: 0.6 },
 		// the camera stands at his left: that hand stays in front of the thigh,
 		// palm out; the umbrella hand does the shrug
 		shrug: { ...IDLE, head: 'worried', armCrank: -0.12, elbowCrank: -0.55, armUmbrella: -0.35, elbowUmbrella: -0.9, holdMs: 1300 },
 		// wind-up: crank arm cocked back over the shoulder, body leaning
 		// away; THROW_RELEASE swaps to the follow-through (PieGag.svelte
 		// launches the pie at the same moment)
-		throwPie: { ...IDLE, head: 'sly', armCrank: 2.6, elbowCrank: 1.0, lean: 0.1, armUmbrella: 0.3, hatTilt: 0.15, holdMs: 0 },
+		throwPie: { ...IDLE, head: 'sly', armCrank: 2.8, elbowCrank: 1.1, lean: 0.1, armUmbrella: -0.3, hatTilt: 0.15, holdMs: 0 },
 	};
 	const THROW_RELEASE_MS = 380;
-	const FOLLOW_THROUGH: Pose = { ...IDLE, head: 'ecstatic', armCrank: -1.25, elbowCrank: -0.35, lean: -0.12, armUmbrella: -0.4, hatTilt: -0.3, umbrellaOpen: false, holdMs: 900 };
+	// the throwing (camera-side) arm swings down toward the screen
+	const FOLLOW_THROUGH: Pose = { ...IDLE, head: 'ecstatic', armCrank: 1.35, elbowCrank: 0.2, lean: -0.12, armUmbrella: -0.4, hatTilt: -0.3, umbrellaOpen: false, holdMs: 900 };
 
 	// Limbs are light and snappy, the body is heavier and slower. Damping
 	// kept high enough that a pose change reads as one gesture with a single
@@ -344,7 +351,7 @@
 	const idleAct = () => {
 		const acts = [
 			() => setMood('winSmall'), // hat tip to the audience
-			() => quick({ head: 'sly', lean: 0.07, armUmbrella: -0.5, elbowUmbrella: -0.9 }, 1600), // eyes the reels
+			() => quick({ head: 'sly', lean: -0.07, armCrank: 0.5, elbowCrank: 0.9 }, 1600), // eyes the reels
 			() => quick({ head: 'ecstatic', armUmbrella: -2.4, elbowUmbrella: -0.3, umbrellaOpen: true }, 1200),
 			() => {
 				swingVelocity += 9; // umbrella twirl at the wrist
@@ -362,8 +369,8 @@
 				const up = bet > lastBet;
 				sfx(up ? 'pno_bet_up' : 'pno_bet_down');
 				if (up) {
-					if (quick({ head: 'sly', lean: 0.05 }, 700)) hatLift.set(16).then(() => hatLift.set(0));
-				} else quick({ head: 'worried', lean: -0.04 }, 700);
+					if (quick({ head: 'sly', lean: -0.05 }, 700)) hatLift.set(16).then(() => hatLift.set(0));
+				} else quick({ head: 'worried', lean: 0.04 }, 700);
 			}
 			lastBet = bet;
 		});
@@ -374,7 +381,8 @@
 			// tilts his head towards it, pointer above -> chin up
 			const nx = e.clientX / Math.max(1, window.innerWidth);
 			const ny = e.clientY / Math.max(1, window.innerHeight);
-			lookTarget = Math.max(-1, Math.min(1, (nx - 0.25) * 2.2)) * 0.11 - (0.5 - ny) * 0.06;
+			// (negated: rotations show mirrored on the flipped puppet)
+			lookTarget = -(Math.max(-1, Math.min(1, (nx - 0.25) * 2.2)) * 0.11 - (0.5 - ny) * 0.06);
 		};
 		window.addEventListener('pointermove', onMove);
 		return () => {
@@ -613,10 +621,11 @@
 	// palm closes on the grip, puppet coordinates
 	const crankPin = $derived.by(() => {
 		const p = rot(CRANK_PIN, crankAngle);
-		return { x: CAMERA_X + CRANK_HUB.x + p.x, y: CRANK_HUB.y + p.y };
+		return { x: CAMERA_WORLD_X + CRANK_HUB.x + p.x, y: CRANK_HUB.y + p.y };
 	});
 	// palm a little above the grip so the painted fingers close over the handle
-	const crankGrip = $derived({ x: crankPin.x + GRIP_OFFSET.x, y: crankPin.y + GRIP_OFFSET.y - 9 });
+	// IK target in puppet space (mirror of the world grip)
+	const crankGrip = $derived({ x: -(crankPin.x + GRIP_OFFSET.x), y: crankPin.y + GRIP_OFFSET.y - 9 });
 	// the crank hand hangs naturally (fingers down, a little forward) and keeps
 	// that orientation: the handle turns on its pin inside the fist
 	const CRANK_HAND_DIR = Math.PI / 2 + 0.12;
@@ -714,7 +723,7 @@
 	{#if props.showCamera ?? true}
 		<!-- Hand-cranked camera on its tripod, crank turns while the reels spin -->
 		<!-- the camera judders a little while cranked, its front reel turns -->
-		<Container x={CAMERA_X} y={0}>
+		<Container x={CAMERA_WORLD_X} y={0}>
 			<!-- no judder: a hand-cranked camera sits still on its tripod, only the
 			     crank and the reels move (the old lift made the tripod hop) -->
 			<Container>
@@ -745,13 +754,15 @@
 			<Sprite
 				key="crank3_handle"
 				anchor={HANDLE_ANCHOR}
-				x={crankPin.x - CAMERA_X}
+				x={crankPin.x - CAMERA_WORLD_X}
 				y={crankPin.y}
 				scale={{ x: CRANK_K * HANDLE_FORESHORTEN, y: CRANK_K }}
 			/>
 		</Container>
 	{/if}
 
+	<!-- the puppet, mirrored (see CAMERA_WORLD_X) -->
+	<Container scale={{ x: -1, y: 1 }}>
 	<Container
 		x={bodyX}
 		rotation={bodyRot}
@@ -811,5 +822,6 @@
 				rotation={hatRot}
 			/>
 		</Container>
+	</Container>
 	</Container>
 </Container>

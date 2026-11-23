@@ -74,6 +74,8 @@
 		{/each}
 	{/if}
 
+	<!-- Pip (mirrored puppet: pipMotion is in its mirrored space, see PipPuppet) -->
+	<Container scale={{ x: -1, y: 1 }}>
 	<!-- Pip: occlusion pool under the whole figure (follows the step), then one
 	     contact per boot that follows its foot and fades as it lifts -->
 	<BaseSprite texture={tex} anchor={0.5} x={pipMotion.bodyX + lean * -120} y={FORWARD} width={380 * (1 - air * 0.25)} height={54 * (1 - air * 0.3)} alpha={0.42 * (1 - air * 0.45)} />
@@ -90,4 +92,5 @@
 			alpha={0.8 * (1 - up * 0.75)}
 		/>
 	{/each}
+	</Container>
 </Container>

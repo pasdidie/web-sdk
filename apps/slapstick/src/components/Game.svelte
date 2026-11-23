@@ -107,21 +107,25 @@
 			const at = artToMain(PORTRAIT_BASE.pipX, PORTRAIT_BASE.floorY, PORTRAIT_BASE.bg);
 			return { x: at.x, y: at.y, height: 330 * at.k, showCamera: false };
 		}
-		// Feet on the painted stage floor, stage-left of the cinema screen
-		// (game/stage.ts: measured on each theatre's art)
+		// Feet on the painted stage floor, stage-left; his camera stands to his
+		// screen-right, between him and the cinema screen (game/stage.ts)
 		const st = STAGES[context.stateGame.gameType === 'freegame' ? 'freegame' : 'basegame'];
-		// phone landscape: the left control column stands where the camera is,
-		// so Pip steps a little stage-right and the camera stays in the wings
+		// phone landscape: the left control column covers the wings, so Pip stands
+		// further in, without his camera
 		const phoneLandscape = context.stateLayoutDerived.layoutType() === 'landscape';
-		const at = artToMain(st.pipX + (phoneLandscape ? 45 : 0), st.floorY);
+		const at = artToMain(phoneLandscape ? 345 : st.pipX, st.floorY);
 		const height = 380 * at.k;
-		// narrow screens (4:3) crop the painting's sides: slide Pip stage-right
-		// just enough for the whole camera (left of him) to stay on screen
+		const u = height / 1000; // rig units -> main units
+		// narrow screens (4:3) crop the painting's sides: keep Pip on screen, and
+		// keep the camera only if it still stands clear of the screen frame
 		const main = context.stateLayoutDerived.mainLayout();
 		const visibleLeft = main.width / 2 - context.stateLayoutDerived.canvasSizes().width / 2 / main.scale;
-		const cameraLeft = at.x + (PIP_CAMERA.x - 180) * (height / 1000);
-		const shift = phoneLandscape ? 0 : Math.min(70, Math.max(0, visibleLeft + 12 - cameraLeft));
-		return { x: at.x + shift, y: at.y, height, showCamera: !phoneLandscape };
+		const shift = phoneLandscape ? 0 : Math.max(0, visibleLeft + 12 - (at.x - 130 * u));
+		const x = at.x + shift;
+		const frameHalf = ((board.height * 1.08) / 0.575) * (1200 / 896) * 0.5 * board.scale;
+		const cameraRight = x + (PIP_CAMERA.x + 180) * u;
+		const showCamera = !phoneLandscape && cameraRight < board.x - frameHalf + 6;
+		return { x, y: at.y, height, showCamera };
 	});
 
 	// Pixi draws canvas text once and never re-renders it when a web font
