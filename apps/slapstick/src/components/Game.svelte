@@ -7,6 +7,7 @@
 	import { App } from 'pixi-svelte';
 	import { stateModal } from 'state-shared';
 
+	import LayoutDesktopSlapstick from './ui/LayoutDesktopSlapstick.svelte';
 	import { UI, UiGameName, setMetalTextTheme, setUiSkin } from 'components-ui-pixi';
 	import { GameVersion, Modals } from 'components-ui-html';
 	import PayTableContent from './PayTableContent.svelte';
@@ -63,6 +64,7 @@
 		console: { key: 'ui_console', slice: { left: 110, right: 110, top: 30, bottom: 30 } },
 		labelKey: 'ui_ticket',
 		labelRatio: 900 / 281,
+		layouts: { desktop: LayoutDesktopSlapstick },
 	});
 
 	// Monsieur Pip stands on the stage left of the screen (landscape), or

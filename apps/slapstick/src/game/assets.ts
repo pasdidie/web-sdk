@@ -307,7 +307,7 @@ export default {
 	title_hero: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/bg_theatre.png', import.meta.url).href },
 	bonus_illustration: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_S_body.png', import.meta.url).href },
 	pip_umbrella_open: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/pip_umbrella_open.png', import.meta.url).href },
-	ui_button: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_button.png', import.meta.url).href },
+	ui_button: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_button_buybonus.png', import.meta.url).href },
 	bet: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_button_bet.png', import.meta.url).href },
 	buyBonus: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_button_buybonus.png', import.meta.url).href },
 	base_ticker: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_ticker_panel.png', import.meta.url).href },

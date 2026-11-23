@@ -1,4 +1,6 @@
-import type { ButtonIcon } from './types';
+import type { Component } from 'svelte';
+
+import type { ButtonIcon, LayoutUiProps } from './types';
 
 /**
  * Optional per-game skin for the bottom UI bar. Every field is opt-in: with
@@ -19,6 +21,8 @@ type UiSkin = {
 	// UiLabel: texture of the balance / win / bet panels (default base_ticker).
 	labelKey?: string;
 	labelRatio?: number;
+	// UIDefault: a game's own layout component per layout type (opt-in)
+	layouts?: Partial<Record<'desktop' | 'portrait' | 'landscape' | 'tablet', Component<LayoutUiProps>>>;
 };
 
 const uiSkin: UiSkin = { iconKeys: {} };

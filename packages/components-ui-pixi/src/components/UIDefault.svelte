@@ -5,6 +5,7 @@
 	import { EnableSpaceHold } from 'components-shared';
 
 	import UiFadeContainer from './UiFadeContainer.svelte';
+	import { getUiSkin } from '../uiSkin';
 	import LayoutDesktop from './LayoutDesktop.svelte';
 	import LayoutPortrait from './LayoutPortrait.svelte';
 	import LayoutLandscape from './LayoutLandscape.svelte';
@@ -41,7 +42,8 @@
 		tablet: LayoutTablet,
 	};
 
-	const LayoutComponent = $derived(LAYOUT_COMPONENT_MAP[stateLayoutDerived.layoutType()]);
+	const skinLayouts = getUiSkin().layouts ?? {};
+	const LayoutComponent = $derived(skinLayouts[stateLayoutDerived.layoutType()] ?? LAYOUT_COMPONENT_MAP[stateLayoutDerived.layoutType()]);
 </script>
 
 <EnableSpaceHold />
