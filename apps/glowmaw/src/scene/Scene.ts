@@ -180,7 +180,7 @@ export class Scene {
 			onTier: (i) => {
 				this.mascot.celebrate(i);
 				// from MEGA up Maw roars for real (authored clip; ignored while one is playing)
-				if (i >= 2) void this.mascot.playClip('roar', 1.2);
+				if (i >= 2) void this.mascot.roar(1000);
 				this.bg.erupt(1 + i * 0.5);
 			},
 			flash: (c) => this.flash(c, 0.35),

@@ -607,9 +607,9 @@ export class Mascot {
 			this.later(400, () => (this.eyeWideTarget = 0));
 		}
 	}
-	/** authored clips are gone (cut-out rig only): the roar stands in for any clip */
-	playClip(_name = 'roar', speed = 1.2): Promise<void> {
-		return this.roar(Math.round(1100 / speed));
+	/** authored clips are gone (cut-out rig only): callers fall back to the rig moves (rearBack, roar...) */
+	playClip(_name = 'roar', _speed = 1.2): Promise<void> {
+		return Promise.resolve();
 	}
 	stopClip() {}
 	get clipPlaying() {
@@ -988,11 +988,13 @@ export class Mascot {
 		const hover = this.hovered ? 0.35 : 0;
 		const c = this.rootLessBulbCentre();
 		this.bulbGlow.position.copyFrom(c);
-		this.bulbGlow.scale.set((CONTENT_H * (0.5 + pulse * 0.08 + fl * 0.45 + hover * 0.3)) / 256);
-		this.bulbGlow.alpha = Math.min(1, 0.32 + pulse * 0.14 + fl * 0.35 + hover * 0.6);
+		// the flare grows the halo a little and brightens it, never into a wash over the body
+		const flc = Math.min(fl, 1.4);
+		this.bulbGlow.scale.set((CONTENT_H * (0.42 + pulse * 0.06 + flc * 0.16 + hover * 0.12)) / 256);
+		this.bulbGlow.alpha = Math.min(0.85, 0.32 + pulse * 0.14 + flc * 0.3 + hover * 0.3);
 		this.bulbCore.position.copyFrom(c);
-		this.bulbCore.scale.set((CONTENT_H * (0.16 + fl * 0.08)) / 256);
-		this.bulbCore.alpha = 0.12 + fl * 0.35;
+		this.bulbCore.scale.set((CONTENT_H * (0.14 + Math.min(fl, 1.4) * 0.05)) / 256);
+		this.bulbCore.alpha = Math.min(0.5, 0.12 + fl * 0.25);
 	}
 	private ropePrevBody = { x: 0, y: 0, r: 0 };
 	private irisRest = new PIXI.Point();
