@@ -448,7 +448,8 @@ export class BuyButton extends Pressable {
 		if (hasArt('ui2_buy')) {
 			const mk = () => new PIXI.NineSliceSprite({ texture: tex('ui2_buy'), leftWidth: 170, rightWidth: 170, topHeight: 90, bottomHeight: 90 });
 			this.art = mk();
-			this.sweep = new Sweep(mk(), 4300, 0.6);
+			// vector mask (a nine-slice sprite as mask breaks the WebGPU batcher)
+			this.sweep = new Sweep(new PIXI.Graphics(), 4300, 0.6);
 			this.addChild(this.art, this.sweep);
 			for (const t of [this.top, this.bottom]) t.style.stroke = { color: 0x3a1600, width: 5, join: 'round' };
 		} else for (const t of [this.top, this.bottom]) t.style.fill = UI.buyText;
@@ -469,13 +470,12 @@ export class BuyButton extends Pressable {
 			// art rim ~ 20 % of its height outside the amber: the drawn piece is a bit larger than the hit box
 			const ah = h * 1.18;
 			const aw = w * 1.08;
-			for (const n of [this.art, this.sweep!.children[1] as PIXI.NineSliceSprite]) {
-				const k = ah / 264;
-				n.scale.set(k);
-				n.width = aw / k;
-				n.height = 264;
-				n.position.set(-aw / 2, -ah / 2);
-			}
+			const k = ah / 264;
+			this.art.scale.set(k);
+			this.art.width = aw / k;
+			this.art.height = 264;
+			this.art.position.set(-aw / 2, -ah / 2);
+			(this.sweep!.children[1] as PIXI.Graphics).clear().roundRect(-w * 0.46, -h * 0.4, w * 0.92, h * 0.8, h * 0.4).fill(0xffffff);
 			this.halo.width = aw * 1.5;
 			this.halo.height = ah * 2.4;
 		}
@@ -799,7 +799,7 @@ export class UiBar {
 		if (hasArt('ui2_bar')) {
 			const mk = () => new PIXI.NineSliceSprite({ texture: tex('ui2_bar'), leftWidth: 110, rightWidth: 110, topHeight: 50, bottomHeight: 50 });
 			this.barArt = mk();
-			this.barSweep = new Sweep(mk(), 6500, 0.35);
+			this.barSweep = new Sweep(new PIXI.Graphics(), 6500, 0.35);
 			this.barGlow.anchor.set(0.5);
 			this.barGlow.blendMode = 'add';
 			this.barGlow.tint = UI.accent;
@@ -826,13 +826,12 @@ export class UiBar {
 				// art bar: rim ~ 30 % of its 144 px height drawn around the readout area
 				const ah = p.h * 1.32;
 				const aw = p.w + p.h * 0.5;
-				for (const n of [this.barArt, this.barSweep!.children[1] as PIXI.NineSliceSprite]) {
-					const k = ah / 144;
-					n.scale.set(k);
-					n.width = aw / k;
-					n.height = 144;
-					n.position.set(p.x - p.h * 0.25, p.y - p.h * 0.16);
-				}
+				const k = ah / 144;
+				this.barArt.scale.set(k);
+				this.barArt.width = aw / k;
+				this.barArt.height = 144;
+				this.barArt.position.set(p.x - p.h * 0.25, p.y - p.h * 0.16);
+				(this.barSweep!.children[1] as PIXI.Graphics).clear().roundRect(-aw / 2, -ah / 2, aw, ah, ah / 2).fill(0xffffff);
 				this.barRect = { x: p.x - p.h * 0.25, y: p.y - p.h * 0.16, w: aw, h: ah, r: 0 };
 				this.barSweep!.position.set(0, 0);
 				this.barGlow.position.set(p.x + p.w / 2, p.y + p.h / 2);
@@ -1035,7 +1034,6 @@ export class UiBar {
 		if (this.barArt && this.barRect) {
 			this.barSweep!.update(dt, this.barRect.w, this.barRect.h);
 			this.barSweep!.position.set(this.barRect.x + this.barRect.w / 2, this.barRect.y + this.barRect.h / 2);
-			(this.barSweep!.children[1] as PIXI.NineSliceSprite).position.set(-this.barRect.w / 2, -this.barRect.h / 2);
 			// slow bioluminescent breathing under the bar (free spins: magenta)
 			this.barGlow.tint = this.fsShown ? UI.fs : UI.accent;
 			this.barGlow.alpha = 0.08 + 0.05 * Math.sin(this.t * 1.3);
