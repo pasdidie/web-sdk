@@ -180,7 +180,9 @@
 		// mobile stutter. 2x is visually identical at slot-UI sizes and ~44 % fewer pixels.
 		if (app.renderer.resolution > 2) app.renderer.resize(app.screen.width, app.screen.height, 2);
 		scene.setAssets(context.stateApp.loadedAssets as Record<string, unknown>);
-		scene.bg.startVideo(`${assetBase}/assets/glowmaw/bg_loop.mp4`);
+		// 4K loop for large / high-density screens, 1080p otherwise (phones decode it far more easily)
+		const px = Math.max(window.screen.width, window.screen.height) * (window.devicePixelRatio || 1);
+		scene.bg.startVideo(`${assetBase}/assets/glowmaw/${px >= 2200 ? 'bg_loop_4k' : 'bg_loop'}.mp4`);
 		bar = new UiBar(actions);
 		bar.refreshArt();
 		scene.uiLayer.addChild(bar.root);
