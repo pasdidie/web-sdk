@@ -117,15 +117,17 @@ const boardLayout = () => {
 	const portrait = stateLayoutDerived.layoutType() === 'portrait';
 	const free = stateGame.gameType === 'freegame';
 	const usePortraitArt = portrait && !free;
-	const st = usePortraitArt ? PORTRAIT_BASE.screen : STAGES[free ? 'freegame' : 'basegame'].screen;
+	const box = usePortraitArt ? PORTRAIT_BASE.frameBox : STAGES[free ? 'freegame' : 'basegame'].frameBox;
 	const bg = usePortraitArt ? PORTRAIT_BASE.bg : undefined;
-	const a = artToMain(st.x0, st.y0, bg);
-	const b = artToMain(st.x1, st.y1, bg);
-	// opening a little inside the painted screen so the frame sits within the arch
-	const scale = 0.86 * Math.min((b.x - a.x) / FRAME_OPENING_W, (b.y - a.y) / FRAME_OPENING_H);
-	// never wider than the stage (portrait free spins crop the landscape art)
+	const a = artToMain(box.x0, box.y0, bg);
+	const b = artToMain(box.x1, box.y1, bg);
+	// the VISIBLE frame (frame_screen.png: opaque 0.872 x 0.834 of the sprite,
+	// centred) fits the box between the arch bulbs and the footlights
 	const frameW = FRAME_OPENING_W / 0.684;
-	const fit = Math.min(scale, (stateLayoutDerived.mainLayout().width * 0.96) / frameW);
+	const frameH = FRAME_OPENING_H / 0.575;
+	const scale = Math.min((b.x - a.x) / (frameW * 0.872), (b.y - a.y) / (frameH * 0.834));
+	// never wider than the stage (portrait free spins crop the landscape art)
+	const fit = Math.min(scale, (stateLayoutDerived.mainLayout().width * 0.96) / (frameW * 0.872));
 	return {
 		x: (a.x + b.x) / 2 + camera.x,
 		y: (a.y + b.y) / 2 + camera.y,

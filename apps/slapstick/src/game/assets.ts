@@ -327,7 +327,24 @@ export default {
 	fx_confetti: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/fx_confetti.png', import.meta.url).href },
 	fx_particle: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/fx_confetti.png', import.meta.url).href },
 
+	// stage curtains as cloth layers (tools/assets/build_curtains.py): plate behind, one texture per drape, front overlay
+	bg_theatre_plate: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_theatre_plate.png', import.meta.url).href },
+	bg_theatre_curtain_0: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_theatre_curtain_0.png', import.meta.url).href },
+	bg_theatre_curtain_1: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_theatre_curtain_1.png', import.meta.url).href },
+	bg_free_plate: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_free_plate.png', import.meta.url).href },
+	bg_free_curtain_0: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_free_curtain_0.png', import.meta.url).href },
+	bg_free_curtain_1: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_free_curtain_1.png', import.meta.url).href },
+	bg_free_curtain_2: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_free_curtain_2.png', import.meta.url).href },
+	bg_free_front: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_free_front.png', import.meta.url).href },
+	bg_theatre_portrait_plate: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_theatre_portrait_plate.png', import.meta.url).href },
+	bg_theatre_portrait_curtain_0: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_theatre_portrait_curtain_0.png', import.meta.url).href },
+	bg_theatre_portrait_curtain_1: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_theatre_portrait_curtain_1.png', import.meta.url).href },
+	bg_theatre_portrait_curtain_2: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_theatre_portrait_curtain_2.png', import.meta.url).href },
+	bg_theatre_portrait_curtain_3: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_theatre_portrait_curtain_3.png', import.meta.url).href },
 	// painted theatre lights (tools/assets/build_stage_lights.py): additive per-bulb light patches
+	// top of the machine: hanging marquee sign (tools/assets/build_marquee.py)
+	marquee_sign: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/marquee_sign.png', import.meta.url).href },
+	marquee_lights: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/marquee_lights.png', import.meta.url).href },
 	stage_lights_bg_theatre: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_theatre_lights.png', import.meta.url).href },
 	stage_lights_bg_free: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_free_lights.png', import.meta.url).href },
 	stage_lights_bg_theatre_portrait: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_theatre_portrait_lights.png', import.meta.url).href },
@@ -391,5 +408,7 @@ export default {
 	// crank v3 (tools/assets/build_crank3.py): turning arm + free handle
 	crank3_arm: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/crank3_arm.png', import.meta.url).href },
 	crank3_handle: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/crank3_handle.png', import.meta.url).href },
+	// stage rats run cycle (tools/assets/build_rats.py)
+	rat_run: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rats/rat_run.png', import.meta.url).href },
 	pip_camera_crank: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/camera_crank_arm.png', import.meta.url).href },
 } as const;

@@ -25,6 +25,7 @@
 	import ResumeBet from './ResumeBet.svelte';
 	import Sound from './Sound.svelte';
 	import Background from './BackgroundSprite.svelte';
+	import StageRats from './StageRats.svelte';
 	import LoadingScreen from './LoadingScreen.svelte';
 	import BoardFrame from './BoardFrame.svelte';
 	import Board from './Board.svelte';
@@ -37,6 +38,9 @@
 	import FilmOverlay from './FilmOverlay.svelte';
 	import PipPuppet from './PipPuppet.svelte';
 	import MaxWinPlaque from './MaxWinPlaque.svelte';
+	import MarqueeLogo from './MarqueeLogo.svelte';
+	import ProjectorBeam from './ProjectorBeam.svelte';
+	import GameClock from './GameClock.svelte';
 	import PieGag from './PieGag.svelte';
 	import { Filter } from 'pixi.js';
 
@@ -145,6 +149,25 @@
 		return { x, y: at.y, height, showCamera };
 	});
 
+	// Top of the machine (fork P): marquee sign hanging stage-left over the
+	// curtain swag (portrait: top centre), the projection beam from the top-right
+	// corner to the screen. Measured on the background art (game/stage.ts).
+	const topDecor = $derived.by(() => {
+		const type = context.stateLayoutDerived.layoutType();
+		if (type === 'landscape') return { marquee: null, beam: null };
+		const board = context.stateGameDerived.boardLayout();
+		const to = { x: board.x, y: board.y };
+		const spread = board.height * board.scale * 1.75;
+		if (type === 'portrait') {
+			if (context.stateGame.gameType === 'freegame') return { marquee: null, beam: null };
+			const top = artToMain(384, 6, PORTRAIT_BASE.bg);
+			return { marquee: { x: top.x, y: top.y, width: 420 * top.k }, beam: null };
+		}
+		const top = artToMain(204, 22);
+		const corner = artToMain(1400, -40);
+		return { marquee: { x: top.x, y: top.y, width: 340 * top.k }, beam: { from: corner, to, spread } };
+	});
+
 	// Pixi draws canvas text once and never re-renders it when a web font
 	// arrives later: if Limelight/Cinzel aren't loaded when the first Text is
 	// created, the UI stays in the browser's fallback serif. Mount the Pixi app
@@ -183,9 +206,20 @@
 		-->
 		<Sound />
 
+		<!-- top right: the projection beam from the booth over the audience, landing
+		     on the cinema screen (behind the board frame, so it never washes the reels) -->
+		{#if topDecor.beam}
+			<MainContainer>
+				<ProjectorBeam {...topDecor.beam} />
+			</MainContainer>
+		{/if}
+
 		<MainContainer>
 			<BoardFrame />
 		</MainContainer>
+
+		<!-- stage rats: above the backdrop lights and the frame base, below Pip -->
+		<StageRats />
 
 		<MainContainer>
 			<Board />
@@ -208,9 +242,20 @@
 			{/if}
 		</MainContainer>
 
+		<!-- top of the machine: the big hanging SLAPSTICK marquee sign -->
+		{#if topDecor.marquee}
+			<MainContainer>
+				<MarqueeLogo {...topDecor.marquee} />
+			</MainContainer>
+		{/if}
+
 		<UI>
 			{#snippet gameName()}
-				<UiGameName name="SLAPSTICK" />
+				{#if topDecor.marquee}
+					<GameClock />
+				{:else}
+					<UiGameName name="SLAPSTICK" />
+				{/if}
 			{/snippet}
 			{#snippet logo()}
 				<!-- the SLAPSTICK wordmark already sits by the clock (UiGameName) -->

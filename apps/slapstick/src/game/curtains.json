@@ -1,0 +1,143 @@
+{
+ "bg_theatre": {
+  "size": [
+   1376,
+   768
+  ],
+  "pieces": [
+   {
+    "key": "bg_theatre_curtain_0",
+    "x": 71,
+    "y": 11,
+    "w": 233,
+    "h": 605,
+    "side": "left",
+    "rod": 18,
+    "pins": [
+     [
+      112,
+      430,
+      34
+     ]
+    ]
+   },
+   {
+    "key": "bg_theatre_curtain_1",
+    "x": 1074,
+    "y": 11,
+    "w": 234,
+    "h": 605,
+    "side": "right",
+    "rod": 18,
+    "pins": [
+     [
+      1262,
+      430,
+      34
+     ]
+    ]
+   }
+  ],
+  "front": false
+ },
+ "bg_free": {
+  "size": [
+   1376,
+   768
+  ],
+  "pieces": [
+   {
+    "key": "bg_free_curtain_0",
+    "x": 157,
+    "y": 290,
+    "w": 179,
+    "h": 404,
+    "side": "left",
+    "rod": 292,
+    "pins": []
+   },
+   {
+    "key": "bg_free_curtain_1",
+    "x": 1041,
+    "y": 289,
+    "w": 179,
+    "h": 405,
+    "side": "right",
+    "rod": 291,
+    "pins": []
+   },
+   {
+    "key": "bg_free_curtain_2",
+    "x": 563,
+    "y": 89,
+    "w": 251,
+    "h": 147,
+    "side": "top",
+    "rod": 96,
+    "pins": []
+   }
+  ],
+  "front": true
+ },
+ "bg_theatre_portrait": {
+  "size": [
+   768,
+   1376
+  ],
+  "pieces": [
+   {
+    "key": "bg_theatre_portrait_curtain_0",
+    "x": 0,
+    "y": 429,
+    "w": 123,
+    "h": 781,
+    "side": "left",
+    "rod": 436,
+    "pins": [
+     [
+      48,
+      470,
+      50
+     ]
+    ]
+   },
+   {
+    "key": "bg_theatre_portrait_curtain_1",
+    "x": 646,
+    "y": 429,
+    "w": 124,
+    "h": 785,
+    "side": "right",
+    "rod": 436,
+    "pins": [
+     [
+      720,
+      470,
+      50
+     ]
+    ]
+   },
+   {
+    "key": "bg_theatre_portrait_curtain_2",
+    "x": 0,
+    "y": 0,
+    "w": 194,
+    "h": 294,
+    "side": "left",
+    "rod": 4,
+    "pins": []
+   },
+   {
+    "key": "bg_theatre_portrait_curtain_3",
+    "x": 575,
+    "y": 0,
+    "w": 195,
+    "h": 294,
+    "side": "right",
+    "rod": 4,
+    "pins": []
+   }
+  ],
+  "front": false
+ }
+}
