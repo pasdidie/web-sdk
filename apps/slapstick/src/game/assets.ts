@@ -409,6 +409,10 @@ export default {
 	crank3_arm: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/crank3_arm.png', import.meta.url).href },
 	crank3_handle: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/crank3_handle.png', import.meta.url).href },
 	// stage rats run cycle (tools/assets/build_rats.py)
-	rat_run: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rats/rat_run.png', import.meta.url).href },
+	rat_body: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rats/rat_body.png', import.meta.url).href },
+	rat_look: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rats/rat_look.png', import.meta.url).href },
+	rat_legFront: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rats/rat_legFront.png', import.meta.url).href },
+	rat_legHind: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rats/rat_legHind.png', import.meta.url).href },
+	rat_tail: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rats/rat_tail.png', import.meta.url).href },
 	pip_camera_crank: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/camera_crank_arm.png', import.meta.url).href },
 } as const;

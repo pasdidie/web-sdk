@@ -5,19 +5,17 @@
 	 * base). Each theatre is drawn in layers (tools/assets/build_curtains.py):
 	 *   1. plate      the painting, with the wall behind the drapes filled in
 	 *                 from a curtain-less edit (seen when the cloth swings away);
-	 *   2. behindCurtains SLOT — actors that must appear from / disappear behind
-	 *                 the curtains (e.g. rats crossing the stage) mount here, via
-	 *                 the `behindCurtains` snippet prop: it receives the theatre
-	 *                 rect { x, y, w, h, artW, artH } (canvas px of the painting;
-	 *                 art px -> canvas: x + px * w / artW). Call curtainGust()
-	 *                 (game/curtains.ts) when they pass a drape;
-	 *   3. curtains   one CurtainCloth per drape (mass-spring cloth on a mesh);
+	 *   (base / portrait theatres: the drapes are NOT drawn here but by
+ *   StageCurtains.svelte, mounted in Game.svelte above the board frame, so
+ *   actors (rats) can run between the frame and the cloth and truly vanish
+ *   behind it; the free-spins theatre keeps its drapes here, under its front
+ *   film garlands and their lights)
+ *   3. curtains   one CurtainCloth per drape (mass-spring cloth on a mesh);
 	 *   4. front      what hangs in front of the drapes (film garlands, ribbons);
 	 *   5. lights     StageLife: the painted bulbs' animated light.
 	 * Impulses: a billow on wins (winShow), a ripple when free spins start.
 	 */
-	import type { Snippet } from 'svelte';
-	import { Container, Rectangle, Sprite } from 'pixi-svelte';
+	import { Rectangle, Sprite } from 'pixi-svelte';
 	import StageLife, { type BgRect } from './StageLife.svelte';
 	import CurtainCloth from './CurtainCloth.svelte';
 	import { FadeContainer } from 'components-pixi';
@@ -26,9 +24,6 @@
 	import { getContext } from '../game/context';
 	import { curtainGust } from '../game/curtains';
 	import curtains from '../game/curtains.json';
-
-	type Props = { behindCurtains?: Snippet<[{ theatre: 'base' | 'free' | 'portrait'; rect: BgRect }]> };
-	const props: Props = $props();
 
 	const context = getContext();
 	const showBase = $derived(context.stateGame.gameType === 'basegame');
@@ -62,12 +57,11 @@
 {#snippet theatre(name: string, rect: BgRect, which: 'base' | 'free' | 'portrait')}
 	{@const s = rect.w / rect.artW}
 	<Sprite key={`${name}_plate`} x={rect.x} y={rect.y} width={rect.w} height={rect.h} />
-	<Container>
-		{#if props.behindCurtains}{@render props.behindCurtains({ theatre: which, rect })}{/if}
-	</Container>
-	{#each T[name].pieces as piece, i (piece.key)}
-		<CurtainCloth {piece} ox={rect.x} oy={rect.y} scale={s} phase={i * 1.9 + (piece.side === 'right' ? 2.3 : 0)} />
-	{/each}
+	{#if which === 'free'}
+		{#each T[name].pieces as piece, i (piece.key)}
+			<CurtainCloth {piece} ox={rect.x} oy={rect.y} scale={s} phase={i * 1.9 + (piece.side === 'right' ? 2.3 : 0)} />
+		{/each}
+	{/if}
 	{#if T[name].front}
 		<Sprite key={`${name}_front`} x={rect.x} y={rect.y} width={rect.w} height={rect.h} />
 	{/if}

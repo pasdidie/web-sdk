@@ -26,6 +26,7 @@
 	import Sound from './Sound.svelte';
 	import Background from './BackgroundSprite.svelte';
 	import StageRats from './StageRats.svelte';
+	import StageCurtains from './StageCurtains.svelte';
 	import LoadingScreen from './LoadingScreen.svelte';
 	import BoardFrame from './BoardFrame.svelte';
 	import Board from './Board.svelte';
@@ -218,8 +219,13 @@
 			<BoardFrame />
 		</MainContainer>
 
-		<!-- stage rats: above the backdrop lights and the frame base, below Pip -->
-		<StageRats />
+		<!-- base theatre drapes above the frame, rats in between: they run on the
+		     boards in front of the frame base / footlights and slip BEHIND the cloth -->
+		<StageCurtains>
+			{#snippet behind()}
+				<StageRats />
+			{/snippet}
+		</StageCurtains>
 
 		<MainContainer>
 			<Board />
