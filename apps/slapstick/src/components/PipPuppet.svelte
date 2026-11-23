@@ -15,28 +15,26 @@
 
 <script lang="ts">
 	/**
-	 * Monsieur Pip, cut-out puppet (docs/CONCEPT.md section 2).
-	 *
-	 * Every piece is a separate Gemini PNG (tools/assets split_sheets.py ->
-	 * rig/*.png). Coordinates below are in "sheet pixels" of the parts sheet,
-	 * origin at the feet, y up = negative; the whole puppet is scaled by
-	 * `height` / PUPPET_HEIGHT. Motion = pose targets reached through springs
-	 * (Spring: a limb overshoots and settles like a real gesture instead of
-	 * a linear tween) + continuous oscillations from one rAF clock.
-	 * Hops land with a squash of the whole body (squash and stretch).
-	 * The articulated arm pieces of the parts sheet are not used (the
-	 * upper-arm piece reads as a loose sausage); both arms swing at the shoulder.
-	 * The umbrella arm is arm_R_grip (tools/assets/compose_rig.py: arm_R with the
-	 * curled hand of arm_R_lower): the umbrella is drawn behind it, its crook in
-	 * the fist, and hangs from the grip on a damped spring so it swings behind
-	 * every arm move instead of being glued to the arm.
-	 * Expression heads come from a different sheet (bigger scale) and are
-	 * scaled down by HEAD_SCALE to match the body.
+	 * Monsieur Pip v3 (user review: the cut-out pieces from different Gemini
+	 * sheets looked badly assembled). Everything now comes from ONE front
+	 * painting (assets/raw/pip_turnaround.jpeg) and its Gemini edits, built by
+	 * tools/assets/build_pip3.py into game/pip3Rig.json:
+	 *   - body (coat, waistcoat, trousers, boots) and both arms are skinned
+	 *     meshes (SkinnedMesh.svelte): sleeves bend at the elbow and swing at
+	 *     the shoulder as one continuous drawing, blended into the coat;
+	 *   - heads (5 expressions, hatless edits of the same painting), the hat and
+	 *     the umbrella are sprites cut from the same drawing.
+	 * Motion = pose targets reached through springs + continuous loops from one
+	 * rAF clock (unchanged); arm angles are rotations from hanging straight
+	 * down, converted to bone rotations (armBones). Hops squash the body.
 	 */
+
 	import { onMount, untrack } from 'svelte';
 	import { Spring } from 'svelte/motion';
 	import { Rectangle } from 'pixi.js';
 	import { Container, Sprite } from 'pixi-svelte';
+	import rig from '../game/pip3Rig.json';
+	import SkinnedMesh from './SkinnedMesh.svelte';
 	import { stateBet } from 'state-shared';
 
 	import { getContext } from '../game/context';
@@ -47,11 +45,12 @@
 	const context = getContext();
 
 	const PUPPET_HEIGHT = 1000;
-	const HEAD_SCALE = 145 / 253;
-	const CAMERA_SCALE = 0.62 * (938 / 700); // camera_body was exported at 700px max side
+	// v3 rig: 15% bigger than v2 so the crank hub sits within reach of the new,
+	// correctly proportioned arm (shoulder 687 units up, arm 291 long)
+	const CAMERA_SCALE = 1.15 * 0.62 * (938 / 700); // camera_body was exported at 700px max side
 	// camera stands at Pip's screen-left, lens towards the screen, close
 	// enough that his hand can follow the crank handle all the way round
-	const CAMERA_X = -290;
+	const CAMERA_X = -200;
 	// Crank axle = the round knob on the camera box's side panel
 	// (camera_body.png 366x700 anchored at its feet: knob centre ~(161, 210) px
 	// -> rig units), and the boss screw of camera_crank_arm.png (249x415, screw
@@ -59,24 +58,43 @@
 	// the screw and sat off the knob).
 	const CRANK_HUB = { x: (161 - 183) * CAMERA_SCALE, y: (210 - 700) * CAMERA_SCALE };
 	const CRANK_PIVOT = { x: 79 / 249, y: 60 / 415 };
-	const CRANK_SCALE = 0.19;
+	const CRANK_SCALE = 0.155;
 	// handle grip of camera_crank_arm.png relative to its boss screw (px)
 	const CRANK_HANDLE = { x: 180 - 79, y: 365 - 60 };
-	// Inside the curled fist of arm_R_grip (96x351, anchored at its shoulder),
-	// and the matching handle points of the two umbrella sprites.
-	// Arms are two pieces each (compose_rig.py split_arm): the forearm turns
-	// under the round elbow cap drawn on the sleeve, like a paper puppet's
-	// brad. Vectors in piece px: shoulder -> elbow (U_*) and elbow -> hand
-	// (F_*, palm of arm_L / fist of arm_R_grip); anchors = elbow / size.
-	const U_L = { x: 37 - 54, y: 145 - 15.76 };
-	const F_L = { x: 50 - 37, y: 335 - 145 };
-	const ELBOW_ANCHOR_L = { x: 37 / 108, y: 145 / 394 };
-	const U_R = { x: 61 - 48, y: 140 - 14.04 };
-	const ELBOW_ANCHOR_R = { x: 61 / 96, y: 140 / 351 };
-	// inside the curled fist of the grip forearm, relative to its elbow
-	const GRIP = { x: 52 - 61, y: 330 - 140 };
-	const UMBRELLA_HANDLE = { x: 49 / 77, y: 65 / 368 };
+	// v3 rig (tools/assets/build_pip3.py, one painting): bones and points in
+	// rig units (origin between the boots, 1000 units hat top -> soles).
+	type P2 = { x: number; y: number };
+	const bone = (n: string): P2 => {
+		const b = (rig.bones as { name: string; pivot: number[] }[]).find((x) => x.name === n)!;
+		return { x: b.pivot[0], y: b.pivot[1] };
+	};
+	const pt = (n: keyof typeof rig.points): P2 => ({ x: rig.points[n][0], y: rig.points[n][1] });
+	const SH_L = bone('shoulderL');
+	const EL_L = bone('elbowL');
+	const SH_R = bone('shoulderR');
+	const EL_R = bone('elbowR');
+	const HIP_L = bone('hipL');
+	const HIP_R = bone('hipR');
+	const HAND_L = pt('handL');
+	const GRIP_R = pt('gripR');
+	const NECK = pt('neck');
+	const len = (a: P2, b: P2) => Math.hypot(b.x - a.x, b.y - a.y);
+	const dirOf = (a: P2, b: P2) => Math.atan2(b.y - a.y, b.x - a.x);
+	// Arm angles everywhere below (poses, IK) are rotations from HANGING STRAIGHT
+	// DOWN; the painted arms are in an A-pose, so bone rotation = wanted
+	// direction - painted direction.
+	const U_L = { x: 0, y: len(SH_L, EL_L) };
+	const F_L = { x: 0, y: len(EL_L, HAND_L) };
+	const REST = {
+		upL: dirOf(SH_L, EL_L),
+		foreL: dirOf(EL_L, HAND_L),
+		upR: dirOf(SH_R, EL_R),
+		foreR: dirOf(EL_R, GRIP_R),
+	};
+	const UMB = rig.umbrella;
+	// handle of pip_umbrella_open.png (canopy held up)
 	const UMBRELLA_OPEN_HANDLE = { x: 0.5, y: 570 / 700 };
+	const HAT = rig.hat;
 	// Umbrella pendulum: how much it hangs towards gravity vs follows the
 	// wrist, spring stiffness and damping (critically damped ~ 2*sqrt(K)).
 	const SWING_GRAVITY = 0.6;
@@ -84,11 +102,11 @@
 	const SWING_DAMPING = 5.5;
 
 	const HEADS = {
-		neutral: 'pip_head_neutral',
-		sly: 'pip_head_sly',
-		surprised: 'pip_head_surprised',
-		ecstatic: 'pip_head_ecstatic',
-		worried: 'pip_head_worried',
+		neutral: 'pip3_head_neutral',
+		sly: 'pip3_head_sly',
+		surprised: 'pip3_head_surprised',
+		ecstatic: 'pip3_head_ecstatic',
+		worried: 'pip3_head_worried',
 	} as const;
 	type HeadKey = keyof typeof HEADS;
 
@@ -100,7 +118,8 @@
 	const TIP_LIFT = 55;
 	// where the hand takes the brim, relative to the hat anchor (pip_hat_v2
 	// at scale 0.46: left tip of the brim)
-	const HAT_GRAB = { x: -88, y: -6 };
+	// left tip of the brim relative to the brim base (orig px (455,248) vs (562,268))
+	const HAT_GRAB = { x: -107 * rig.unitsPerOrigPx, y: -20 * rig.unitsPerOrigPx };
 
 	// Per-mood pose targets (radians / sheet px) and how long the mood holds
 	// before Pip falls back to idle (0 = until the next mood).
@@ -133,7 +152,7 @@
 	// poses: see crankIk / tip below.
 	const POSES: Record<PipMood, Pose> = {
 		idle: IDLE,
-		crank: { ...IDLE, lean: -0.05 },
+		crank: { ...IDLE, lean: -0.08 },
 		anticipation: { ...IDLE, head: 'surprised', lean: 0.06, armUmbrella: -0.45, elbowUmbrella: -0.7 },
 		winSmall: { ...IDLE, head: 'sly', holdMs: TIP_TOTAL * 1000 },
 		// "ta-da": the umbrella hand presents the screen, the other on the hip
@@ -409,11 +428,6 @@
 	// whole-body rotation (pose lean + sway + a little of the pointer look)
 	const bodyRot = $derived(lean.current + sway + look * 0.3);
 	const headTilt = $derived(Math.sin(time * 0.9) * 0.04 + 0.12 * wShrug + look);
-	// Moustache twitch: a short burst every ~4.5s, constant when excited.
-	const twitchPhase = $derived(time % 4.5);
-	const moustacheRot = $derived(
-		Math.sin(time * 28) * 0.08 * wExcite + (twitchPhase < 0.35 ? Math.sin(twitchPhase * 60) * 0.1 : 0) * (1 - wExcite),
-	);
 	const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 	// Hat tip timeline: reach (hand travels to the brim), lift and put back
 	// (hat and hand move together), release (hand goes back to its pose).
@@ -421,7 +435,8 @@
 	const tipLift = $derived(tipT > TIP_REACH && tipT < TIP_LIFT_END ? Math.sin((Math.PI * (tipT - TIP_REACH)) / (TIP_LIFT_END - TIP_REACH)) : 0);
 	// on a big win the hat hops off the head a beat after each jump and lands back
 	const hatHop = $derived(Math.max(0, Math.sin(time * 9 - 0.9)) * 22 * wBig);
-	const hatY = $derived(-142 - hatLift.current - TIP_LIFT * tipLift - hatHop);
+	const HAT_BASE_Y = HAT.at[1] - NECK.y;
+	const hatY = $derived(HAT_BASE_Y - hatLift.current - TIP_LIFT * tipLift - hatHop);
 	const hatRot = $derived(hatTilt.current - 0.35 * tipLift);
 
 	type Vec = { x: number; y: number };
@@ -458,7 +473,7 @@
 		const local = rot({ x: p.x, y: p.y - bob }, -bodyRot);
 		return { x: local.x / (1 + squash * 0.6), y: local.y / (1 - squash) };
 	};
-	const SHOULDER_L = { x: -90, y: -606 };
+	const SHOULDER_L = SH_L;
 	const crankHandle = $derived.by(() => {
 		const handle = rot({ x: CRANK_HANDLE.x * CRANK_SCALE, y: CRANK_HANDLE.y * CRANK_SCALE }, crankAngle);
 		return { x: CAMERA_X + CRANK_HUB.x + handle.x, y: CRANK_HUB.y + handle.y };
@@ -466,7 +481,7 @@
 	const hatGrab = $derived.by(() => {
 		const onHat = rot(HAT_GRAB, hatRot);
 		const inHead = rot({ x: onHat.x, y: hatY + onHat.y }, headTilt);
-		return { x: inHead.x, y: NECK_Y + inHead.y };
+		return { x: NECK.x + inHead.x, y: NECK.y + inHead.y };
 	});
 
 	const armL = $derived.by(() => {
@@ -490,11 +505,40 @@
 	const openA = $derived(Math.max(0, Math.min(1, openAmount.current)));
 
 	const scale = $derived(props.height / PUPPET_HEIGHT);
-	// Shoulder pivots sit inside the coat's shoulders (torso.png is ~±85 px
-	// wide there), so only the sleeve below the shoulder seam shows.
-	const SHOULDER_X = 90;
-	const shoulderY = -606;
-	const NECK_Y = -655;
+
+	// ---- skinning: one affine matrix [a, b, c, d, tx, ty] per rig bone
+	type M = number[];
+	const I: M = [1, 0, 0, 1, 0, 0];
+	const mul = (m: M, n: M): M => [
+		m[0] * n[0] + m[2] * n[1],
+		m[1] * n[0] + m[3] * n[1],
+		m[0] * n[2] + m[2] * n[3],
+		m[1] * n[2] + m[3] * n[3],
+		m[0] * n[4] + m[2] * n[5] + m[4],
+		m[1] * n[4] + m[3] * n[5] + m[5],
+	];
+	const rotAbout = (p: P2, a: number): M => {
+		const c = Math.cos(a);
+		const sn = Math.sin(a);
+		return [c, sn, -sn, c, p.x - c * p.x + sn * p.y, p.y - sn * p.x - c * p.y];
+	};
+	const apply = (m: M, p: P2): P2 => ({ x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] });
+	// hanging-based angles -> bone rotations
+	const armBones = (a: ArmAngles, sh: P2, el: P2, restUp: number, restFore: number) => {
+		const up = Math.PI / 2 + a.a1 - restUp;
+		const fore = Math.PI / 2 + a.a1 + a.a2 - restFore - up;
+		const mUp = rotAbout(sh, up);
+		const mFore = mul(mUp, rotAbout(el, fore));
+		return { mUp, mFore, foreRot: up + fore };
+	};
+	const L = $derived(armBones(armL, SH_L, EL_L, REST.upL, REST.foreL));
+	const Rt = $derived(armBones(armR, SH_R, EL_R, REST.upR, REST.foreR));
+	// rig.bones order: root, shoulderL, elbowL, shoulderR, elbowR, hipL, hipR
+	const bones = $derived([I, L.mUp, L.mFore, Rt.mUp, Rt.mFore, rotAbout(HIP_L, legKick), rotAbout(HIP_R, -legKick)]);
+	const grip = $derived(apply(Rt.mFore, GRIP_R));
+	// the umbrella frame turns with the forearm; at a hanging arm it is upright
+	const umbFrameRot = $derived(Rt.foreRot);
+	const hangOffset = Math.PI / 2 - REST.foreR;
 </script>
 
 <Container x={props.x} y={props.y} scale={scale} zIndex={2}>
@@ -534,69 +578,53 @@
 		onpointertap={poke}
 	>
 
-		<!-- both arms hang BEHIND the torso: their rounded sleeve tops hide under the coat's shoulders -->
-		<!-- crank arm (screen left): turns the camera crank, tips the hat -->
-		<Container x={-SHOULDER_X} y={shoulderY} rotation={armL.a1}>
-			<Container x={U_L.x} y={U_L.y} rotation={armL.a2}>
-				<Sprite key="pip_arm_L_fore" anchor={ELBOW_ANCHOR_L} />
-			</Container>
-			<Sprite key="pip_arm_L_upper" anchor={{ x: 0.5, y: 0.04 }} />
-		</Container>
+		<!-- v3: ONE painting. Body (coat, trousers, boots; hips kick) and both
+		     arms are skinned meshes of the same drawing, so sleeves bend in one
+		     piece and meet the coat exactly; heads, hat and umbrella are cut from
+		     the same painting / its Gemini edits (tools/assets/build_pip3.py). -->
+		<SkinnedMesh key={rig.meshes.body.key} verts={rig.meshes.body.verts} uvs={rig.meshes.body.uvs} indices={rig.meshes.body.indices} weights={rig.meshes.body.weights} size={[1, 1]} {bones} />
 
-		<!-- umbrella arm (screen right): umbrella behind the fist, crook in the hand -->
-		<Container x={SHOULDER_X} y={shoulderY} rotation={armR.a1}>
-			<Container x={U_R.x} y={U_R.y} rotation={armR.a2}>
-				<!-- held aloft: canopy kept upright whatever the arm angle; both
-				     umbrellas stay mounted (see the head slots) and cross-fade -->
-				<Sprite
-					key="pip_umbrella_open"
-					anchor={UMBRELLA_OPEN_HANDLE}
-					x={GRIP.x}
-					y={GRIP.y}
-					scale={0.55 * Math.max(0, 0.35 + 0.65 * openAmount.current)}
-					alpha={openA}
-					rotation={-armR.a1 - armR.a2 - bodyRot + sway + 0.15 + Math.sin(time * 4.5) * 0.08 * openA}
-					visible={openA > 0.01}
-				/>
-				<Sprite key="pip_umbrella" anchor={UMBRELLA_HANDLE} x={GRIP.x} y={GRIP.y} rotation={swing} alpha={1 - openA} visible={openA < 0.99} />
-				<Sprite key="pip_arm_R_grip_fore" anchor={ELBOW_ANCHOR_R} />
-			</Container>
-			<Sprite key="pip_arm_R_grip_upper" anchor={{ x: 0.5, y: 0.04 }} />
-		</Container>
-		<Sprite key="pip_torso" anchor={{ x: 0.5, y: 0 }} y={-700} scale={{ x: 1, y: 1 + breathe }} />
-
-		<!-- legs + boots IN FRONT of the torso: a tailcoat's tails hang behind the
-		     legs, and drawn behind, the dark coat lining between the tails cut the
-		     trousers off at the hips. leg_*_front.png = leg minus its waistband
-		     (top 84 px), top edge feathered into the checked seat of the torso. -->
-		<Container x={-38} y={-448} rotation={legKick}>
-			<Sprite key="pip_leg_L_front" anchor={{ x: 0.5, y: 0 }} y={84} />
-			<Sprite key="pip_boot_L" anchor={{ x: 0.6, y: 0.75 }} x={-12} y={400} />
-		</Container>
-		<Container x={38} y={-448} rotation={-legKick}>
-			<Sprite key="pip_leg_R_front" anchor={{ x: 0.5, y: 0 }} y={84} />
-			<Sprite key="pip_boot_R" anchor={{ x: 0.4, y: 0.75 }} x={12} y={400} />
-		</Container>
-
-		<!-- head in front of the torso, chin tucked into the collar (the torso piece has an empty collar) -->
-		<Container x={0} y={NECK_Y} rotation={headTilt}>
-			<!-- both head slots stay mounted: pixi-svelte appends a sprite mounted
-			     later by an {#if} on top of its siblings, which drew the
-			     cross-faded head over the moustache and the hat -->
-			<Sprite key={HEADS[prevHead ?? head]} anchor={{ x: 0.5, y: 0.97 }} scale={HEAD_SCALE * headPop} alpha={prevHead ? 1 - headFade : 0} />
-			<Sprite key={HEADS[head]} anchor={{ x: 0.5, y: 0.97 }} scale={HEAD_SCALE * headPop} alpha={prevHead ? headFade : 1} />
-			<!-- expression heads are drawn without moustache so it can twitch on its own -->
-			<Sprite key="pip_moustache" anchor={{ x: 0.5, y: 0.3 }} y={-62} rotation={moustacheRot} scale={0.95} />
-
-			<!-- pip_hat_v2.png: front view, brim seen from above (the old piece showed its inside and looked like it floated) -->
+		<!-- umbrella in the right fist (behind it): the closed one hangs and swings,
+		     the open canopy is held up; both stay mounted and cross-fade -->
+		<Container x={grip.x} y={grip.y} rotation={umbFrameRot}>
 			<Sprite
-				key="pip_hat"
-				anchor={{ x: 0.5, y: 0.88 }}
-				y={hatY}
-				scale={0.46}
-				rotation={hatRot}
+				key="pip_umbrella_open"
+				anchor={UMBRELLA_OPEN_HANDLE}
+				scale={0.55 * Math.max(0, 0.35 + 0.65 * openAmount.current)}
+				alpha={openA}
+				rotation={-umbFrameRot - bodyRot + sway + 0.15 + Math.sin(time * 4.5) * 0.08 * openA}
+				visible={openA > 0.01}
+			/>
+			<Sprite
+				key={UMB.key}
+				anchor={{ x: UMB.anchor[0], y: UMB.anchor[1] }}
+				width={UMB.size[0]}
+				height={UMB.size[1]}
+				rotation={-hangOffset + swing}
+				alpha={1 - openA}
+				visible={openA < 0.99}
 			/>
 		</Container>
 
+		<SkinnedMesh key={rig.meshes.armR.key} verts={rig.meshes.armR.verts} uvs={rig.meshes.armR.uvs} indices={rig.meshes.armR.indices} weights={rig.meshes.armR.weights} size={[1, 1]} {bones} />
+		<SkinnedMesh key={rig.meshes.armL.key} verts={rig.meshes.armL.verts} uvs={rig.meshes.armL.uvs} indices={rig.meshes.armL.indices} weights={rig.meshes.armL.weights} size={[1, 1]} {bones} />
+
+		<!-- head on the collar; both head slots stay mounted (pixi-svelte appends a
+		     sprite mounted later by an {#if} on top of its siblings) -->
+		<Container x={NECK.x} y={NECK.y} rotation={headTilt}>
+			{@const hd = rig.heads[prevHead ?? head]}
+			{@const hn = rig.heads[head]}
+			<Sprite key={hd.key} anchor={{ x: hd.anchor[0], y: hd.anchor[1] }} width={hd.size[0] * headPop} height={hd.size[1] * headPop} alpha={prevHead ? 1 - headFade : 0} />
+			<Sprite key={hn.key} anchor={{ x: hn.anchor[0], y: hn.anchor[1] }} width={hn.size[0] * headPop} height={hn.size[1] * headPop} alpha={prevHead ? headFade : 1} />
+			<Sprite
+				key={HAT.key}
+				anchor={{ x: HAT.anchor[0], y: HAT.anchor[1] }}
+				x={HAT.at[0] - NECK.x}
+				y={hatY}
+				width={HAT.size[0]}
+				height={HAT.size[1]}
+				rotation={hatRot}
+			/>
+		</Container>
 	</Container>
 </Container>
