@@ -122,7 +122,8 @@
 		const visibleLeft = main.width / 2 - context.stateLayoutDerived.canvasSizes().width / 2 / main.scale;
 		const shift = phoneLandscape ? 0 : Math.max(0, visibleLeft + 12 - (at.x - 130 * u));
 		const x = at.x + shift;
-		const frameHalf = ((board.height * 1.08) / 0.575) * (1200 / 896) * 0.5 * board.scale;
+		// visible half-width of the frame art (its sprite has a transparent margin)
+		const frameHalf = ((board.height * 1.08) / 0.575) * (1200 / 896) * 0.5 * board.scale * 0.95;
 		const cameraRight = x + (PIP_CAMERA.x + 180) * u;
 		const showCamera = !phoneLandscape && cameraRight < board.x - frameHalf + 6;
 		return { x, y: at.y, height, showCamera };
