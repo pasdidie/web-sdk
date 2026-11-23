@@ -207,14 +207,6 @@
 		-->
 		<Sound />
 
-		<!-- top right: the projection beam from the booth over the audience, landing
-		     on the cinema screen (behind the board frame, so it never washes the reels) -->
-		{#if topDecor.beam}
-			<MainContainer>
-				<ProjectorBeam {...topDecor.beam} />
-			</MainContainer>
-		{/if}
-
 		<MainContainer>
 			<BoardFrame />
 		</MainContainer>
@@ -226,6 +218,14 @@
 				<StageRats />
 			{/snippet}
 		</StageCurtains>
+
+		<!-- top right: the projection beam from the booth over the audience: drawn over
+		     the curtain cloth (it shines in front of the drapes), under the board -->
+		{#if topDecor.beam}
+			<MainContainer>
+				<ProjectorBeam {...topDecor.beam} />
+			</MainContainer>
+		{/if}
 
 		<MainContainer>
 			<Board />

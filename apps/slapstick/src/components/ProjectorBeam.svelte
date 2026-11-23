@@ -104,9 +104,10 @@
 	const dy = $derived(props.to.y - props.from.y);
 	const length = $derived(Math.hypot(dx, dy));
 	const angle = $derived(Math.atan2(dy, dx));
-	// film-rate shutter flicker (two blades at ~18 fps) + slow lamp breathing
+	// a faint film-rate shutter shimmer + slow lamp breathing (kept subtle: a strong
+	// flicker read as a rendering bug)
 	const flicker = $derived(
-		still ? 0.5 : level * (0.82 + 0.1 * Math.sin(time * 2 * Math.PI * 18) * Math.sin(time * 2 * Math.PI * 3.1) + 0.05 * Math.sin(time * 1.3)),
+		still ? 0.5 : level * (0.88 + 0.03 * Math.sin(time * 2 * Math.PI * 18) + 0.04 * Math.sin(time * 1.3)),
 	);
 
 	const drawDust = (g: PIXI.Graphics) => {
