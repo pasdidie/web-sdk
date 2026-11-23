@@ -239,6 +239,36 @@ export class Scene {
 		this.frameFallback.resize(BOARD_W * p.board.s + 34, BOARD_H * p.board.s + 34);
 		this.mascot.root.position.set(p.mascot.x, p.mascot.y);
 		this.mascot.setHeight(p.mascot.h);
+		{
+			// roaming room between spins: the visible stage right of the frame (left of it when Maw sits left),
+			// never over the board; in fish units around his post
+			const k = p.mascot.h / 613;
+			const vx0 = -this.stage.x / this.k;
+			const vx1 = (w - this.stage.x) / this.k;
+			const vy0 = -this.stage.y / this.k;
+			const vy1 = (h - this.stage.y) / this.k;
+			const half = (BOARD_W * p.board.s) / 2 + FRAME_FIT.pad + 70 * p.board.s;
+			const halfH = (BOARD_H * p.board.s) / 2 + FRAME_FIT.pad + 70 * p.board.s;
+			const right = p.mascot.x > p.board.x;
+			const besideBoard = Math.abs(p.mascot.x - p.board.x) > half;
+			let x0 = p.mascot.x;
+			let x1 = p.mascot.x;
+			if (besideBoard && right) {
+				x0 = Math.min(p.mascot.x, p.board.x + half + 560 * k);
+				x1 = Math.max(p.mascot.x, vx1 - 420 * k);
+			} else if (besideBoard) {
+				x0 = Math.min(p.mascot.x, vx0 + 420 * k);
+				x1 = Math.max(p.mascot.x, p.board.x - half - 560 * k);
+			} else {
+				x0 = Math.min(p.mascot.x, vx0 + 560 * k);
+				x1 = Math.max(p.mascot.x, vx1 - 560 * k);
+			}
+			let y0 = Math.min(p.mascot.y, vy0 + 330 * k);
+			// stay clear of the bet bar / spin button under him
+			let y1 = Math.max(p.mascot.y, Math.min(vy1 - 360 * k, p.mascot.y + 200 * k));
+			if (!besideBoard) y1 = Math.min(y1, Math.max(p.mascot.y, p.board.y - halfH - 300 * k));
+			this.mascot.setRoamLocal((x0 - p.mascot.x) / k, (x1 - p.mascot.x) / k, (y0 - p.mascot.y) / k, (y1 - p.mascot.y) / k);
+		}
 		// tablet: Maw sits ~14 px under the stage top, so its head (and lure) may barely rise
 		this.mascot.headroom = this.layoutType === 'tablet' ? 0.04 : 0.22;
 		const logoTex = this.logo.texture;

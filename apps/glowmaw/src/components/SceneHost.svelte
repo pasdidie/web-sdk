@@ -6,7 +6,6 @@
 	 */
 	import * as PIXI from 'pixi.js';
 	import { assets as assetBase } from '$app/paths';
-	import videoMeta from '../game/videos.json';
 	import { onDestroy } from 'svelte';
 	import { stateBet, stateBetDerived, stateConfig, stateSound, stateUrlDerived, stateUi } from 'state-shared';
 
@@ -182,8 +181,6 @@
 		if (app.renderer.resolution > 2) app.renderer.resize(app.screen.width, app.screen.height, 2);
 		scene.setAssets(context.stateApp.loadedAssets as Record<string, unknown>);
 		scene.bg.startVideo(`${assetBase}/assets/glowmaw/bg_loop.mp4`);
-		if (videoMeta.maw_idle) scene.mascot.setIdleVideo(`${assetBase}/assets/glowmaw/maw_idle.mp4`, videoMeta.maw_idle);
-		if (videoMeta.maw_roar) scene.mascot.addReactionVideo('roar', `${assetBase}/assets/glowmaw/maw_roar.mp4`, videoMeta.maw_roar);
 		bar = new UiBar(actions);
 		bar.refreshArt();
 		scene.uiLayer.addChild(bar.root);
