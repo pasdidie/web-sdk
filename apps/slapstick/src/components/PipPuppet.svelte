@@ -34,6 +34,7 @@
 	import { Rectangle } from 'pixi.js';
 	import { Container, Sprite } from 'pixi-svelte';
 	import rig from '../game/pip3Rig.json';
+	import cam from '../game/camera3.json';
 	import SkinnedMesh from './SkinnedMesh.svelte';
 	import { stateBet } from 'state-shared';
 
@@ -51,12 +52,14 @@
 	// camera stands at Pip's screen-left, lens towards the screen, close
 	// enough that his hand can follow the crank handle all the way round
 	const CAMERA_X = -200;
-	// Crank axle = the round knob on the camera box's side panel
-	// (camera_body.png 366x700 anchored at its feet: knob centre ~(161, 210) px
-	// -> rig units), and the boss screw of camera_crank_arm.png (249x415, screw
-	// ~(79, 60) px; compose_rig.py removed the sheet's gear disc, which orbited
-	// the screw and sat off the knob).
-	const CRANK_HUB = { x: (161 - 183) * CAMERA_SCALE, y: (210 - 700) * CAMERA_SCALE };
+	// Camera v3 (game/camera3.json, camera px of cam3_body 472x918, anchored at
+	// its feet): same displayed size as v2 (v2 texture was 700 px tall for the
+	// same 917 source px). Crank axle = the round knob on the box side.
+	const CAM_PX = (CAMERA_SCALE * 700) / cam.size[1];
+	const camPt = (p: number[]) => ({ x: (p[0] - cam.size[0] / 2) * CAM_PX, y: (p[1] - cam.size[1]) * CAM_PX });
+	const CRANK_HUB = camPt(cam.knob);
+	const REEL_FRONT = { ...cam.faces.front, at: camPt(cam.faces.front.centre) };
+	const REEL_BACK = { ...cam.faces.back, at: camPt(cam.faces.back.centre) };
 	const CRANK_PIVOT = { x: 79 / 249, y: 60 / 415 };
 	const CRANK_SCALE = 0.155;
 	// handle grip of camera_crank_arm.png relative to its boss screw (px)
@@ -547,15 +550,20 @@
 		<!-- the camera judders a little while cranked, its front reel turns -->
 		<Container x={CAMERA_X} y={0}>
 			<Container y={-Math.abs(Math.sin(crankAngle * 2)) * 2.2 * wCrank} rotation={Math.sin(crankAngle * 3) * 0.006 * wCrank}>
-				<Sprite key="pip_camera_body" anchor={{ x: 0.5, y: 1 }} scale={CAMERA_SCALE} />
-				<Sprite
-					key="pip_camera_reel"
-					anchor={0.5}
-					x={(214 - 183) * CAMERA_SCALE}
-					y={(75 - 700) * CAMERA_SCALE}
-					scale={CAMERA_SCALE}
-					rotation={crankAngle * 0.7}
-				/>
+				<!-- body with both reel faces emptied; each face turns inside its
+				     painted rim (un-squashed circle texture, squashed back onto the
+				     perspective ellipse), its lighting stays put (multiply), the
+				     belt stays on top of the back reel -->
+				<Sprite key="cam3_body" anchor={{ x: 0.5, y: 1 }} scale={CAM_PX} />
+				{#each [REEL_BACK, REEL_FRONT] as reel, i (i)}
+					<Container x={reel.at.x} y={reel.at.y} rotation={reel.tilt}>
+						<Container scale={{ x: (reel.axes[0] / reel.axes[1]) * CAM_PX, y: CAM_PX }}>
+							<Sprite key={i === 0 ? 'cam3_reel_back' : 'cam3_reel_front'} anchor={0.5} rotation={crankAngle * 0.85 + i * 0.6} />
+						</Container>
+					</Container>
+					<Sprite key={i === 0 ? 'cam3_light_back' : 'cam3_light_front'} anchor={{ x: 0.5, y: 1 }} scale={CAM_PX} blendMode="multiply" />
+					{#if i === 0}<Sprite key="cam3_belt" anchor={{ x: 0.5, y: 1 }} scale={CAM_PX} />{/if}
+				{/each}
 			</Container>
 			<Sprite
 				key="pip_camera_crank"

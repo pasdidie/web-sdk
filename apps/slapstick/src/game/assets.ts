@@ -328,8 +328,6 @@ export default {
 	icon_menuExit: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/icons/icon_menuExit.png', import.meta.url).href },
 	icon_spin: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/icons/icon_spin.png', import.meta.url).href },
 	// two-piece arms (tools/assets/compose_rig.py split_arm)
-	// front film reel cut out of camera_body (centre 214,75 px, r 66): turns with the crank
-	pip_camera_reel: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/camera_reel_front.png', import.meta.url).href },
 	// Pip v3: one painting (tools/assets/build_pip3.py): body + arms as skinned meshes, heads/hat/umbrella sprites
 	pip3_body: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig3/pip3_body.png', import.meta.url).href },
 	pip3_arm_L: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig3/pip3_arm_L.png', import.meta.url).href },
@@ -341,6 +339,12 @@ export default {
 	pip3_head_surprised: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig3/pip3_head_surprised.png', import.meta.url).href },
 	pip3_head_ecstatic: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig3/pip3_head_ecstatic.png', import.meta.url).href },
 	pip3_head_worried: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig3/pip3_head_worried.png', import.meta.url).href },
-	pip_camera_body: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/camera_body.png', import.meta.url).href },
+	// camera v3 (tools/assets/build_camera3.py): holed reels that turn inside their painted rims
+	cam3_body: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/cam3_body.png', import.meta.url).href },
+	cam3_reel_front: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/cam3_reel_front.png', import.meta.url).href },
+	cam3_reel_back: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/cam3_reel_back.png', import.meta.url).href },
+	cam3_light_front: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/cam3_light_front.png', import.meta.url).href },
+	cam3_light_back: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/cam3_light_back.png', import.meta.url).href },
+	cam3_belt: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/cam3_belt.png', import.meta.url).href },
 	pip_camera_crank: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/camera_crank_arm.png', import.meta.url).href },
 } as const;
