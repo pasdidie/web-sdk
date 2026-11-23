@@ -38,6 +38,13 @@ export default {
 			"buyBonus": true,
 			"rtp": 0.965,
 			"max_win": 5000.0
+		},
+		"reels": {
+			"cost": 62.0,
+			"feature": false,
+			"buyBonus": true,
+			"rtp": 0.965,
+			"max_win": 5000.0
 		}
 	},
 	"paylines": {
@@ -68,10 +75,10 @@ export default {
 		]
 	},
 	"symbols": {
-		"L3": {
+		"H3": {
 			"paytable": [
 				{
-					"3": 0.5
+					"3": 5
 				}
 			]
 		},
@@ -86,6 +93,13 @@ export default {
 				"multiplier"
 			]
 		},
+		"L1": {
+			"paytable": [
+				{
+					"3": 2
+				}
+			]
+		},
 		"H2": {
 			"paytable": [
 				{
@@ -93,10 +107,17 @@ export default {
 				}
 			]
 		},
-		"L1": {
+		"L2": {
 			"paytable": [
 				{
-					"3": 2
+					"3": 1
+				}
+			]
+		},
+		"L3": {
+			"paytable": [
+				{
+					"3": 0.5
 				}
 			]
 		},
@@ -107,24 +128,10 @@ export default {
 				}
 			]
 		},
-		"H3": {
-			"paytable": [
-				{
-					"3": 5
-				}
-			]
-		},
 		"S": {
 			"paytable": null,
 			"special_properties": [
 				"scatter"
-			]
-		},
-		"L2": {
-			"paytable": [
-				{
-					"3": 1
-				}
 			]
 		}
 	},

@@ -23,6 +23,8 @@ const primaryMachines = createPrimaryMachines<Bet>({
 	onNewGameStart: async () => {
 		if ((stateBet.isTurbo && stateXstateDerived.isAutoBetting()) || stateBet.isSpaceHold) return;
 		stateBet.winBookEventAmount = 0;
+		// Silver Reels rounds have no reveal: the reels must not start spinning
+		if (stateBet.activeBetModeKey.toLowerCase() === 'reels') return;
 		await stateGameDerived.enhancedBoard.preSpin({
 			paddingBoard: config.paddingReels[stateGame.gameType],
 		});

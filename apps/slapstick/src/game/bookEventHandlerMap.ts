@@ -223,6 +223,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 	// v3 Silver Reels (hold & win buy): HoldAndWin.svelte draws it over the screen
 	holdStart: async (bookEvent: BookEventOfType<'holdStart'>) => {
 		stateGame.holdActive = true;
+		// no reveal in a Silver Reels round: settle anything still spinning
+		stateGameDerived.enhancedBoard.settle(stateGameDerived.boardRaw());
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'anticipation' });
 		await eventEmitter.broadcastAsync({ type: 'holdShow', coins: bookEvent.coins, respins: bookEvent.respins });
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'crank' });
