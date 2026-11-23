@@ -500,8 +500,19 @@
 <Container x={props.x} y={props.y} scale={scale} zIndex={2}>
 	{#if props.showCamera ?? true}
 		<!-- Hand-cranked camera on its tripod, crank turns while the reels spin -->
+		<!-- the camera judders a little while cranked, its front reel turns -->
 		<Container x={CAMERA_X} y={0}>
-			<Sprite key="pip_camera_body" anchor={{ x: 0.5, y: 1 }} scale={CAMERA_SCALE} />
+			<Container y={-Math.abs(Math.sin(crankAngle * 2)) * 2.2 * wCrank} rotation={Math.sin(crankAngle * 3) * 0.006 * wCrank}>
+				<Sprite key="pip_camera_body" anchor={{ x: 0.5, y: 1 }} scale={CAMERA_SCALE} />
+				<Sprite
+					key="pip_camera_reel"
+					anchor={0.5}
+					x={(214 - 183) * CAMERA_SCALE}
+					y={(75 - 700) * CAMERA_SCALE}
+					scale={CAMERA_SCALE}
+					rotation={crankAngle * 0.7}
+				/>
+			</Container>
 			<Sprite
 				key="pip_camera_crank"
 				anchor={CRANK_PIVOT}

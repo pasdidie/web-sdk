@@ -8,6 +8,7 @@
 	import { stateModal } from 'state-shared';
 
 	import LayoutDesktopSlapstick from './ui/LayoutDesktopSlapstick.svelte';
+	import { STAGES, artToMain } from '../game/stage';
 	import { UI, UiGameName, setMetalTextTheme, setUiSkin } from 'components-ui-pixi';
 	import { GameVersion, Modals } from 'components-ui-html';
 	import PayTableContent from './PayTableContent.svelte';
@@ -75,8 +76,11 @@
 			// stage-left of the WIN panel, below the screen frame; no camera (no room)
 			return { x: 125, y: board.y + board.height * board.scale * 0.5 + 410, height: 360, showCamera: false };
 		}
-		// Just left of the screen frame (frame is ~2.5x the board height wide), feet above the UI bar.
-		return { x: board.x - board.height * 1.07 - 110, y: board.y + board.height / 2 + 88, height: 430, showCamera: true };
+		// Feet on the painted stage floor, stage-left of the cinema screen
+		// (game/stage.ts: measured on each theatre's art)
+		const st = STAGES[context.stateGame.gameType === 'freegame' ? 'freegame' : 'basegame'];
+		const at = artToMain(st.pipX, st.floorY);
+		return { x: at.x, y: at.y, height: 380 * at.k, showCamera: true };
 	});
 
 	// Pixi draws canvas text once and never re-renders it when a web font

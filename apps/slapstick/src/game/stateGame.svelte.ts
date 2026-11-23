@@ -8,6 +8,7 @@ import { createGetWinLevelDataByWinLevelAlias } from 'utils-shared/winLevel';
 import type { GameType, Position, RawSymbol, SymbolState } from './types';
 import { camera, shakeCamera } from './camera.svelte';
 import { stateLayoutDerived } from './stateLayout';
+import { STAGES, artToMain } from './stage';
 import { winLevelMap } from './winLevelMap';
 import { eventEmitter } from './eventEmitter';
 import {
@@ -101,14 +102,37 @@ export const stateGame = $state({
 // 800px portrait stage, so the whole screen is drawn at PORTRAIT_BOARD_SCALE
 // and raised to leave Pip a spot on the stage below it.
 const PORTRAIT_BOARD_SCALE = 0.8;
-const boardLayout = () => ({
-	x: stateLayoutDerived.mainLayout().width * (stateLayoutDerived.layoutType() === 'portrait' ? 0.5 : 0.56) + camera.x,
-	y: stateLayoutDerived.mainLayout().height * (stateLayoutDerived.layoutType() === 'portrait' ? 0.34 : 0.44) + camera.y,
-	scale: stateLayoutDerived.layoutType() === 'portrait' ? PORTRAIT_BOARD_SCALE : 1,
-	anchor: { x: 0.5, y: 0.5 },
-	pivot: { x: BOARD_SIZES.width / 2, y: BOARD_SIZES.height / 2 },
-	...BOARD_SIZES,
-});
+// Landscape / desktop: the frame's opening is fitted onto the painted cinema
+// screen of the current theatre (game/stage.ts); portrait keeps its layout.
+// BoardFrame: opening = 0.684 x 0.575 of a frame 1.08 / 0.575 board-heights tall.
+const FRAME_OPENING_W = (BOARD_SIZES.height * 1.08 * (1200 / 896) * 0.684) / 0.575;
+const FRAME_OPENING_H = BOARD_SIZES.height * 1.08;
+const boardLayout = () => {
+	const portrait = stateLayoutDerived.layoutType() === 'portrait';
+	if (portrait) {
+		return {
+			x: stateLayoutDerived.mainLayout().width * 0.5 + camera.x,
+			y: stateLayoutDerived.mainLayout().height * 0.34 + camera.y,
+			scale: PORTRAIT_BOARD_SCALE,
+			anchor: { x: 0.5, y: 0.5 },
+			pivot: { x: BOARD_SIZES.width / 2, y: BOARD_SIZES.height / 2 },
+			...BOARD_SIZES,
+		};
+	}
+	const st = STAGES[stateGame.gameType === 'freegame' ? 'freegame' : 'basegame'].screen;
+	const a = artToMain(st.x0, st.y0);
+	const b = artToMain(st.x1, st.y1);
+	// opening a little inside the painted screen so the frame sits within the arch
+	const scale = 0.86 * Math.min((b.x - a.x) / FRAME_OPENING_W, (b.y - a.y) / FRAME_OPENING_H);
+	return {
+		x: (a.x + b.x) / 2 + camera.x,
+		y: (a.y + b.y) / 2 + camera.y,
+		scale,
+		anchor: { x: 0.5, y: 0.5 },
+		pivot: { x: BOARD_SIZES.width / 2, y: BOARD_SIZES.height / 2 },
+		...BOARD_SIZES,
+	};
+};
 
 const boardRaw = () =>
 	board.map((reel) => reel.reelState.symbols.map((reelSymbol) => reelSymbol.rawSymbol));

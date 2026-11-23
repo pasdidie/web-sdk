@@ -32,7 +32,9 @@
 	let running = true;
 	$effect(() => {
 		running = true;
-		if (!prefersReducedMotion()) {
+		// no slow zoom: the board, Pip and the camera are fitted onto the
+		// painting (game/stage.ts), a zoom would slide it under them
+		if (false && !prefersReducedMotion()) {
 			(async () => {
 				while (running) {
 					await zoom.set(1.04);

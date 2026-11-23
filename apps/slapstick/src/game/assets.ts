@@ -339,6 +339,8 @@ export default {
 	pip_arm_R_upper: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/arm_R_upper.png', import.meta.url).href },
 	pip_boot_L: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/boot_L.png', import.meta.url).href },
 	pip_boot_R: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/boot_R.png', import.meta.url).href },
+	// front film reel cut out of camera_body (centre 214,75 px, r 66): turns with the crank
+	pip_camera_reel: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/camera_reel_front.png', import.meta.url).href },
 	pip_camera_body: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/camera_body.png', import.meta.url).href },
 	pip_camera_crank: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig/camera_crank_arm.png', import.meta.url).href },
 	pip_hat: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/pip_hat_v2.png', import.meta.url).href },
