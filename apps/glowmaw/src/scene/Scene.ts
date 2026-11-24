@@ -2,7 +2,7 @@ import * as PIXI from 'pixi.js';
 
 import { anim, ease, sleep, rand } from './anim';
 import { Background } from './Background';
-import { BoardView, cellX, cellY, type Position, type WinEntry, type RevealEvent } from './BoardView';
+import { BoardView, cellX, cellY, effectiveAnticipation, type Position, type WinEntry, type RevealEvent } from './BoardView';
 import { Mascot } from './Mascot';
 import { WinBanner, LureMeter, FsCounter, MaxWinPlaque, BigWin, FsPanel, Transition, makeText } from './Overlays';
 import { Plaque } from './Plaque';
@@ -140,10 +140,21 @@ export class Scene {
 	private idleT = 0;
 	inFreeSpins = false;
 	private fsTotal = 0;
+	private fsEntryBoard: RawSymbol[][] | null = null;
 	private fsCurrent = 0;
 	/** free spins still to play (UI bar FS mode) */
 	get fsLeft() {
 		return Math.max(0, this.fsTotal - this.fsCurrent);
+	}
+	/**
+	 * The console bar carries FREE SPINS LEFT in free spins on every layout (not in replay, where it
+	 * stays in replay mode): the side plaque is then hidden so the count is shown once.
+	 */
+	private fsInBar = true;
+	set barShowsFsLeft(v: boolean) {
+		if (v === this.fsInBar) return;
+		this.fsInBar = v;
+		this.fsCounter.root.visible = this.inFreeSpins && !v;
 	}
 	private lastSpinWin = 0;
 	private deadStreak = 0;
@@ -168,8 +179,8 @@ export class Scene {
 		this.mascot.onTap = (kind) => hooks.sfx(kind === 'snap' ? 'sfx_maw_chomp' : kind === 'bubbles' ? 'sfx_maw_gulp' : 'sfx_maw_open', { volume: 0.45 });
 		this.banner = new WinBanner(hooks.formatCurrency, hooks.sfx);
 		this.banner.onImpact = () => {
+			// no full-screen wash: the banner itself glows and punches (WinBanner.slam), sparks stay local
 			this.shake(6, 300);
-			this.flash(COLORS.amber, 0.28);
 			const at = this.root.toLocal(this.banner.root.toGlobal(new PIXI.Point(0, 0)));
 			this.flyFx.spawn({ texture: fx.spark(), x: at.x, y: at.y, spreadX: 120 * this.k, count: 26, speed: [160, 460], drag: 0.1, life: [400, 800], size: [12 * this.k, 28 * this.k], tint: [COLORS.amber, 0xffffff, COLORS.cyan] });
 		};
@@ -420,7 +431,7 @@ export class Scene {
 			// each further pearl lands a step higher and louder, and every pearl already down pulses with it
 			const n = this.scatterSeen++;
 			this.hooks.sfx('sfx_scatter_land', { rate: Math.min(1.6, 1 + 0.12 * n) });
-			this.board.columnFlash(reel, 0xbff9ff);
+			this.board.columnFlash(reel, COLORS.cyan, 0.45);
 			this.board.specialImpact(reel, row, 'pearl');
 			if (n > 0) this.board.visible((s, r, rw) => s.raw.name === 'S' && !(r === reel && rw === row) && s.pulse(1));
 			this.shake(1.2 + n * 0.8, 160);
@@ -451,8 +462,9 @@ export class Scene {
 		this.scatterSeen = 0;
 		this.banner.hide();
 		if (ev.gameType === 'freegame' && !this.inFreeSpins) this.enterFreeSpinsVisual();
-		this.mascot.excitement = ev.anticipation?.some(Boolean) ? 0.8 : this.inFreeSpins ? 0.5 : 0.1;
-		this.anticipation = ev.anticipation ?? [];
+		// same reels the board teases (RGS array, minus reels where one more pearl changes nothing)
+		this.anticipation = effectiveAnticipation(ev).map(Number);
+		this.mascot.excitement = this.anticipation.some(Boolean) ? 0.8 : this.inFreeSpins ? 0.5 : 0.1;
 		await this.board.spin(ev);
 		this.anticipation = [];
 		this.mascot.relax();
@@ -559,7 +571,7 @@ export class Scene {
 		this.hooks.sfx('sfx_lure_beam');
 		await this.beam(from, to, COLORS.magenta, this.hooks.turbo() ? 220 : 420);
 		this.shake(5, 260);
-		this.flash(COLORS.magenta, 0.22);
+		// no full-screen wash: slam() glows and punches the win plaque locally
 		await this.banner.slam(ev.lure, this.hooks.bookToCurrency(ev.totalWin), this.root.toGlobal(from));
 	}
 
@@ -644,7 +656,7 @@ export class Scene {
 		this.inFreeSpins = true;
 		this.bg.setFrenzy(true, true);
 		this.lure.root.visible = true;
-		this.fsCounter.root.visible = true;
+		this.fsCounter.root.visible = !this.fsInBar;
 		this.maxWin.root.visible = false;
 		this.mascot.excitement = 0.5;
 	}
@@ -692,7 +704,7 @@ export class Scene {
 		].map((q) => this.stage.toGlobal(new PIXI.Point(cx(q.x), cy(q.y))));
 		this.hooks.sfx('sfx_fs_dive', { volume: 0.7 });
 		this.mascot.flare(1.5);
-		const ms = turbo ? 1600 : 2800;
+		const ms = turbo ? 1200 : 2000; // was 2800: the top leg (behind the machine) left ~1.5 s with Maw out of sight
 		const trail = setInterval(() => this.mascot.bubbles(2, 0.6), turbo ? 90 : 120);
 		const st = this.stage;
 		const home = st.getChildIndex(this.mascot.root);
@@ -761,6 +773,9 @@ export class Scene {
 
 	async freeSpinTrigger(ev: { totalFs: number; positions: Position[] }, superMode: boolean) {
 		this.superMode = superMode;
+		// the base board that triggered: shown again on the way out (the last free spin's board keeps
+		// the swallowed orbs as empty shells, which read as a missing symbol in the base game)
+		this.fsEntryBoard = this.board.cells.map((r) => r.map((s) => s.raw));
 		this.hooks.sfx('sfx_scatter_win');
 		this.board.visible((s) => s.setDim(s.raw.name !== 'S'));
 		// the clams burst open (authored video clip) while they pulse
@@ -798,7 +813,11 @@ export class Scene {
 		this.hooks.sfx('sfx_scatter_win');
 		await Promise.all(ev.positions.map((p) => this.board.symbolAt(p)?.pulse(2)));
 		// pearls fire into the counter
-		const to = this.root.toLocal(this.fsCounter.root.toGlobal(new PIXI.Point(0, 0)));
+		// into the side counter when shown, else towards the console (TOTAL WIN / FREE SPINS LEFT)
+		const wr = this.place.winReadout;
+		const to = this.fsCounter.root.visible
+			? this.root.toLocal(this.fsCounter.root.toGlobal(new PIXI.Point(0, 0)))
+			: this.root.toLocal(this.stage.toGlobal(new PIXI.Point(wr.x, wr.y)));
 		await Promise.all(ev.positions.map((p) => this.beam(this.boardToRoot(this.board.cellCenter(p)), to, 0xbff9ff, 380)));
 		this.fsCounter.set(this.fsCurrent, this.fsTotal);
 		this.fsCounter.bump();
@@ -823,6 +842,9 @@ export class Scene {
 		await this.fsPanel.outro(this.hooks.bookToCurrency(ev.amount), this.fsTotal);
 		await this.transition.play(() => {
 			this.exitFreeSpinsVisual();
+			// resumed bonus (no trigger seen): re-settling the last board at least refills the shells
+			this.board.settle(this.fsEntryBoard ?? this.board.cells.map((r) => r.map((s) => s.raw)));
+			this.fsEntryBoard = null;
 			this.hooks.music('bgm_main');
 		}, COLORS.cyan);
 	}
@@ -926,7 +948,8 @@ export class Scene {
 	}
 
 	async wincap() {
-		this.flash(COLORS.amber, 0.9, 900);
+		// additive full-screen layer: kept low so it tints instead of clipping the scene to white
+		this.flash(COLORS.amber, 0.3, 900);
 		this.shake(12, 700);
 		this.bg.erupt(3);
 		this.mascot.roar(1500);

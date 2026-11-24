@@ -18,7 +18,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="intro" class:ready={props.ready} onclick={go} style="--bg: url({assetUrl('bg_far')})">
+<div class="intro" class:ready={props.ready} onclick={go} style="--bg: url({assetUrl('bg_far')}); --plaque: url({assetUrl('ui2_plaque')})">
 	<div class="glow"></div>
 	<img class="logo" src={assetUrl('logo')} alt="Glowmaw" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} />
 	<div class="cards">
@@ -77,11 +77,14 @@
 	.cards { position: relative; display: flex; gap: 2vw; justify-content: center; padding: 0 3vw; }
 	.card {
 		width: min(28vw, 300px);
-		background: linear-gradient(180deg, rgba(14, 58, 82, 0.85), rgba(3, 12, 26, 0.92));
-		border: 1.5px solid rgba(63, 245, 230, 0.55);
-		border-radius: 18px;
-		box-shadow: 0 0 24px rgba(63, 245, 230, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-		padding: 1.2vh 1vw 1.6vh;
+		/* the painted coral plaque of the UI kit (ui2_plaque) as a nine-slice frame, not a thin CSS border */
+		border-style: solid;
+		border-width: 30px 26px 22px;
+		border-image: var(--plaque) 120 130 90 130 / 30px 26px 22px stretch;
+		/* the plaque's own glass is a flat grey once stretched: a deep abyss glass under the text instead */
+		background: linear-gradient(180deg, rgba(10, 44, 64, 0.92), rgba(3, 12, 26, 0.96)) padding-box;
+		filter: drop-shadow(0 0 14px rgba(63, 245, 230, 0.22)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+		padding: 0.2vh 0.4vw 0.6vh;
 		text-align: center;
 		opacity: 0;
 		transform: translateY(20px);
@@ -112,7 +115,7 @@
 	@media (max-height: 300px) {
 		.intro { gap: 4px; justify-content: space-evenly; }
 		.logo { max-height: 16vh; }
-		.card { padding: 4px 6px; }
+		.card { padding: 0 2px; border-width: 16px 14px 12px; border-image-width: 16px 14px 12px; }
 		.card p { display: none; }
 		.art { aspect-ratio: 16 / 6; }
 		h3 { margin: 3px 0 0; font-size: 11px; }

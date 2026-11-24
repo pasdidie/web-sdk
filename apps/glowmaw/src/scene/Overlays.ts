@@ -149,12 +149,16 @@ export class WinBanner {
 		});
 		this.sfx('sfx_mult_slam');
 		this.onImpact?.();
+		// localized impact: an amber glow pulse blooming behind the plaque + a number pop on the amount
 		this.flare.tint = COLORS.amber;
 		anim.tween({ duration: 420, ease: ease.outQuad }, (t) => {
 			this.root.scale.set(this.baseScale * (1 + 0.16 * Math.sin(t * Math.PI)));
-			this.flare.alpha = 0.9 * (1 - t);
+			this.flare.alpha = 0.7 * (1 - t);
+			this.flare.scale.set((520 / 256) * (1 + 0.25 * t), (200 / 256) * (1 + 0.25 * t));
 			this.mult.scale.set(1 + 0.35 * Math.sin(Math.min(1, t * 2) * Math.PI));
-		});
+		}).then(() => this.flare.scale.set(520 / 256, 200 / 256));
+		const fit = this.amount.text.scale.x;
+		anim.tween({ duration: 240, ease: ease.outBack }, (t) => this.amount.text.scale.set(fit * (1 + 0.3 * Math.sin(t * Math.PI))));
 		await this.amount.countTo(total, 620, ease.outQuart);
 		await anim.tween({ duration: 260, ease: ease.outQuad }, (t) => this.amount.text.scale.set(1 + 0.2 * Math.sin(t * Math.PI)));
 		this.amount.fitWidth(300, 1);
@@ -175,7 +179,7 @@ export class LureMeter {
 	private ring = new PIXI.Sprite(fx.ring());
 	private glow = new PIXI.Sprite(fx.glow());
 	private art = new PIXI.Sprite();
-	private value = makeText('×0', 64, { gold: true, glow: COLORS.magenta });
+	private value = makeText('', 64, { gold: true, glow: COLORS.magenta });
 	private label = makeText('LURE', 22, { weight: '800', glow: COLORS.magenta });
 	private t = 0;
 	lure = 0;
@@ -198,7 +202,8 @@ export class LureMeter {
 	}
 	set(v: number) {
 		this.lure = v;
-		this.value.text = `×${v}`;
+		// an unlit lure until the first orb is swallowed: "×0" read as a zero multiplier
+		this.value.text = v > 0 ? `×${v}` : '';
 		const w = this.value.width / this.value.scale.x;
 		this.value.scale.set(Math.min(1, 150 / w));
 	}
@@ -212,18 +217,19 @@ export class LureMeter {
 		const k = Math.min(1, this.lure / 80);
 		this.ring.scale.set((180 + Math.sin(this.t * 2) * 6) / 256);
 		this.ring.rotation += dt * 0.0004;
-		this.ring.alpha = 0.6 + 0.3 * Math.sin(this.t * 3);
+		const lit = this.lure > 0 ? 1 : 0.35;
+		this.ring.alpha = (0.6 + 0.3 * Math.sin(this.t * 3)) * lit;
 		this.glow.scale.set((260 + k * 120) / 256);
-		this.glow.alpha = 0.35 + k * 0.4 + 0.1 * Math.sin(this.t * 2.4);
+		this.glow.alpha = (0.35 + k * 0.4 + 0.1 * Math.sin(this.t * 2.4)) * lit;
 	}
 }
 
-/** "FREE SPINS 3 / 12" */
+/** "FREE SPINS LEFT 9": same count as the console bar (total minus the spin being / already played) */
 export class FsCounter {
 	readonly root = new PIXI.Container();
 	private plaque = new Plaque(COLORS.magenta);
 	private text = makeText('', 30, { glow: COLORS.magenta });
-	private small = makeText('FREE SPINS', 16, { weight: '700', glow: COLORS.magenta });
+	private small = makeText('FREE SPINS LEFT', 16, { weight: '700', glow: COLORS.magenta });
 	constructor() {
 		this.plaque.resize(230, 84);
 		this.small.y = -14;
@@ -235,7 +241,7 @@ export class FsCounter {
 		this.plaque.refreshArt();
 	}
 	set(cur: number, total: number) {
-		this.text.text = `${cur} / ${total}`;
+		this.text.text = `${Math.max(0, total - cur)}`;
 	}
 	async bump() {
 		await anim.tween({ duration: 380, ease: ease.outBack }, (t) => this.root.scale.set(this.baseScale * (1 + 0.3 * Math.sin(t * Math.PI))));
@@ -381,6 +387,8 @@ export class BigWin {
 		this.mawOn = true;
 		m.root.visible = true;
 		m.root.alpha = 1;
+		// the painted delighted face for the whole fly-past (not the rig's neutral stare)
+		m.expression('celebrate', ms);
 		let roared = false;
 		let u = 0;
 		let last = 0;
@@ -648,16 +656,17 @@ export class FsPanel {
 		this.plaque.resize(820, hint ? 520 : 440);
 		place(this.plaque, 0);
 		if (hint) {
-			place(this.title, -158);
-			place(this.big, -32);
-			place(this.amount.text, -32);
-			place(this.sub, 78);
-			place(this.hint, 152);
+			// the painted coral rim (and its crest) is deeper than the old vector one: lines sit lower
+			place(this.title, -126);
+			place(this.big, -14);
+			place(this.amount.text, -14);
+			place(this.sub, 88);
+			place(this.hint, 148);
 		} else {
-			place(this.title, -128);
-			place(this.big, -8);
-			place(this.amount.text, -8);
-			place(this.sub, 96);
+			place(this.title, -100);
+			place(this.big, 10);
+			place(this.amount.text, 10);
+			place(this.sub, 106);
 			place(this.hint, 160);
 		}
 	}

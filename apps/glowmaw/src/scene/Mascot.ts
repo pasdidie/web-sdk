@@ -1,6 +1,7 @@
 import * as PIXI from 'pixi.js';
 
 import partsMeta from '../game/mawParts.json';
+import posesMeta from '../game/mawPoses.json';
 import { anim, ease, clamp, rand } from './anim';
 import { ParticleSystem } from './particles';
 import { COLORS } from './theme';
@@ -44,6 +45,10 @@ const BULB_NECK = (META as any)._bulbNeck as { x: number; y: number };
 // the rope runs into the bulb's neck (a few px of overlap, so they never part)
 const STALK = [...META._stalk.pts, [BULB_NECK.x, BULB_NECK.y + 3]];
 const SEG = 18;
+/** painted facial expressions (tools/assets/maw_poses.py): Gemini edits of the same painting, cut with one soft
+ * face mask (eye, brow, cheek), cross-faded over the rig's head */
+type PoseName = 'laugh' | 'worry' | 'celebrate';
+const POSES = posesMeta as unknown as Record<PoseName, Part>;
 
 const L = (x: number, y: number) => new PIXI.Point(x - P0.x, y - P0.y);
 const smooth = (a: number, b: number, x: number) => {
@@ -149,6 +154,9 @@ export class Mascot {
 	private lidS = new PIXI.Sprite();
 	private lash = new PIXI.Graphics();
 	private sparks = new ParticleSystem(120);
+	private poses: Partial<Record<PoseName, PIXI.Sprite>> = {};
+	private pose: PoseName | null = null;
+	private poseUntil = 0;
 
 	// state
 	private built = false;
@@ -382,6 +390,18 @@ export class Mascot {
 			this.eye.addChildAt(inner, 1);
 		}
 
+		for (const name of Object.keys(POSES) as PoseName[]) {
+			if (!hasArt(`maw_pose_${name}`)) continue;
+			const sp = new PIXI.Sprite(tex(`maw_pose_${name}`));
+			const q = POSES[name];
+			sp.position.set(q.x - P0.x, q.y - P0.y);
+			sp.width = q.w;
+			sp.height = q.h;
+			sp.alpha = 0;
+			sp.visible = false;
+			this.poses[name] = sp;
+		}
+
 		this.body.addChild(
 			this.rope,
 			this.mouthL,
@@ -393,6 +413,7 @@ export class Mascot {
 			this.jaw,
 			this.pec,
 			this.eye,
+			...Object.values(this.poses),
 			this.bulbGlow,
 			this.bulb,
 			this.bulbCore,
@@ -484,6 +505,12 @@ export class Mascot {
 	}
 
 	// --- reactions ---------------------------------------------------------------
+	/** show a painted expression for `ms` (eased 0.2 s cross-fade in and out; a new one replaces the current) */
+	expression(name: PoseName, ms: number) {
+		if (!this.poses[name]) return;
+		this.pose = name;
+		this.poseUntil = this.now + ms;
+	}
 	open(amount = 0.75) {
 		this.legacy?.open(amount);
 		this.jawTarget = amount;
@@ -573,6 +600,8 @@ export class Mascot {
 		this.legacy?.reelStop(at, strong);
 		this.lookAt(at, strong ? 1400 : 500, strong ? 3 : 1);
 		if (strong) {
+			// scatter tease: he worries the bonus slips away
+			this.expression('worry', 1500);
 			this.tilt.target = -0.07;
 			this.ox.target = -14;
 			this.eyeWideTarget = 1;
@@ -615,6 +644,7 @@ export class Mascot {
 		this.sy.v += 1.0 * a;
 		this.sx.v -= 0.7 * a;
 		this.jawPulse(0.4 + 0.3 * level, 350);
+		this.expression('laugh', 700 + level * 700);
 		this.flare(0.6 + level * 0.6);
 		this.finBoost = Math.max(this.finBoost, 1);
 		if (level >= 0.6) this.bubbles(Math.round(4 + level * 6), 1);
@@ -624,6 +654,7 @@ export class Mascot {
 		this.legacy?.rearBack();
 		this.wake();
 		this.comeHome(true);
+		this.expression('celebrate', 1800);
 		this.tilt.target = 0.16;
 		this.ox.target = 34;
 		this.sx.target = 0.94;
@@ -659,6 +690,7 @@ export class Mascot {
 		this.legacy?.celebrate(tier);
 		const a = 0.7 + tier * 0.25;
 		this.wake();
+		this.expression('celebrate', 1400 + tier * 300);
 		this.jawPulse(0.8 + tier * 0.1, 500);
 		this.eyeWideTarget = 1;
 		this.later(700, () => (this.eyeWideTarget = 0));
@@ -714,6 +746,8 @@ export class Mascot {
 		this.wake();
 		const r = Math.random();
 		const kind = r < 0.45 ? 'snap' : r < 0.75 ? 'wiggle' : 'bubbles';
+		// every poke gets a face: a laugh on the wiggle / bubbles gags, a startled stare on the snap
+		this.expression(kind === 'snap' ? 'worry' : 'laugh', kind === 'snap' ? 650 : 1000);
 		if (kind === 'snap') {
 			this.jawPulse(1.1, 120);
 			this.later(140, () => {
@@ -855,6 +889,16 @@ export class Mascot {
 			this.nextIdle = now + rand(2600, 5200) * (this.boredom > 0.5 ? 0.8 : 1);
 		}
 		this.roamTick();
+
+		// --- facial expression overlays: eased cross-fade (~0.2 s), only the active one stays up ---
+		if (this.pose && now >= this.poseUntil) this.pose = null;
+		const fk = Math.min(1, dt / 70);
+		for (const [name, sp] of Object.entries(this.poses) as [PoseName, PIXI.Sprite][]) {
+			const want = name === this.pose ? 1 : 0;
+			sp.alpha += (want - sp.alpha) * fk;
+			if (Math.abs(want - sp.alpha) < 0.01) sp.alpha = want;
+			sp.visible = sp.alpha > 0;
+		}
 
 		// --- locomotion: glide along a curved path; thrust on each tail beat, glide between, ease in / out ---
 		const P = this.path;

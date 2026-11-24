@@ -163,7 +163,8 @@ export class SymbolView {
 		let rot = 0;
 		if (this.raw.name === 'S') {
 			idleS = 1 + Math.sin(this.phase * 1.6) * 0.035;
-			this.glow.alpha = 0.5 + Math.sin(this.phase * 2.2) * 0.18 + this.highlight * 0.5;
+			// capped: the clam's own art flash carries the brighten, its halo must not clip to white
+			this.glow.alpha = 0.5 + Math.sin(this.phase * 2.2) * 0.18 + this.highlight * 0.2;
 		} else if (this.raw.name === 'M') {
 			idleS = 1 + Math.sin(this.phase * 2.0) * 0.04;
 			rot = Math.sin(this.phase * 1.3) * 0.05;

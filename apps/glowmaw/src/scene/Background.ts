@@ -36,6 +36,8 @@ export class Background {
 
 	constructor() {
 		this.far.anchor.set(0.5);
+		this.farHi.anchor.set(0.5);
+		this.farHi.visible = false;
 		this.near.anchor.set(0.5, 1);
 		this.tintLayer.anchor.set(0.5);
 		this.tintLayer.blendMode = 'add';
@@ -88,13 +90,129 @@ export class Background {
 			this.resize(this.w, this.h, true);
 		};
 		v.addEventListener('playing', swap, { once: true });
-		v.addEventListener('error', () => (this.video = null), { once: true });
+		v.addEventListener('error', () => this.video === v && (this.video = null), { once: true });
 		const tryPlay = () => v.play().catch(() => document.addEventListener('pointerdown', () => v.play().catch(() => {}), { once: true }));
 		tryPlay();
-		// tabs in the background pause media; resume when visible again
+		// tabs in the background pause media; resume when visible again (whichever loop is current)
 		document.addEventListener('visibilitychange', () => {
-			if (!document.hidden && v.paused) v.play().catch(() => {});
+			const cur = this.video;
+			if (!document.hidden && cur?.paused) cur.play().catch(() => {});
+			if (!document.hidden && this.hiVideo?.paused) this.hiVideo.play().catch(() => {});
 		});
+	}
+
+	/** 4K loop being faded in over the 1080p one (see upgradeVideo) */
+	private farHi = new PIXI.Sprite();
+	private hiVideo: HTMLVideoElement | null = null;
+	private hiTex: PIXI.Texture | null = null;
+	private hiFade = -1;
+
+	/**
+	 * Swap the running loop for a sharper encode of the same clip (bg_loop_4k), never in the first load:
+	 * the new <video> buffers in the background, seeks to the current loop phase, plays, then fades in
+	 * over the old one (both layers share drift + grade) and the old decoder is released. If the
+	 * current loop is not running (still bg_far showing), it just becomes the loop. Any error keeps
+	 * the current backdrop.
+	 */
+	upgradeVideo(url: string) {
+		if (this.reduced || !url || this.hiVideo) return;
+		const cur = this.video;
+		if (!cur || !this.videoTex) {
+			// 1080p never started (autoplay blocked / error): drop it and start the target loop directly
+			if (cur) this.dropVideo(cur, null);
+			this.video = null;
+			this.startVideo(url);
+			return;
+		}
+		const v = document.createElement('video');
+		v.muted = true;
+		v.defaultMuted = true;
+		v.loop = true;
+		v.playsInline = true;
+		v.setAttribute('playsinline', '');
+		v.setAttribute('muted', '');
+		v.preload = 'auto';
+		v.crossOrigin = 'anonymous';
+		this.hiVideo = v;
+		const abort = () => {
+			if (this.hiVideo !== v) return;
+			this.hiVideo = null;
+			this.farHi.visible = false;
+			this.farHi.texture = PIXI.Texture.EMPTY;
+			this.farHi.parent?.removeChild(this.farHi);
+			this.hiFade = -1;
+			this.dropVideo(v, this.hiTex);
+			this.hiTex = null;
+		};
+		v.addEventListener('error', abort, { once: true });
+		const phase = () => {
+			const d = cur.duration || v.duration || 0;
+			// small lead: the seek + first decoded frame take a moment
+			return d ? (cur.currentTime + 0.12) % d : 0;
+		};
+		let started = false;
+		const begin = () => {
+			if (started || this.hiVideo !== v) return;
+			started = true;
+			v.currentTime = phase();
+			v.addEventListener(
+				'seeked',
+				() => {
+					v.play()
+						.then(() => {
+							if (this.hiVideo !== v) return;
+							const d = cur.duration || 0;
+							let drift = Math.abs(v.currentTime - cur.currentTime);
+							if (d) drift = Math.min(drift, d - drift);
+							// one corrective nudge if the seek landed noticeably off phase
+							if (drift > 0.1) v.currentTime = phase();
+							const src = new PIXI.VideoSource({ resource: v, autoPlay: true, loop: true, muted: true, playsinline: true, updateFPS: 30 });
+							this.hiTex = new PIXI.Texture({ source: src });
+							this.farHi.texture = this.hiTex;
+							this.farHi.alpha = 0;
+							this.farHi.visible = true;
+							this.root.addChildAt(this.farHi, this.root.getChildIndex(this.far) + 1);
+							this.resize(this.w, this.h, true);
+							this.hiFade = 0;
+						})
+						.catch(abort);
+				},
+				{ once: true },
+			);
+		};
+		// enough buffered to play through: no stall right after the fade
+		v.addEventListener('canplaythrough', begin, { once: true });
+		v.src = url;
+		v.load();
+	}
+
+	private dropVideo(v: HTMLVideoElement, t: PIXI.Texture | null) {
+		try {
+			v.pause();
+			v.removeAttribute('src');
+			v.load();
+		} catch {
+			/* already gone */
+		}
+		t?.destroy(true);
+	}
+
+	/** crossfade done: the 4K loop becomes the backdrop, the 1080p decoder is released */
+	private finishUpgrade() {
+		const old = this.video;
+		const oldTex = this.videoTex;
+		this.video = this.hiVideo;
+		this.videoTex = this.hiTex;
+		this.hiVideo = null;
+		this.hiTex = null;
+		this.hiFade = -1;
+		this.far.texture = this.videoTex!;
+		this.far.alpha = 1;
+		this.farHi.visible = false;
+		this.farHi.texture = PIXI.Texture.EMPTY;
+		this.root.removeChild(this.farHi);
+		this.resize(this.w, this.h, true);
+		if (old) this.dropVideo(old, oldTex);
 	}
 
 	refreshArt() {
@@ -120,6 +238,10 @@ export class Background {
 		};
 		cover(this.far, 1.08);
 		this.far.position.set(w / 2, h / 2);
+		if (this.farHi.visible) {
+			cover(this.farHi, 1.08);
+			this.farHi.position.copyFrom(this.far.position);
+		}
 		if (this.near.texture !== PIXI.Texture.EMPTY) {
 			const k = Math.max(w / this.near.texture.width, (h * 0.55) / this.near.texture.height) * 1.04;
 			this.near.scale.set(k);
@@ -240,6 +362,15 @@ export class Background {
 			this.far.tint = lerpColor(0xffffff, 0xd78cff, f);
 			this.near.tint = lerpColor(0xffffff, 0xc070ff, f);
 			this.base.tint = lerpColor(0xffffff, 0xd070ff, f);
+		}
+		if (this.hiFade >= 0) {
+			// 4K loop crossfade (~1.2 s, eased): same drift + grade as the layer it replaces
+			this.farHi.position.copyFrom(this.far.position);
+			this.farHi.tint = this.far.tint;
+			this.hiFade = Math.min(1, this.hiFade + dt / 1200);
+			const k = this.hiFade * this.hiFade * (3 - 2 * this.hiFade);
+			this.farHi.alpha = k;
+			if (this.hiFade >= 1) this.finishUpgrade();
 		}
 		this.shafts.forEach((sh, i) => {
 			sh.alpha = (0.05 + 0.05 * Math.sin(s * (0.3 + i * 0.07) + i * 2)) * (1 + this.frenzy * 0.6);

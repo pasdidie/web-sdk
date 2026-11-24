@@ -7,10 +7,12 @@ import * as PIXI from 'pixi.js';
 import animMeta from '../game/anims.json';
 
 let loaded: Record<string, unknown> = {};
+/** deferred art that already arrived: survives a later setLoadedAssets() with the blocking set */
+const late: Record<string, unknown> = {};
 const cache = new Map<string, PIXI.Texture>();
 
 export const setLoadedAssets = (assets: Record<string, unknown> | undefined) => {
-	loaded = assets ?? {};
+	loaded = { ...(assets ?? {}), ...late };
 	// art is drawn well below its native size (UI kit, Maw layers, symbols): mipmaps keep it smooth
 	// instead of shimmering / aliased when scaled down
 	for (const [key, v] of Object.entries(loaded)) {
@@ -20,6 +22,24 @@ export const setLoadedAssets = (assets: Record<string, unknown> | undefined) => 
 		src.autoGenerateMipmaps = true;
 		src.style.mipmapFilter = 'linear';
 		src.updateMipmaps();
+	}
+};
+
+/**
+ * Late art (game/assets.ts `deferredArt`, fetched after the splash): merged into the loaded set.
+ * Everything that reads it goes through hasArt()/tex()/symbolAnim() at use time, so a piece that
+ * arrives late is simply picked up by the next symbol / plaque / meter that asks for it.
+ */
+export const addLoadedAssets = (extra: Record<string, unknown>) => {
+	for (const [key, v] of Object.entries(extra)) {
+		if (!(v instanceof PIXI.Texture)) continue;
+		if (!key.startsWith('anim_') && !v.source.autoGenerateMipmaps) {
+			v.source.autoGenerateMipmaps = true;
+			v.source.style.mipmapFilter = 'linear';
+			v.source.updateMipmaps();
+		}
+		loaded[key] = v;
+		late[key] = v;
 	}
 };
 
@@ -271,4 +291,26 @@ export const symbolAnim = (sym: string, kind = 'win') => {
 	const entry = { meta, frames };
 	animCache.set(key, entry);
 	return entry;
+};
+
+/**
+ * Background fetch of the deferred art (after the scene is up): a few at a time so it never
+ * starves the 1080p loop / audio, each piece merged as soon as it decodes. Failures are logged and
+ * skipped (the coded fallback stays). Resolves when the whole queue is done.
+ */
+export const loadDeferredArt = async (list: { key: string; src: string }[], onLoaded: (key: string) => void, concurrency = 3) => {
+	let next = 0;
+	const worker = async () => {
+		while (next < list.length) {
+			const { key, src } = list[next++];
+			try {
+				const t = await PIXI.Assets.load<PIXI.Texture>(src);
+				addLoadedAssets({ [key]: t });
+				onLoaded(key);
+			} catch (e) {
+				console.warn('[glowmaw] deferred art failed', key, e);
+			}
+		}
+	};
+	await Promise.all(Array.from({ length: Math.min(concurrency, list.length) }, worker));
 };

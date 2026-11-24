@@ -906,7 +906,8 @@ export class UiBar {
 			if (p.inset) {
 				const fs = !!this.fsShown;
 				g.roundRect(p.x, p.y, p.w, p.h, p.r).fill({ color: UI.inset, alpha: UI.insetAlpha });
-				if (fs) g.roundRect(p.x, p.y, p.w, p.h, p.r).stroke({ color: UI.fs, width: 2, alpha: 0.75 });
+				// free spins: the well takes a faint magenta glass tint (a hard pink outline read as a plain box)
+				if (fs) g.roundRect(p.x, p.y, p.w, p.h, p.r).fill({ color: UI.fs, alpha: 0.14 });
 			} else {
 				g.roundRect(p.x, p.y + 3, p.w, p.h, p.r).fill({ color: 0x000000, alpha: 0.25 });
 				g.roundRect(p.x, p.y, p.w, p.h, p.r).fill({ color: UI.pill, alpha: UI.pillAlpha });

@@ -18,6 +18,8 @@
 	import { Scene } from '../scene/Scene';
 	import { UiBar } from '../scene/UiBar';
 	import { anim } from '../scene/anim';
+	import { loadDeferredArt } from '../scene/textures';
+	import { deferredArt, domPrefetch } from '../game/assets';
 
 	type Props = { started: boolean };
 	const props: Props = $props();
@@ -135,8 +137,12 @@
 			hideBuy: stateConfig.jurisdiction.disabledBuyFeature,
 			minBet: stateBet.betAmount <= min + 1e-9,
 			maxBet: stateBet.betAmount >= max - 1e-9,
+			// replay: the tab steps aside while the SPIN WIN plaque (which sits on it) is up; the bar keeps
+			// showing REAL COST meanwhile
 			message: isReplay()
-				? `REPLAY · ${t.bet()} ${formatCurrency(stateBet.betAmount)}${replayCost() > 1 ? ` · ${socialText() ? 'TOTAL PLAY' : 'REAL COST'} ${formatCurrency(stateBet.betAmount * replayCost())}` : ''}`
+				? scene!.banner.visible
+					? ''
+					: `REPLAY · ${t.bet()} ${formatCurrency(stateBet.betAmount)}${replayCost() > 1 ? ` · ${socialText() ? 'TOTAL PLAY' : 'REAL COST'} ${formatCurrency(stateBet.betAmount * replayCost())}` : ''}`
 				: stateUiGame.message,
 			replay: isReplay(),
 			freeSpins: scene!.inFreeSpins,
@@ -152,6 +158,8 @@
 		anim.speed = stateBet.isTurbo ? 1.6 : 1;
 		anim.reducedMotion = reduced();
 		scene.update(ticker.deltaMS);
+		// the bar shows FREE SPINS LEFT itself except in replay (side plaque only then)
+		scene.barShowsFsLeft = !!bar && !isReplay();
 		if (bar) {
 			bar.root.visible = props.started;
 			bar.update(uiState(), Math.min(ticker.deltaMS, 50));
@@ -180,9 +188,9 @@
 		// mobile stutter. 2x is visually identical at slot-UI sizes and ~44 % fewer pixels.
 		if (app.renderer.resolution > 2) app.renderer.resize(app.screen.width, app.screen.height, 2);
 		scene.setAssets(context.stateApp.loadedAssets as Record<string, unknown>);
-		// 4K loop for large / high-density screens, 1080p otherwise (phones decode it far more easily)
-		const px = Math.max(window.screen.width, window.screen.height) * (window.devicePixelRatio || 1);
-		scene.bg.startVideo(`${assetBase}/assets/glowmaw/${px >= 2200 ? 'bg_loop_4k' : 'bg_loop'}.mp4`);
+		// first load: always the 1080p loop (bg_far still until its first frame); the 4K one is an
+		// after-interactive upgrade (see the effect below), never part of the blocking load
+		scene.bg.startVideo(`${assetBase}/assets/glowmaw/bg_loop.mp4`);
 		bar = new UiBar(actions);
 		bar.refreshArt();
 		scene.uiLayer.addChild(bar.root);
@@ -192,6 +200,36 @@
 		sceneRef.resolve(scene);
 		if (import.meta.env.DEV) Object.assign(window as any, { __scene: scene, __app: app, __anim: anim });
 		stateUiGame.sceneReady = true;
+		startDeferredArt();
+	});
+
+	// Background art (game/assets.ts deferredArt): win sheets, big-win plaque, Lure art, fallbacks.
+	// Starts as soon as the scene is up (splash "TAP TO DIVE IN" already usable); each piece is
+	// picked up on its next use via hasArt()/symbolAnim(); the two plaques/meters are refreshed here.
+	let deferredDone = $state(false);
+	const startDeferredArt = () => {
+		const s = scene!;
+		loadDeferredArt(deferredArt, (key) => {
+			if (key === 'ui_bigwin') s.bigWin.refreshArt();
+			else if (key === 'ui_lure') s.lure.refreshArt();
+		}).finally(() => {
+			deferredDone = true;
+			for (const url of domPrefetch) new Image().src = url;
+		});
+	};
+
+	// 4K loop only for large / high-density screens, only once the player is in (tapped through the
+	// splash) and the deferred art is in, and not on data-saver / slow links. Crossfades in place.
+	let upgraded = false;
+	$effect(() => {
+		if (upgraded || !scene || !props.started || !deferredDone) return;
+		upgraded = true;
+		const px = Math.max(window.screen.width, window.screen.height) * (window.devicePixelRatio || 1);
+		const net = (navigator as any).connection;
+		const slow = net?.saveData || /(^|-)2g|3g/.test(net?.effectiveType ?? '');
+		if (px < 2200 || slow) return;
+		const s = scene;
+		setTimeout(() => s.bg.upgradeVideo(`${assetBase}/assets/glowmaw/bg_loop_4k.mp4`), 1500);
 	});
 
 	context.eventEmitter.subscribeOnMount({

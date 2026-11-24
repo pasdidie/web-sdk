@@ -19,22 +19,26 @@ const MAX_RIM_SHARE = 0.17;
 export class Plaque extends PIXI.Container {
 	private nine?: PIXI.NineSliceSprite;
 	private g = new PIXI.Graphics();
+	private glass = new PIXI.Graphics();
 	private w = 100;
 	private h = 50;
 	constructor(private accent = COLORS.cyan, private artKey = 'ui2_plaque', private slice: Slice = PLAQUE2_SLICE) {
 		super();
-		if (artKey === 'ui2_plaque' && !hasArt('ui2_plaque')) {
-			this.artKey = 'ui_plaque';
-			this.slice = PLAQUE_SLICE;
-		}
 		this.addChild(this.g);
 		this.refreshArt();
 	}
 
 	refreshArt() {
+		// Plaques are built before Scene.setAssets(): choose the v2 art or its legacy fallback only once
+		// textures are known, never in the constructor (that locked every plaque on the vector fallback).
+		if (!this.nine && this.artKey === 'ui2_plaque' && !hasArt('ui2_plaque') && hasArt('ui_plaque')) {
+			this.artKey = 'ui_plaque';
+			this.slice = PLAQUE_SLICE;
+		}
 		if (hasArt(this.artKey) && !this.nine) {
 			this.nine = new PIXI.NineSliceSprite({ texture: tex(this.artKey), leftWidth: this.slice.left, rightWidth: this.slice.right, topHeight: this.slice.top, bottomHeight: this.slice.bottom });
 			this.addChildAt(this.nine, 0);
+			this.addChildAt(this.glass, 1);
 			this.g.visible = false;
 		}
 		this.resize(this.w, this.h);
@@ -62,6 +66,14 @@ export class Plaque extends PIXI.Container {
 			this.nine.height = h / k;
 			this.nine.x = -w / 2;
 			this.nine.y = -h / 2;
+			if (this.artKey === 'ui2_plaque') {
+				// the kit's glass reads flat grey once stretched: deepen it to the abyss navy under the text
+				// (window of ui2_plaque in source px: 62 left/right, 95 top under the crest, 74 bottom)
+				this.glass
+					.clear()
+					.roundRect(-w / 2 + 62 * k, -h / 2 + 95 * k, w - 124 * k, h - (95 + 74) * k, 10 * k)
+					.fill({ color: 0x03101e, alpha: 0.62 });
+			}
 			return;
 		}
 		const g = this.g;

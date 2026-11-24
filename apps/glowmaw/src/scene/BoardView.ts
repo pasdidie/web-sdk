@@ -11,6 +11,30 @@ export type Position = { reel: number; row: number };
 export type RevealEvent = { board: RawSymbol[][]; anticipation: number[]; gameType: string };
 export type WinEntry = { symbol: string; win: number; positions: Position[]; meta: { overlay: Position } };
 
+/**
+ * Scatter count past which one more pearl changes nothing (math game_config.freespin_triggers):
+ * base 4 -> 12, 5 -> 15, 6+ -> 20 spins; free game any 3+ -> +5 (flat retrigger).
+ */
+const SCATTER_CAP: Record<string, number> = { basegame: 6, freegame: 3 };
+
+/**
+ * The RGS `anticipation` array (math/src/calculations/board.py) marks every reel after the one where the
+ * scatter count reaches trigger - 1 (base 3 of 4, free 2 of 3) with 1, 2, 3...: on each of those reels one
+ * more pearl does trigger (or upgrade) the feature. We follow it, and only drop the reels once the landed
+ * pearls already reach the top tier, where another one could not change the outcome (never imply a trigger
+ * that cannot happen).
+ */
+export function effectiveAnticipation(reveal: RevealEvent): boolean[] {
+	const cap = SCATTER_CAP[reveal.gameType] ?? Infinity;
+	let seen = 0;
+	return Array.from({ length: REELS }, (_, r) => {
+		const on = (reveal.anticipation?.[r] ?? 0) > 0 && seen < cap;
+		const col = reveal.board[r] ?? [];
+		for (let row = 1; row <= ROWS && row < col.length; row++) if (col[row]?.name === 'S') seen++;
+		return on;
+	});
+}
+
 export type BoardHooks = {
 	sfx: (name: string, opts?: { volume?: number; rate?: number }) => void;
 	shake: (amount: number, ms?: number) => void;
@@ -281,8 +305,9 @@ export class BoardView {
 		const landed: Promise<void>[] = [];
 		let anticipating = false;
 		this.anticStep = 0;
+		const antic = effectiveAnticipation(reveal);
 		for (let r = 0; r < REELS; r++) {
-			const anticipated = (reveal.anticipation?.[r] ?? 0) > 0;
+			const anticipated = antic[r];
 			if (anticipated && !this.quick) {
 				// the previous reels settle first, then this one keeps spinning and crawls in
 				await Promise.all(landed);
@@ -371,7 +396,9 @@ export class BoardView {
 		const kMax = Math.floor((dMax - delta) / C + 1e-6);
 		let k = kMin;
 		if (mode === 'antic') {
-			const want = (v0 * (this.turbo ? 650 : 900)) / n - over;
+			// short tease brake: with the previous reel's settle this holds each anticipated reel
+			// ~420 ms (turbo ~160 ms) longer than the normal stop cadence (125 / 60 ms)
+			const want = (v0 * (this.turbo ? 100 : 360)) / n - over;
 			k = Math.max(kMin, Math.min(kMax, Math.round((want - delta) / C)));
 		}
 		let cruise = 0;
@@ -430,7 +457,7 @@ export class BoardView {
 		this.cells[r] = m.incoming;
 		m.phase = 'stop';
 		return new Promise<void>((resolve) => {
-			m.plan = { kind: 'pow', t: 0, cruise, T, n, v0, S: curveS, start: m.pos, curveStart: m.pos + v0 * cruise, D, over, settle: mode === 'quick' ? 120 : 190, hit: false, antic: mode === 'antic', mode, resolve };
+			m.plan = { kind: 'pow', t: 0, cruise, T, n, v0, S: curveS, start: m.pos, curveStart: m.pos + v0 * cruise, D, over, settle: mode === 'quick' || (mode === 'antic' && this.turbo) ? 120 : 190, hit: false, antic: mode === 'antic', mode, resolve };
 		});
 	}
 
@@ -565,7 +592,8 @@ export class BoardView {
 		const waiting = this.anticStep > 0 && m.dimStrip;
 		if (p && p.antic && !p.hit) {
 			// strong vertical light column, brighter and hotter with every anticipation step
-			const k = p.t / Math.max(1, p.cruise + p.T);
+			// pulse phase on absolute time (the tease got shorter: keep the same, non-strobing pulse rate)
+			const k = p.t / 900;
 			const lvl = Math.min(1, 0.6 + 0.2 * this.anticStep);
 			const tint = this.anticTint();
 			g.tint = tint;
@@ -573,7 +601,7 @@ export class BoardView {
 			g.alpha = lvl * (0.7 + 0.3 * Math.sin(k * Math.PI * 9) ** 2);
 			g.height = BOARD_H * (1.15 + 0.12 * Math.sin(k * Math.PI * 3));
 			// soft bioluminescent column (no hard white beam: it read as a laser)
-			core.alpha = lvl * (0.18 + 0.1 * Math.sin(k * Math.PI * 4) ** 2) * Math.min(1, p.t / 200);
+			core.alpha = lvl * (0.18 + 0.1 * Math.sin(k * Math.PI * 4) ** 2) * Math.min(1, p.t / 120);
 			core.tint = tint;
 			core.width = C * (0.9 + 0.1 * Math.sin(k * Math.PI * 3) ** 2);
 			const chance = 0.5 + 0.25 * this.anticStep;
@@ -970,23 +998,27 @@ export class BoardView {
 			this.particles.spawn({ texture: fx.spark(), x, y, count: this.hooks.reducedMotion() ? 4 : 12, speed: [140, 320], drag: 0.08, life: [350, 650], size: [8, 16], tint: [tint, 0xffffff] });
 			s?.pulse(1);
 		} else {
-			const rays = new PIXI.Sprite(fx.rays());
-			rays.anchor.set(0.5);
-			rays.blendMode = 'add';
-			rays.tint = 0xbff9ff;
-			rays.position.set(x, y);
-			this.fxLayer.addChild(rays);
-			anim.tween({ duration: 700, ease: ease.outCubic }, (t) => {
-				rays.scale.set(((C * 2.4) / 512) * (0.3 + 0.7 * t));
-				rays.rotation = t * 0.8;
-				rays.alpha = Math.sin(t * Math.PI) * 0.9;
-			}).then(() => rays.destroy());
-			this.ring(x, y, 0xbff9ff, 1.4);
+			// contained, tinted wave (no white starburst): a small pearl-tinted core under 0.6 cell,
+			// a cyan ring then a fainter pearl ring rolling out from the clam; peaks kept low so the
+			// additive layers never stack up to white
+			const core = new PIXI.Sprite(fx.softGlow());
+			core.anchor.set(0.5);
+			core.blendMode = 'add';
+			core.tint = 0x9fdcff;
+			core.position.set(x, y);
+			this.fxLayer.addChild(core);
+			anim.tween({ duration: 420, ease: ease.outCubic }, (t) => {
+				if (core.destroyed) return;
+				core.scale.set(((C * 0.6) / 256) * (0.7 + 0.3 * t));
+				core.alpha = 0.5 * Math.sin(t * Math.PI);
+			}).then(() => !core.destroyed && core.destroy());
+			this.ring(x, y, COLORS.cyan, 1.2, 0.55);
+			setTimeout(() => this.ring(x, y, 0xa9c8ff, 1.6, 0.35), 110);
 			s?.pulse(1);
 		}
 	}
 
-	private ring(x: number, y: number, tint: number, size = 1) {
+	private ring(x: number, y: number, tint: number, size = 1, peak = 1) {
 		const ring = new PIXI.Sprite(fx.ring());
 		ring.anchor.set(0.5);
 		ring.blendMode = 'add';
@@ -996,7 +1028,7 @@ export class BoardView {
 		anim.tween({ duration: 400, ease: ease.outCubic }, (t) => {
 			if (ring.destroyed) return;
 			ring.scale.set((0.2 + t * 0.75) * (C / 140) * size);
-			ring.alpha = 1 - t;
+			ring.alpha = peak * (1 - t);
 		}).then(() => !ring.destroyed && ring.destroy());
 	}
 
@@ -1052,10 +1084,10 @@ export class BoardView {
 		return this.cells[p.reel]?.[p.row];
 	}
 
-	columnFlash(r: number, tint = COLORS.cyan) {
+	columnFlash(r: number, tint = COLORS.cyan, peak = 0.9) {
 		const g = this.columnGlows[r];
 		g.tint = tint;
-		anim.tween({ duration: 700, ease: ease.outCubic }, (t) => (g.alpha = 0.9 * (1 - t))).then(() => (g.tint = COLORS.cyan));
+		anim.tween({ duration: 700, ease: ease.outCubic }, (t) => (g.alpha = peak * (1 - t))).then(() => (g.tint = COLORS.cyan));
 	}
 
 	randomSparkle() {
