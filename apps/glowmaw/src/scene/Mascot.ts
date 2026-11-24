@@ -211,6 +211,10 @@ export class Mascot {
 	private hoverT = 0;
 	private faceV = 0;
 	private bankS = 0;
+	private turnP = -1;
+	private turnFrom = 1;
+	/** painted front view (turnaround drawing) shown at the middle of a turn */
+	private front = new PIXI.Sprite();
 	/** depth (2.5D): -1 far (smaller, fogged by the abyss), 0 at his post, +1 near the glass (bigger) */
 	private depth = 0;
 	private depthTarget = 0;
@@ -269,7 +273,9 @@ export class Mascot {
 	}
 
 	constructor() {
-		this.root.addChild(this.swimLayer, this.sparks.container);
+		this.front.anchor.set(0.5, 0.52);
+		this.front.visible = false;
+		this.root.addChild(this.swimLayer, this.front, this.sparks.container);
 		this.build();
 	}
 
@@ -293,6 +299,7 @@ export class Mascot {
 			this.legacy = null;
 		}
 		this.built = true;
+		if (hasArt('maw_front')) this.front.texture = tex('maw_front');
 		const part = (k: string) => META[k];
 		const place = (s: PIXI.Sprite, k: string) => {
 			s.texture = tex(`maw_${k}`);
@@ -879,7 +886,8 @@ export class Mascot {
 				T.done();
 			}
 		} else if (P) {
-			const vmax = (P.fast ? 330 : 190) + this.excitement * 120;
+			const backing = this.face === 1 && P.p3.x > P.p0.x;
+			const vmax = ((P.fast ? 330 : 190) + this.excitement * 120) * (backing ? 0.55 : 1);
 			const prof = 0.22 + 0.78 * Math.sin(Math.PI * Math.min(1, Math.max(0.02, P.u)));
 			const surge = 0.5 + 0.5 * Math.max(0, Math.sin(this.swimPhase * 2.6 + 0.6));
 			P.u = Math.min(1, P.u + (vmax * prof * surge * s) / P.len);
@@ -905,38 +913,64 @@ export class Mascot {
 			this.pos.set(tx, ty);
 		}
 		const speed = Math.hypot(this.vel.x, this.vel.y);
-		// facing: the board (left) at rest; turn round only for a real swim to the right
+		// facing: an ambush predator keeps his eye on the board. Short hops to the right are done backing off
+		// (fins rowing, no turn); he turns round only for a long swim to the right, or on a lap
 		const lapping = !!this.track;
+		const longRight = !!P && P.len > 420 && P.p3.x - P.p0.x > 300;
 		const wantFace = lapping
 			? Math.abs(this.vel.x) > speed * 0.3
 				? this.vel.x < 0
 					? 1
 					: -1
 				: this.face
-			: this.vel.x > 60 && dist > 80
+			: longRight && this.vel.x > 60 && dist > 160
 				? -1
-				: (this.vel.x < -30 && dist > 20) || !this.path
+				: (this.vel.x < -30 && dist > 20) || !this.path || !longRight
 					? 1
 					: this.face;
 		this.face = wantFace;
-		// turn round on a spring (eases in and out, a touch of overshoot), not a linear flip
-		this.faceV += ((this.face - this.faceDrawn) * 60 - this.faceV * 11) * Math.min(s, 0.034);
-		this.faceDrawn = clamp(this.faceDrawn + this.faceV * Math.min(s, 0.034), -1.04, 1.04);
-		const turning = 1 - Math.abs(this.faceDrawn);
+		// the turn: a timed, eased 3/4 turnaround. The side view narrows, the painted FRONT view of Maw takes
+		// over at the middle (the mirror swap happens under it), and the other side opens out
+		if (this.turnP < 0 && Math.sign(this.faceDrawn) !== this.face) {
+			this.turnP = 0;
+			this.turnFrom = Math.sign(this.faceDrawn) || 1;
+			this.bubbles(4, 0.5);
+		}
+		let bump = 0;
+		if (this.turnP >= 0) {
+			this.turnP = Math.min(1, this.turnP + dt / (lapping ? 340 : 460));
+			const q = this.turnP;
+			const e = (x: number) => x * x * (3 - 2 * x);
+			this.faceDrawn = q < 0.5 ? this.turnFrom * (1 - 0.55 * e(q * 2)) : -this.turnFrom * (0.45 + 0.55 * e((q - 0.5) * 2));
+			// the front view is fully up through the middle of the turn; the swaps are quick (~2 frames each)
+			bump = e(clamp((0.21 - Math.abs(q - 0.5)) / 0.07));
+			if (q >= 1) {
+				this.turnP = -1;
+				this.faceDrawn = -this.turnFrom;
+			}
+		}
+		const turning = (1 - Math.abs(this.faceDrawn)) / 0.55;
 		this.swimLayer.position.set(this.pos.x, this.pos.y);
 		// depth: eased toward the leg's target (or what the Scene imposes on a lap)
 		this.depth += ((this.depthOverride ?? this.depthTarget) - this.depth) * Math.min(1, s * (this.depthOverride !== null ? 8 : 1.1));
 		const z = this.depth;
 		const ds = 1 + 0.22 * z;
-		// turn round as a 3/4 turn: the body narrows (never to a sliver), rises a touch and goes into shade
-		// mid-turn (it faces away from the light), so it reads as a body rotating, not a card flipping
-		const fw = Math.abs(this.faceDrawn);
-		const narrow = 0.16 + 0.84 * fw * fw * (3 - 2 * fw);
-		this.swimLayer.scale.set(Math.sign(this.faceDrawn || 1) * narrow * ds, (1 + turning * 0.08) * ds);
-		this.swimLayer.y -= turning * 14;
-		const fog = clamp(-z) * 0.62 + turning * 0.32;
-		this.swimLayer.tint = lerpRGB(0xffffff, 0x3d5f86, Math.min(0.75, fog));
-		this.swimLayer.alpha = 1 - clamp(-z) * 0.12;
+		this.swimLayer.scale.set(Math.sign(this.faceDrawn || 1) * Math.abs(this.faceDrawn) * ds, (1 + turning * 0.05) * ds);
+		this.swimLayer.y -= turning * 10;
+		const fog = clamp(-z) * 0.62 + turning * 0.18;
+		const tint = lerpRGB(0xffffff, 0x3d5f86, Math.min(0.75, fog));
+		this.swimLayer.tint = tint;
+		const hasFront = this.front.texture !== PIXI.Texture.EMPTY;
+		this.swimLayer.alpha = (1 - clamp(-z) * 0.12) * (1 - bump * (hasFront ? 1 : 0.45));
+		this.front.visible = hasFront && bump > 0.01;
+		if (this.front.visible) {
+			const fs = ((CONTENT_H * 0.92) / (this.front.texture.height || 1)) * ds;
+			this.front.scale.set(fs * (0.72 + 0.28 * e2(clamp((0.14 - Math.abs(this.turnP - 0.5)) / 0.14))), fs);
+			this.front.position.set(this.pos.x + this.body.x * 0, this.pos.y - turning * 10 + this.oy.x);
+			this.front.alpha = bump * (1 - clamp(-z) * 0.12);
+			this.front.tint = tint;
+			this.front.rotation = this.body.rotation * 0.4;
+		}
 
 		// swim intensity: idle hover .. travel .. excitement
 		const travel = clamp(speed / 160);
@@ -1236,6 +1270,8 @@ function resample(pts: PIXI.Point[], n: number) {
 	}
 	return out;
 }
+
+const e2 = (x: number) => x * x * (3 - 2 * x);
 
 function lerpRGB(a: number, b: number, t: number) {
 	t = t < 0 ? 0 : t > 1 ? 1 : t;

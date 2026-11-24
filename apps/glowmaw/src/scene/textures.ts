@@ -54,6 +54,16 @@ export const fx = {
 				[1, 'rgba(255,255,255,0)'],
 			]),
 		),
+	/** soft pill-shaped glow (the outer bioluminescent aura of the pill buttons) */
+	pillGlow: () =>
+		canvasTex('fx_pill', 512, 224, (c) => {
+			c.filter = 'blur(26px)';
+			c.fillStyle = 'rgba(255,255,255,1)';
+			c.beginPath();
+			c.roundRect(64, 64, 384, 96, 48);
+			c.fill();
+			c.filter = 'none';
+		}),
 	softGlow: () =>
 		canvasTex('fx_soft', 256, 256, (c) =>
 			radial(c, 256, [

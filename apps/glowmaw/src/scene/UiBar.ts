@@ -496,6 +496,8 @@ export class BuyButton extends Pressable {
 	private plate = new PIXI.Graphics();
 	private art: PIXI.NineSliceSprite | null = null;
 	private halo = new PIXI.Sprite(fx.softGlow());
+	/** bioluminescent aura hugging the pill (always on, breathing) */
+	private aura = new PIXI.Sprite(fx.pillGlow());
 	private sweep: Sweep | null = null;
 	private t = Math.random() * 10;
 	readonly top = flat('BUY', 30, 0xffffff, '900', 1);
@@ -509,7 +511,10 @@ export class BuyButton extends Pressable {
 		this.halo.anchor.set(0.5);
 		this.halo.blendMode = 'add';
 		this.halo.tint = 0xffb84a;
-		this.addChild(this.halo, this.plate);
+		this.aura.anchor.set(0.5);
+		this.aura.blendMode = 'add';
+		this.aura.tint = 0xffa53a;
+		this.addChild(this.halo, this.aura, this.plate);
 		if (hasArt('ui2_buy')) {
 			const mk = () => new PIXI.NineSliceSprite({ texture: tex('ui2_buy'), leftWidth: 170, rightWidth: 170, topHeight: 90, bottomHeight: 90 });
 			this.art = mk();
@@ -543,6 +548,8 @@ export class BuyButton extends Pressable {
 			this.sweep!.setShape(w * 0.92, h * 0.8, h * 0.4);
 			this.halo.width = aw * 1.5;
 			this.halo.height = ah * 2.4;
+			this.aura.width = aw * 1.7;
+			this.aura.height = ah * 2.8;
 		}
 		// one line when the pill is wide and short, two lines otherwise
 		const oneLine = w / h > 2.6;
@@ -590,7 +597,8 @@ export class BuyButton extends Pressable {
 		this.tickPress();
 		this.drawPlate();
 		this.t += dt / 1000;
-		this.halo.alpha = this.disabled ? 0 : 0.18 + 0.12 * Math.sin(this.t * 2.4) + this.hk * 0.15;
+		this.halo.alpha = this.disabled ? 0 : 0.14 + 0.08 * Math.sin(this.t * 2.4) + this.hk * 0.14;
+		this.aura.alpha = this.disabled ? 0.08 : 0.55 + 0.17 * Math.sin(this.t * 2.4) + this.hk * 0.25;
 		this.sweep?.update(this.disabled ? 0 : dt, this.w * 1.08, this.h * 1.18);
 	}
 }
@@ -603,6 +611,7 @@ export class AnteToggle extends Pressable {
 	private plate = new PIXI.Graphics();
 	private art: PIXI.NineSliceSprite | null = null;
 	private inner = new PIXI.Sprite(fx.softGlow());
+	private aura = new PIXI.Sprite(fx.pillGlow());
 	private lamp = new PIXI.Sprite();
 	private lampGlow = new PIXI.Sprite(fx.glow());
 	private sw = new PIXI.Graphics();
@@ -624,7 +633,9 @@ export class AnteToggle extends Pressable {
 			for (const s of [this.inner, this.lamp, this.lampGlow]) s.anchor.set(0.5);
 			this.inner.blendMode = this.lampGlow.blendMode = 'add';
 			this.inner.tint = this.lampGlow.tint = COLORS.magenta;
-			this.addChild(this.art, this.inner, this.lampGlow, this.lamp, this.top, this.bottom);
+			this.aura.anchor.set(0.5);
+			this.aura.blendMode = 'add';
+			this.addChild(this.aura, this.art, this.inner, this.lampGlow, this.lamp, this.top, this.bottom);
 		} else this.addChild(this.plate, this.top, this.bottom, this.sw, this.swText);
 		this.redraw();
 	}
@@ -649,6 +660,8 @@ export class AnteToggle extends Pressable {
 			this.art.position.set(-aw / 2, -ah / 2);
 			this.inner.width = w * 0.95;
 			this.inner.height = h * 1.1;
+			this.aura.width = aw * 1.7;
+			this.aura.height = ah * 2.8;
 			const lh = h * 0.62;
 			this.lamp.height = lh;
 			this.lamp.width = lh * (this.lamp.texture.width / (this.lamp.texture.height || 1));
@@ -730,6 +743,9 @@ export class AnteToggle extends Pressable {
 		this.lamp.rotation = Math.sin(this.t * 1.8) * 0.06;
 		this.lampGlow.alpha = this.lit * (0.55 + 0.3 * pulse) + this.hk * 0.1;
 		this.inner.alpha = this.lit * (0.16 + 0.08 * pulse);
+		// aura: cyan bioluminescence when OFF, the lure's magenta when ON (blended as the lamp lights)
+		this.aura.tint = lerpColor(0x2ff0e0, 0xff4fc0, this.lit);
+		this.aura.alpha = this.disabled ? 0.08 : 0.6 + 0.18 * Math.sin(this.t * 2.1 + 1) + this.lit * 0.12 + this.hk * 0.25;
 	}
 }
 
