@@ -108,32 +108,95 @@ const capLabel = (text: string, size: number, fill: number = UI.label) => flat(t
  * control gets, each on its own period so they never flash together.
  */
 export class Sweep extends PIXI.Container {
-	private band = new PIXI.Sprite(fx.shine());
+	// NO masks here: on WebGPU a masked band intermittently escaped its mask (a white diagonal across the
+	// screen) and broke the batch (the buttons' art vanished for a frame). The band is instead clipped
+	// geometrically to the rounded shape and drawn as a few stacked additive strips (soft profile).
+	private g = new PIXI.Graphics();
+	private glow: PIXI.Sprite | null = null;
+	private shape = { w: 0, h: 0, r: 0 };
+	private poly: number[][] = [];
 	private t: number;
+	/** src: a texture for a whole-art shimmer (logo), or null for a band clipped to setShape()'s pill */
 	constructor(
-		private mask_: PIXI.Container,
+		src: PIXI.Texture | null,
 		private period = 5200,
 		private strength = 0.55,
 	) {
 		super();
-		this.band.anchor.set(0.5);
-		this.band.blendMode = 'add';
-		this.band.rotation = 0.38;
-		this.addChild(this.band, mask_);
-		this.band.mask = mask_;
+		this.g.blendMode = 'add';
+		this.addChild(this.g);
+		if (src) {
+			this.glow = new PIXI.Sprite(src);
+			this.glow.anchor.set(0.5);
+			this.glow.blendMode = 'add';
+			this.glow.alpha = 0;
+			this.addChild(this.glow);
+		}
 		this.t = Math.random() * period;
+	}
+	/** the rounded rect (centred on 0) the band is clipped to */
+	setShape(w: number, h: number, r: number) {
+		if (w === this.shape.w && h === this.shape.h && r === this.shape.r) return;
+		this.shape = { w, h, r };
+		r = Math.max(0, Math.min(r, w / 2, h / 2));
+		const pts: number[][] = [];
+		const corners = [
+			[w / 2 - r, -h / 2 + r, -Math.PI / 2],
+			[w / 2 - r, h / 2 - r, 0],
+			[-w / 2 + r, h / 2 - r, Math.PI / 2],
+			[-w / 2 + r, -h / 2 + r, Math.PI],
+		];
+		for (const [cx, cy, a0] of corners) for (let i = 0; i <= 6; i++) pts.push([cx + Math.cos(a0 + (i / 6) * (Math.PI / 2)) * r, cy + Math.sin(a0 + (i / 6) * (Math.PI / 2)) * r]);
+		this.poly = pts;
 	}
 	/** w, h = size of the art in this container's space, centred on 0 */
 	update(dt: number, w: number, h: number) {
 		this.t = (this.t + dt) % this.period;
 		const k = this.t / 900;
-		this.band.visible = k < 1;
-		if (k >= 1) return;
-		this.band.height = h * 2.4;
-		this.band.width = Math.max(60, h * 1.1);
-		this.band.x = -w / 2 - h + (w + 2 * h) * k;
-		this.band.alpha = this.strength * Math.sin(k * Math.PI);
+		const on = k < 1;
+		if (this.glow) {
+			this.glow.alpha = on ? this.strength * 0.3 * Math.sin(k * Math.PI) : 0;
+			return;
+		}
+		this.g.clear();
+		if (!on || this.poly.length < 3) return;
+		const s = Math.tan(0.38);
+		const bw = Math.max(30, h * 0.55);
+		const c = -w / 2 - h * 0.6 + (w + h * 1.2) * k;
+		const a = this.strength * Math.sin(k * Math.PI);
+		// 4 nested strips, additive: a soft triangular profile across the band
+		for (let i = 0; i < 4; i++) {
+			const hw = bw * (1 - i / 4);
+			const p = clipBand(this.poly, s, c - hw, c + hw);
+			if (p.length >= 3) this.g.poly(p.flat()).fill({ color: 0xffffff, alpha: a / 4 });
+		}
 	}
+}
+
+/** convex polygon ∩ { lo <= x - y*s <= hi } (Sutherland-Hodgman on two parallel half-planes) */
+function clipBand(poly: number[][], s: number, lo: number, hi: number) {
+	const clip = (pts: number[][], f: (p: number[]) => number) => {
+		const out: number[][] = [];
+		for (let i = 0; i < pts.length; i++) {
+			const a = pts[i];
+			const b = pts[(i + 1) % pts.length];
+			const fa = f(a);
+			const fb = f(b);
+			if (fa >= 0) out.push(a);
+			if (fa >= 0 !== fb >= 0) {
+				const t = fa / (fa - fb);
+				out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+			}
+		}
+		return out;
+	};
+	return clip(clip(poly, (p) => p[0] - p[1] * s - lo), (p) => hi - (p[0] - p[1] * s));
+}
+
+function lerpColor(a: number, b: number, t: number) {
+	t = t < 0 ? 0 : t > 1 ? 1 : t;
+	const ch = (sh: number) => Math.round(((a >> sh) & 255) + ((((b >> sh) & 255) - ((a >> sh) & 255)) * t));
+	return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
 
 /** A press-able UI element with hover / press / disabled feedback. */
@@ -143,6 +206,8 @@ class Pressable extends PIXI.Container {
 	disabled = false;
 	onPress: () => void = () => {};
 	scaleBase = 1;
+	/** hover amount eased 0..1 (tints / glows fade in and out instead of popping) */
+	hk = 0;
 	constructor() {
 		super();
 		this.eventMode = 'static';
@@ -164,6 +229,7 @@ class Pressable extends PIXI.Container {
 		const cur = this.scale.x / this.scaleBase;
 		const n = cur + (target - cur) * 0.35;
 		this.scale.set(n * this.scaleBase);
+		this.hk += ((this.hovered && !this.disabled ? 1 : 0) - this.hk) * 0.18;
 		this.alpha += ((this.disabled ? dimTo : 1) - this.alpha) * 0.3;
 		this.cursor = this.disabled ? 'default' : 'pointer';
 	}
@@ -448,7 +514,7 @@ export class BuyButton extends Pressable {
 			const mk = () => new PIXI.NineSliceSprite({ texture: tex('ui2_buy'), leftWidth: 170, rightWidth: 170, topHeight: 90, bottomHeight: 90 });
 			this.art = mk();
 			// vector mask (a nine-slice sprite as mask breaks the WebGPU batcher)
-			this.sweep = new Sweep(new PIXI.Graphics(), 4300, 0.6);
+			this.sweep = new Sweep(null, 4300, 0.32);
 			this.addChild(this.art, this.sweep);
 			for (const t of [this.top, this.bottom]) t.style.stroke = { color: 0x3a1600, width: 5, join: 'round' };
 		} else for (const t of [this.top, this.bottom]) t.style.fill = UI.buyText;
@@ -474,7 +540,7 @@ export class BuyButton extends Pressable {
 			this.art.width = aw / k;
 			this.art.height = 264;
 			this.art.position.set(-aw / 2, -ah / 2);
-			(this.sweep!.children[1] as PIXI.Graphics).clear().roundRect(-w * 0.46, -h * 0.4, w * 0.92, h * 0.8, h * 0.4).fill(0xffffff);
+			this.sweep!.setShape(w * 0.92, h * 0.8, h * 0.4);
 			this.halo.width = aw * 1.5;
 			this.halo.height = ah * 2.4;
 		}
@@ -502,14 +568,14 @@ export class BuyButton extends Pressable {
 	}
 	private drawPlate() {
 		const hov = this.hovered && !this.disabled;
+		if (this.art) {
+			this.art.tint = lerpColor(0xf0e6dc, 0xffffff, this.hk);
+			return;
+		}
 		if (hov === this.shownHover) return;
 		this.shownHover = hov;
 		const { w, h } = this;
 		this.plate.clear();
-		if (this.art) {
-			this.art.tint = hov ? 0xffffff : 0xf0e6dc;
-			return;
-		}
 		const r = Math.min(20, h / 2);
 		this.plate.roundRect(-w / 2, -h / 2 + 3, w, h, r).fill({ color: 0x000000, alpha: 0.35 });
 		this.plate.roundRect(-w / 2, -h / 2, w, h, r).fill(hov ? UI.buyHi : UI.buy);
@@ -524,7 +590,7 @@ export class BuyButton extends Pressable {
 		this.tickPress();
 		this.drawPlate();
 		this.t += dt / 1000;
-		this.halo.alpha = this.disabled ? 0 : 0.18 + 0.12 * Math.sin(this.t * 2.4) + (this.hovered ? 0.15 : 0);
+		this.halo.alpha = this.disabled ? 0 : 0.18 + 0.12 * Math.sin(this.t * 2.4) + this.hk * 0.15;
 		this.sweep?.update(this.disabled ? 0 : dt, this.w * 1.08, this.h * 1.18);
 	}
 }
@@ -629,12 +695,12 @@ export class AnteToggle extends Pressable {
 	}
 	private drawPlate() {
 		const hov = this.hovered && !this.disabled;
-		if (hov === this.shownHover) return;
-		this.shownHover = hov;
 		if (this.art) {
-			this.art.tint = hov ? 0xffffff : 0xe2e8ee;
+			this.art.tint = lerpColor(0xe2e8ee, 0xffffff, this.hk);
 			return;
 		}
+		if (hov === this.shownHover) return;
+		this.shownHover = hov;
 		const { w, h } = this;
 		const r = Math.min(18, h / 2);
 		this.plate.clear().roundRect(-w / 2, -h / 2, w, h, r).fill({ color: UI.pill, alpha: hov ? 0.94 : UI.pillAlpha });
@@ -662,7 +728,7 @@ export class AnteToggle extends Pressable {
 		this.lamp.tint = this.lit > 0.5 ? 0xffffff : 0x7d6c88;
 		this.lamp.alpha = 0.75 + 0.25 * this.lit;
 		this.lamp.rotation = Math.sin(this.t * 1.8) * 0.06;
-		this.lampGlow.alpha = this.lit * (0.55 + 0.3 * pulse) + (this.hovered ? 0.1 : 0);
+		this.lampGlow.alpha = this.lit * (0.55 + 0.3 * pulse) + this.hk * 0.1;
 		this.inner.alpha = this.lit * (0.16 + 0.08 * pulse);
 	}
 }
@@ -781,7 +847,7 @@ export class UiBar {
 		if (hasArt('ui2_bar')) {
 			const mk = () => new PIXI.NineSliceSprite({ texture: tex('ui2_bar'), leftWidth: 110, rightWidth: 110, topHeight: 50, bottomHeight: 50 });
 			this.barArt = mk();
-			this.barSweep = new Sweep(new PIXI.Graphics(), 9000, 0.16);
+			this.barSweep = new Sweep(null, 9000, 0.16);
 			this.barGlow.anchor.set(0.5);
 			this.barGlow.blendMode = 'add';
 			this.barGlow.tint = UI.accent;
@@ -813,7 +879,7 @@ export class UiBar {
 				this.barArt.width = aw / k;
 				this.barArt.height = 144;
 				this.barArt.position.set(p.x - p.h * 0.25, p.y - p.h * 0.16);
-				(this.barSweep!.children[1] as PIXI.Graphics).clear().roundRect(-aw / 2, -ah / 2, aw, ah, ah / 2).fill(0xffffff);
+				this.barSweep!.setShape(aw, ah, ah / 2);
 				this.barRect = { x: p.x - p.h * 0.25, y: p.y - p.h * 0.16, w: aw, h: ah, r: 0 };
 				this.barSweep!.position.set(0, 0);
 				this.barGlow.position.set(p.x + p.w / 2, p.y + p.h / 2);

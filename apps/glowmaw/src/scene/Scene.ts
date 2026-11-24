@@ -233,9 +233,7 @@ export class Scene {
 		this.frameArt.texture = hasArt('frame') ? tex('frame') : PIXI.Texture.EMPTY;
 		this.frameGlow.texture = this.frameArt.texture;
 		if (!this.logoSweep && hasArt('logo')) {
-			const m = new PIXI.Sprite(tex('logo'));
-			m.anchor.set(0.5);
-			this.logoSweep = new Sweep(m, 7000, 0.7);
+			this.logoSweep = new Sweep(tex('logo'), 7000, 0.7);
 			this.logo.addChild(this.logoSweep);
 		}
 		this.frameFallback.visible = !hasArt('frame');
@@ -682,20 +680,43 @@ export class Scene {
 		const right = p.x >= b.x;
 		const sx = right ? 1 : -1;
 		const out = 70 * k;
-		// counter-clockwise when he lives on the right (head first over the top), mirrored on the left
+		// an orbit in depth: over the top he swims BEHIND the machine (small, fogged, peeking over the frame),
+		// round the far side, then back IN FRONT along the bottom (big, close to the glass) and home
 		const wp = [
-			{ x: b.x + sx * hw * 0.55, y: b.y - hh - out },
-			{ x: b.x - sx * hw * 0.45, y: b.y - hh - out * 0.6 },
-			{ x: b.x - sx * (hw + out * 1.4), y: b.y - hh * 0.2 },
-			{ x: b.x - sx * hw * 0.5, y: b.y + hh + out * 0.4 },
-			{ x: b.x + sx * hw * 0.5, y: b.y + hh + out * 0.6 },
-			{ x: b.x + sx * (hw + out * 1.2), y: b.y + hh * 0.1 },
+			{ x: b.x + sx * hw * 0.6, y: b.y - hh - out * 1.3 },
+			{ x: b.x - sx * hw * 0.5, y: b.y - hh - out * 1.5 },
+			{ x: b.x - sx * (hw + out * 2.6), y: b.y - hh * 0.1 },
+			{ x: b.x - sx * hw * 0.45, y: b.y + hh + out * 0.3 },
+			{ x: b.x + sx * hw * 0.5, y: b.y + hh + out * 0.5 },
+			{ x: b.x + sx * (hw + out * 2.4), y: b.y + hh * 0.1 },
 		].map((q) => this.stage.toGlobal(new PIXI.Point(cx(q.x), cy(q.y))));
 		this.hooks.sfx('sfx_fs_dive', { volume: 0.7 });
 		this.mascot.flare(1.5);
-		const ms = turbo ? 1500 : 2600;
+		const ms = turbo ? 1600 : 2800;
 		const trail = setInterval(() => this.mascot.bubbles(2, 0.6), turbo ? 90 : 120);
+		const st = this.stage;
+		const home = st.getChildIndex(this.mascot.root);
+		const front = home;
+		const behind = Math.max(0, st.getChildIndex(this.frameLayer));
+		const bTop = this.stage.toGlobal(new PIXI.Point(b.x, b.y - hh)).y;
+		const bMid = this.stage.toGlobal(new PIXI.Point(b.x, b.y)).y;
+		const span = Math.max(1, bMid - bTop);
+		let done = false;
+		const step = () => {
+			if (done) return;
+			const g = this.mascot.centreGlobal();
+			// depth from height: above the board = far behind it, below = near; in between = the machine's plane
+			const z = Math.max(-1, Math.min(0.75, (g.y - bMid) / span));
+			this.mascot.setDepth(z);
+			const want = z < -0.55 ? behind : front;
+			if (st.getChildIndex(this.mascot.root) !== want) st.setChildIndex(this.mascot.root, want);
+			requestAnimationFrame(step);
+		};
+		requestAnimationFrame(step);
 		await this.mascot.lap(wp, ms);
+		done = true;
+		st.setChildIndex(this.mascot.root, home);
+		this.mascot.setDepth(null);
 		clearInterval(trail);
 	}
 

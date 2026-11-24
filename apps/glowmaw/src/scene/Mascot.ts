@@ -211,6 +211,14 @@ export class Mascot {
 	private hoverT = 0;
 	private faceV = 0;
 	private bankS = 0;
+	/** depth (2.5D): -1 far (smaller, fogged by the abyss), 0 at his post, +1 near the glass (bigger) */
+	private depth = 0;
+	private depthTarget = 0;
+	private depthOverride: number | null = null;
+	/** the Scene drives depth on scripted moves (the lap orbits the machine); null = his own roaming depth */
+	setDepth(z: number | null) {
+		this.depthOverride = z;
+	}
 
 	/** swim to (x, y) along a gentle S-curve (never a straight line) */
 	private goTo(x: number, y: number, fast = false) {
@@ -230,6 +238,8 @@ export class Mascot {
 		const p2 = { x: p0.x + dx * 0.72 - nx * bend * 0.6, y: p0.y + dy * 0.72 - ny * bend * 0.6 };
 		const p3 = { x, y };
 		const P: Path = { p0, p1, p2, p3, u: 0, len: 1, fast };
+		// each leg also travels in depth: home is the plane of the machine, elsewhere he drifts back or forth
+		this.depthTarget = Math.hypot(x, y) < 12 ? 0 : rand(-0.5, 0.22);
 		let L = 0;
 		let prev = bez(P, 0);
 		for (let i = 1; i <= 16; i++) {
@@ -426,6 +436,11 @@ export class Mascot {
 		const a = this.root.toLocal(new PIXI.Point(area.x, area.y));
 		const b = this.root.toLocal(new PIXI.Point(area.x + area.width, area.y + area.height));
 		this.roamBox = { x0: Math.min(a.x, b.x, 0), x1: Math.max(a.x, b.x, 0), y0: Math.min(a.y, b.y, 0), y1: Math.max(a.y, b.y, 0) };
+	}
+
+	/** the fish's centre on screen */
+	centreGlobal() {
+		return this.swimLayer.toGlobal(this.tmp.set(0, 0));
 	}
 
 	mouthPoint() {
@@ -909,8 +924,19 @@ export class Mascot {
 		this.faceDrawn = clamp(this.faceDrawn + this.faceV * Math.min(s, 0.034), -1.04, 1.04);
 		const turning = 1 - Math.abs(this.faceDrawn);
 		this.swimLayer.position.set(this.pos.x, this.pos.y);
-		// turning squash: thin in the middle of the turn, a little taller (reads as a 3/4 turn)
-		this.swimLayer.scale.set(Math.sign(this.faceDrawn || 1) * Math.max(0.06, Math.abs(this.faceDrawn)), 1 + turning * 0.06);
+		// depth: eased toward the leg's target (or what the Scene imposes on a lap)
+		this.depth += ((this.depthOverride ?? this.depthTarget) - this.depth) * Math.min(1, s * (this.depthOverride !== null ? 8 : 1.1));
+		const z = this.depth;
+		const ds = 1 + 0.22 * z;
+		// turn round as a 3/4 turn: the body narrows (never to a sliver), rises a touch and goes into shade
+		// mid-turn (it faces away from the light), so it reads as a body rotating, not a card flipping
+		const fw = Math.abs(this.faceDrawn);
+		const narrow = 0.16 + 0.84 * fw * fw * (3 - 2 * fw);
+		this.swimLayer.scale.set(Math.sign(this.faceDrawn || 1) * narrow * ds, (1 + turning * 0.08) * ds);
+		this.swimLayer.y -= turning * 14;
+		const fog = clamp(-z) * 0.62 + turning * 0.32;
+		this.swimLayer.tint = lerpRGB(0xffffff, 0x3d5f86, Math.min(0.75, fog));
+		this.swimLayer.alpha = 1 - clamp(-z) * 0.12;
 
 		// swim intensity: idle hover .. travel .. excitement
 		const travel = clamp(speed / 160);
@@ -1209,6 +1235,12 @@ function resample(pts: PIXI.Point[], n: number) {
 		out.push(new PIXI.Point(dense[j].x + (dense[j + 1].x - dense[j].x) * f, dense[j].y + (dense[j + 1].y - dense[j].y) * f));
 	}
 	return out;
+}
+
+function lerpRGB(a: number, b: number, t: number) {
+	t = t < 0 ? 0 : t > 1 ? 1 : t;
+	const ch = (sh: number) => Math.round(((a >> sh) & 255) + ((((b >> sh) & 255) - ((a >> sh) & 255)) * t));
+	return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
 
 type Path = { p0: PIXI.PointData; p1: PIXI.PointData; p2: PIXI.PointData; p3: PIXI.PointData; u: number; len: number; fast: boolean };

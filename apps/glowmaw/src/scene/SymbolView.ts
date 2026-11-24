@@ -76,7 +76,9 @@ export class SymbolView {
 		this.shine.height = C * 1.7;
 		this.shine.visible = false;
 		this.shineMask.anchor.set(0.5);
-		this.shine.mask = this.shineMask;
+		// no sprite mask (WebGPU: masked bands escaped as white diagonals): the art itself, added over, pulses
+		this.shineMask.blendMode = 'add';
+		this.shineMask.alpha = 0;
 		this.animSprite.anchor.set(0.5);
 		this.animSprite.visible = false;
 		this.animNext.anchor.set(0.5);
@@ -181,12 +183,9 @@ export class SymbolView {
 			wsy = 1 + (m.sy - 1) * a;
 			// light band sweeping across the art, every 1.1 s
 			const k = (this.winT % 1100) / 480;
-			this.shine.visible = k < 1 && !this.winAnim;
-			if (k < 1) {
-				this.shine.x = (-0.75 + 1.5 * k) * C;
-				this.shine.alpha = 0.85 * Math.sin(k * Math.PI);
-			}
-		} else this.shine.visible = false;
+			this.shine.visible = false;
+			this.shineMask.alpha = k < 1 && !this.winAnim ? 0.32 * Math.sin(k * Math.PI) : 0;
+		} else this.shineMask.alpha = 0;
 		const sc = idleS * this.pop;
 		const st = 1 + this.stretch;
 		this.body.scale.set((sc * this.squashX * wsx) / Math.sqrt(st), sc * this.squashY * st * wsy);
