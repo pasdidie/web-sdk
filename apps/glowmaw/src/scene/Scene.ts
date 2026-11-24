@@ -661,6 +661,44 @@ export class Scene {
 		this.mascot.excitement = 0.1;
 	}
 
+	/**
+	 * The scatters woke him: Maw shoots off his post and swims one fast lap all around the machine
+	 * (over the top, down the far side, under the board, up his side) trailing bubbles, then back home.
+	 */
+	private async mawLap(turbo: boolean) {
+		if (this.hooks.reducedMotion()) return;
+		const p = this.place.mascot;
+		const b = this.place.board;
+		const k = p.h / 613;
+		const hw = (BOARD_W * b.s) / 2 + FRAME_FIT.pad;
+		const hh = (BOARD_H * b.s) / 2 + FRAME_FIT.pad;
+		// keep his body on screen: rig origin at least ~a half fish from the visible edges
+		const vx0 = -this.stage.x / this.k + 260 * k;
+		const vx1 = (this.screenW - this.stage.x) / this.k - 260 * k;
+		const vy0 = -this.stage.y / this.k + 170 * k;
+		const vy1 = (this.screenH - this.stage.y) / this.k - 150 * k;
+		const cx = (x: number) => Math.max(vx0, Math.min(vx1, x));
+		const cy = (y: number) => Math.max(vy0, Math.min(vy1, y));
+		const right = p.x >= b.x;
+		const sx = right ? 1 : -1;
+		const out = 70 * k;
+		// counter-clockwise when he lives on the right (head first over the top), mirrored on the left
+		const wp = [
+			{ x: b.x + sx * hw * 0.55, y: b.y - hh - out },
+			{ x: b.x - sx * hw * 0.45, y: b.y - hh - out * 0.6 },
+			{ x: b.x - sx * (hw + out * 1.4), y: b.y - hh * 0.2 },
+			{ x: b.x - sx * hw * 0.5, y: b.y + hh + out * 0.4 },
+			{ x: b.x + sx * hw * 0.5, y: b.y + hh + out * 0.6 },
+			{ x: b.x + sx * (hw + out * 1.2), y: b.y + hh * 0.1 },
+		].map((q) => this.stage.toGlobal(new PIXI.Point(cx(q.x), cy(q.y))));
+		this.hooks.sfx('sfx_fs_dive', { volume: 0.7 });
+		this.mascot.flare(1.5);
+		const ms = turbo ? 1500 : 2600;
+		const trail = setInterval(() => this.mascot.bubbles(2, 0.6), turbo ? 90 : 120);
+		await this.mascot.lap(wp, ms);
+		clearInterval(trail);
+	}
+
 	/** Maw lunges a fifth of the way toward the grid, grows, roars, and shakes the screen. */
 	private async mawCharge() {
 		const p = this.place.mascot;
@@ -669,6 +707,7 @@ export class Scene {
 		const dy = (this.place.board.y - p.y) * 0.12;
 		this.mascot.excitement = 1;
 		const turbo = this.hooks.turbo();
+		await this.mawLap(turbo);
 		this.hooks.sfx('sfx_maw_open');
 		// authored roar clip (jaws wide, head shake, lure flares into a star); it keeps playing through
 		// the lunge and is cut behind the transition veil (mawSettle). Rig fallback when it's missing.

@@ -242,6 +242,22 @@ export class Mascot {
 	}
 	onTap: (kind: 'snap' | 'wiggle' | 'bubbles') => void = () => {};
 
+	/** a fast lap through global waypoints (e.g. all around the machine), back to his post */
+	private track: { pts: PIXI.Point[]; len: number; u: number; ms: number; done: () => void } | null = null;
+	lap(waypoints: PIXI.PointData[], ms: number): Promise<void> {
+		if (this.legacy || !this.built) return Promise.resolve();
+		this.track?.done();
+		const loc = [this.pos.clone(), ...waypoints.map((g) => this.root.toLocal(g)), new PIXI.Point(0, 0)];
+		const pts = resample(loc, 160);
+		let len = 0;
+		for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+		this.path = null;
+		this.busy(ms + 300);
+		this.wake();
+		this.finBoost = 1.5;
+		return new Promise((res) => (this.track = { pts, len, u: 0, ms, done: res }));
+	}
+
 	constructor() {
 		this.root.addChild(this.swimLayer, this.sparks.container);
 		this.build();
@@ -821,7 +837,33 @@ export class Mascot {
 		// --- locomotion: glide along a curved path; thrust on each tail beat, glide between, ease in / out ---
 		const P = this.path;
 		let dist = 0;
-		if (P) {
+		const T = this.track;
+		if (T) {
+			// lap: ease in, full speed with a surge on every tail beat, ease out back at the post
+			const prof = 0.3 + 0.7 * Math.sin(Math.PI * Math.min(1, Math.max(0.04, T.u)));
+			const surge = 0.7 + 0.3 * Math.max(0, Math.sin(this.swimPhase * 2.6 + 0.6));
+			const du = (s * 1000 * prof * surge * 1.62) / T.ms;
+			T.u = Math.min(1, T.u + du);
+			const n = T.pts.length - 1;
+			const f = T.u * n;
+			const i = Math.min(n - 1, Math.floor(f));
+			const a = T.pts[i];
+			const b = T.pts[i + 1];
+			const fr = f - i;
+			const seg = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+			const sp = (du * T.len) / Math.max(s, 1e-3);
+			this.vel.set(((b.x - a.x) / seg) * sp, ((b.y - a.y) / seg) * sp);
+			this.pos.set(a.x + (b.x - a.x) * fr, a.y + (b.y - a.y) * fr);
+			dist = T.len * (1 - T.u);
+			if (T.u >= 1) {
+				this.track = null;
+				this.path = null;
+				this.pos.set(0, 0);
+				this.hoverAt.set(0, 0);
+				this.hoverT = 0;
+				T.done();
+			}
+		} else if (P) {
 			const vmax = (P.fast ? 330 : 190) + this.excitement * 120;
 			const prof = 0.22 + 0.78 * Math.sin(Math.PI * Math.min(1, Math.max(0.02, P.u)));
 			const surge = 0.5 + 0.5 * Math.max(0, Math.sin(this.swimPhase * 2.6 + 0.6));
@@ -849,7 +891,18 @@ export class Mascot {
 		}
 		const speed = Math.hypot(this.vel.x, this.vel.y);
 		// facing: the board (left) at rest; turn round only for a real swim to the right
-		const wantFace = this.vel.x > 60 && dist > 80 ? -1 : (this.vel.x < -30 && dist > 20) || !this.path ? 1 : this.face;
+		const lapping = !!this.track;
+		const wantFace = lapping
+			? Math.abs(this.vel.x) > speed * 0.3
+				? this.vel.x < 0
+					? 1
+					: -1
+				: this.face
+			: this.vel.x > 60 && dist > 80
+				? -1
+				: (this.vel.x < -30 && dist > 20) || !this.path
+					? 1
+					: this.face;
 		this.face = wantFace;
 		// turn round on a spring (eases in and out, a touch of overshoot), not a linear flip
 		this.faceV += ((this.face - this.faceDrawn) * 60 - this.faceV * 11) * Math.min(s, 0.034);
@@ -861,7 +914,7 @@ export class Mascot {
 
 		// swim intensity: idle hover .. travel .. excitement
 		const travel = clamp(speed / 160);
-		const swimA = (0.55 + travel * 0.9 + this.excitement * 0.6 + this.finBoost * 0.3) * this.swim * (1 - this.boredom * 0.4);
+		const swimA = (lapping ? 1.5 : 1) * (0.55 + travel * 0.9 + this.excitement * 0.6 + this.finBoost * 0.3) * this.swim * (1 - this.boredom * 0.4);
 		const rate = (2.1 + travel * 2.2 + this.excitement * 1.6) * (1 - this.boredom * 0.3);
 		this.swimPhase += rate * s * amp;
 		this.finPhase += (3.0 + this.excitement * 1.8 + this.finBoost * 1.5 + travel * 1.5) * s * amp;
@@ -894,11 +947,12 @@ export class Mascot {
 		// body springs (+ banking with the vertical travel, nose down when diving)
 		this.oy.target = this.boredom * 14;
 		for (const sp of [this.tilt, this.sx, this.sy, this.ox, this.oy]) sp.step(dt);
-		this.tilt.x = clamp(this.tilt.x, -0.22, this.headroom);
+		this.tilt.x = clamp(this.tilt.x, -0.22, this.track ? 0.22 : this.headroom);
 		const bob = Math.sin(t * 0.9) * 9 * amp;
 		// pitch along the travel: nose down when diving, up when rising (in the facing frame)
-		const pitch = clamp(Math.atan2(this.vel.y, Math.abs(this.vel.x) + 60) * 0.55, -0.32, 0.32) * Math.sign(this.faceDrawn || 1);
-		this.bankS += (pitch - this.bankS) * Math.min(1, s * 3);
+		// (on a lap he follows the curve fully: nose up the sides of the machine, down on the dives)
+		const pitch = (lapping ? clamp(Math.atan2(this.vel.y, Math.abs(this.vel.x) + 40), -1.15, 1.15) : clamp(Math.atan2(this.vel.y, Math.abs(this.vel.x) + 60) * 0.55, -0.32, 0.32)) * Math.sign(this.faceDrawn || 1);
+		this.bankS += (pitch - this.bankS) * Math.min(1, s * (lapping ? 7 : 3));
 		const bank = -this.bankS;
 		this.body.position.set(this.ox.x, this.oy.x + bob);
 		this.body.rotation = this.tilt.x + bank + Math.sin(t * 0.55) * 0.015 * amp;
@@ -956,8 +1010,12 @@ export class Mascot {
 			const fan = 1 + Math.sin(this.swimPhase * 1.3) * 0.05 * k * amp;
 			const px = rx * ca - ry * fan * sa;
 			const py = rx * sa + ry * fan * ca;
-			o[0] = px - rx;
-			o[1] = py - ry + yRoot + flex;
+			// the peduncle part (left of the root) overlaps the body: it follows the body's own bend exactly,
+			// handing over to the fin's swing past the root, so the overlap never shears
+			const m = smooth(TAIL_ROOT.x - 28, TAIL_ROOT.x + 36, x);
+			const bo = this.wave(x, t, swimA) * amp;
+			o[0] = (px - rx) * m + lunge * (1 - smooth(HEAD_END, TAIL_END, x)) * (1 - m);
+			o[1] = (py - ry + yRoot + flex) * m + bo * (1 - m);
 		});
 		// fins: ripple from their root, carried by the body wave under them
 		const fr = this.finPhase;

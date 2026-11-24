@@ -994,9 +994,10 @@ export class BoardView {
 		ring.position.set(x, y);
 		this.fxLayer.addChild(ring);
 		anim.tween({ duration: 400, ease: ease.outCubic }, (t) => {
+			if (ring.destroyed) return;
 			ring.scale.set((0.2 + t * 0.75) * (C / 140) * size);
 			ring.alpha = 1 - t;
-		}).then(() => ring.destroy());
+		}).then(() => !ring.destroyed && ring.destroy());
 	}
 
 	burst(x: number, y: number, tint: number) {
