@@ -390,6 +390,7 @@ export class BigWin {
 		// the painted delighted face for the whole fly-past (not the rig's neutral stare)
 		m.expression('celebrate', ms);
 		let roared = false;
+		let rolled = false;
 		let u = 0;
 		let last = 0;
 		anim.tween({ duration: ms, ease: ease.linear }, (t) => {
@@ -406,6 +407,11 @@ export class BigWin {
 			const ang = Math.atan2(nxt.y - pos.y, nxt.x - pos.x) - Math.PI;
 			const a2 = Math.atan2(Math.sin(ang), Math.cos(ang));
 			m.root.rotation += (Math.max(-0.55, Math.min(0.55, a2)) - m.root.rotation) * 0.15;
+			if (!rolled && u > 0.16) {
+				// a joyful barrel roll on the way in, then the roar over the amount
+				rolled = true;
+				void m.play('roll');
+			}
 			if (!roared && u > 0.42) {
 				roared = true;
 				void m.roar(900);

@@ -7,6 +7,7 @@ import { ParticleSystem } from './particles';
 import { COLORS } from './theme';
 import { fx, tex, hasArt } from './textures';
 import { MascotMesh } from './MascotMesh';
+import { CLIPS, type Ch, type Clip, type Key } from './MawClips';
 
 /**
  * Maw, the anglerfish — a layered cut-out rig animated like a Spine character.
@@ -116,6 +117,22 @@ class Flex {
 }
 
 type Gaze = { x: number; y: number; until: number; prio: number };
+type Playing = { clip: Clip; name: string; t: number; w: number; out: number; ev: number; target: PIXI.Point | null; done: () => void };
+const CH: Ch[] = ['x', 'y', 'rot', 'sx', 'sy', 'bend', 'tail', 'pec', 'jaw', 'reach', 'lunge', 'eye', 'lid', 'fin'];
+const REST: Partial<Record<Ch, number>> = { sx: 1, sy: 1 };
+const easeOf = (n?: string) => ((n && (ease as Record<string, (t: number) => number>)[n]) || ease.inOutQuad);
+function sampleKeys(k: Key[], t: number) {
+	if (t <= k[0][0]) return k[0][1];
+	for (let i = 1; i < k.length; i++) {
+		if (t <= k[i][0]) {
+			const a = k[i - 1];
+			const b = k[i];
+			const u = b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 1;
+			return a[1] + (b[1] - a[1]) * easeOf(b[2])(u);
+		}
+	}
+	return k[k.length - 1][1];
+}
 
 export class Mascot {
 	readonly root = new PIXI.Container();
@@ -157,6 +174,12 @@ export class Mascot {
 	private poses: Partial<Record<PoseName, PIXI.Sprite>> = {};
 	private pose: PoseName | null = null;
 	private poseUntil = 0;
+	/** authored clips (MawClips.ts) playing on top of the rig, and their blended channel values this frame */
+	private playing: Playing[] = [];
+	private c: Record<Ch, number> = { x: 0, y: 0, rot: 0, sx: 0, sy: 0, bend: 0, tail: 0, pec: 0, jaw: 0, reach: 0, lunge: 0, eye: 0, lid: 0, fin: 0 };
+	private cJawW = 0;
+	private reachV = new PIXI.Point();
+	onSfx: (name: string) => void = () => {};
 
 	// state
 	private built = false;
@@ -584,26 +607,34 @@ export class Mascot {
 		this.jawTarget = 0;
 		this.eyeWideTarget = 0;
 	}
+	private spinning = false;
+	private teased = false;
 	crouch() {
 		this.legacy?.crouch();
 		this.wake();
 		this.comeHome(true);
-		this.sy.v -= 1.6;
-		this.sx.v += 1.3;
-		this.oy.v += 140;
-		this.tilt.v -= 0.5;
-		this.jawTarget = -0.2;
-		this.later(260, () => (this.jawTarget = 0));
-		this.busy(700);
+		this.spinning = true;
+		this.teased = false;
+		if (this.reduced || !this.built) {
+			this.sy.v -= 1.6;
+			this.sx.v += 1.3;
+			this.oy.v += 140;
+			this.busy(700);
+			return;
+		}
+		// coil and dart at the board, then lean in and watch the reels run
+		void this.play('spinPress').then(() => {
+			if (this.spinning && !this.isPlaying('tease')) void this.play('spinWatch');
+		});
 	}
 	reelStop(at: PIXI.PointData, strong: boolean) {
 		this.legacy?.reelStop(at, strong);
 		this.lookAt(at, strong ? 1400 : 500, strong ? 3 : 1);
 		if (strong) {
 			// scatter tease: he worries the bonus slips away
-			this.expression('worry', 1500);
-			this.tilt.target = -0.07;
-			this.ox.target = -14;
+			this.expression('worry', 2500);
+			if (!this.isPlaying('tease')) void this.play('tease');
+			this.teased = true;
 			this.eyeWideTarget = 1;
 			this.lidTarget = 0;
 			this.swim = 1.8;
@@ -616,12 +647,26 @@ export class Mascot {
 	}
 	relax() {
 		this.legacy?.relax();
+		this.spinning = false;
+		this.stop('spinWatch');
+		this.stop('tease');
 		this.tilt.target = 0;
 		this.ox.target = 0;
 		this.sx.target = 1;
 		this.sy.target = 1;
 		this.eyeWideTarget = 0;
 		this.swim = 1;
+	}
+	/** the reels are in. `bonus`: the tease paid off. A failed tease ends in a sulk */
+	settled(bonus: boolean) {
+		if (this.teased && !bonus) void this.play('sulk');
+		this.teased = false;
+	}
+	/** a winning swarm: lunge at it and bite (global point = the swarm's centre) */
+	bite(at: PIXI.PointData) {
+		this.lookAt(at, 1100, 3);
+		this.comeHome(true);
+		void this.play('bite', { target: at });
 	}
 	spotted(at: PIXI.PointData, strength = 1) {
 		this.legacy?.spotted(at, strength);
@@ -636,6 +681,11 @@ export class Mascot {
 		this.legacy?.happy(level, at);
 		this.wake();
 		if (at) this.lookAt(at, 900, 2);
+		if (this.built && !this.reduced) {
+			void this.play(level >= 0.9 ? 'dance' : 'happy');
+			this.flare(0.6 + level * 0.6);
+			return;
+		}
 		const a = 0.7 + level * 1.1;
 		this.tilt.v += 1.4 * a;
 		this.later(140, () => (this.tilt.v -= 2.2 * a));
@@ -690,6 +740,11 @@ export class Mascot {
 		this.legacy?.celebrate(tier);
 		const a = 0.7 + tier * 0.25;
 		this.wake();
+		if (this.built && !this.reduced && !this.isPlaying('dance')) {
+			void this.play('dance');
+			this.flare(1.5 + tier * 0.3);
+			return;
+		}
 		this.expression('celebrate', 1400 + tier * 300);
 		this.jawPulse(0.8 + tier * 0.1, 500);
 		this.eyeWideTarget = 1;
@@ -719,13 +774,114 @@ export class Mascot {
 			this.later(400, () => (this.eyeWideTarget = 0));
 		}
 	}
-	/** authored clips are gone (cut-out rig only): callers fall back to the rig moves (rearBack, roar...) */
-	playClip(_name = 'roar', _speed = 1.2): Promise<void> {
-		return Promise.resolve();
+	/**
+	 * Play an authored clip (MawClips.ts). A new clip fades the others out; `target` (global) is where `reach`
+	 * channels lunge the mouth. Resolves when the clip ends (loops resolve when stopped).
+	 */
+	play(name: string, opts: { target?: PIXI.PointData; keep?: boolean } = {}): Promise<void> {
+		const clip = CLIPS[name];
+		if (!clip || this.legacy || !this.built || this.reduced) return Promise.resolve();
+		this.wake();
+		if (!opts.keep) for (const p of this.playing) p.out = Math.min(p.out || 1e9, clip.fadeIn ?? 0.12);
+		if (!clip.loop) this.busy(clip.dur * 1000 + 200);
+		return new Promise((done) =>
+			this.playing.push({ clip, name, t: 0, w: 0, out: 0, ev: 0, target: opts.target ? new PIXI.Point(opts.target.x, opts.target.y) : null, done }),
+		);
 	}
-	stopClip() {}
+	/** fade a clip (or every clip) out */
+	stop(name?: string) {
+		for (const p of this.playing) if (!name || p.name === name) p.out = p.out || p.clip.fadeOut || 0.2;
+	}
+	isPlaying(name: string) {
+		return this.playing.some((p) => p.name === name && !p.out);
+	}
+	playClip(name = 'dance', _speed = 1.2): Promise<void> {
+		return this.play(name === 'roar' ? 'dance' : name);
+	}
+	stopClip() {
+		this.stop();
+	}
 	get clipPlaying() {
-		return false;
+		return this.playing.some((p) => !p.out);
+	}
+
+	private clipEvent(e: string) {
+		const [k, a, b] = e.split(':');
+		if (k === 'chomp') {
+			this.jawV -= 30;
+			this.lureV -= 200;
+		} else if (k === 'bubbles') this.bubbles(+a, 1);
+		else if (k === 'spark') this.spark(+a);
+		else if (k === 'flare') this.flare(+a);
+		else if (k === 'expr') this.expression(a as PoseName, +b);
+		else if (k === 'kick') this.kickRope(+a, +b);
+		else if (k === 'sfx') this.onSfx(a);
+	}
+
+	/** advance the clips and blend their channels into this.c */
+	private stepClips(dt: number) {
+		const s = dt / 1000;
+		for (const ch of CH) this.c[ch] = 0;
+		let jw = 0;
+		let jv = 0;
+		let rw = 0;
+		this.reachV.set(0, 0);
+		for (let i = this.playing.length - 1; i >= 0; i--) {
+			const p = this.playing[i];
+			const C = p.clip;
+			p.t += s;
+			while (C.ev && p.ev < C.ev.length && C.ev[p.ev][0] <= p.t) this.clipEvent(C.ev[p.ev++][1]);
+			if (C.loop && p.t >= C.dur) {
+				p.t -= C.dur;
+				p.ev = 0;
+			}
+			const fi = C.fadeIn ?? 0.12;
+			const fo = C.fadeOut ?? 0.2;
+			let w = fi > 0 ? Math.min(1, p.t / fi) : 1;
+			if (!C.loop && !p.out && p.t >= C.dur - fo) p.out = fo;
+			if (p.out) {
+				p.w = Math.max(0, (p.w || w) - s / Math.max(0.01, p.out));
+				w = Math.min(w, p.w);
+			} else p.w = w;
+			if ((p.out && p.w <= 0) || (!C.loop && p.t >= C.dur)) {
+				this.playing.splice(i, 1);
+				p.done();
+				continue;
+			}
+			const e = w * w * (3 - 2 * w);
+			const t = Math.min(p.t, C.dur);
+			for (const ch of CH) {
+				const k = C.ch[ch];
+				if (!k) continue;
+				let v = sampleKeys(k, t);
+				// rolls end on +-360: wrap, so a fade-out never unwinds the roll backwards
+				if (ch === 'rot') v = ((((v + 180) % 360) + 360) % 360) - 180;
+				if (ch === 'jaw') {
+					jv += v * e;
+					jw += e;
+				} else if (ch === 'reach') {
+					if (p.target) {
+						const loc = this.swimLayer.toLocal(p.target, undefined, this.tmp2);
+						let vx = loc.x - (MOUTH.x - P0.x);
+						let vy = loc.y - (MOUTH.y - P0.y);
+						const len = Math.hypot(vx, vy);
+						const max = 560;
+						if (len > max) {
+							vx *= max / len;
+							vy *= max / len;
+						}
+						this.reachV.x += vx * v * e;
+						this.reachV.y += vy * v * e;
+						rw = Math.max(rw, Math.max(0, v) * e);
+						// the nose points at what it bites
+						this.c.rot += clamp(Math.atan2(-vy, -vx), -0.55, 0.55) * Math.max(0, v) * e * (180 / Math.PI);
+					}
+				} else this.c[ch] += (v - (REST[ch] ?? 0)) * e;
+			}
+		}
+		this.cJawW = Math.min(1, jw);
+		this.c.jaw = jw > 0 ? jv / jw : 0;
+		this.c.reach = rw;
 	}
 
 	// --- interaction ------------------------------------------------------------
@@ -748,6 +904,13 @@ export class Mascot {
 		const kind = r < 0.45 ? 'snap' : r < 0.75 ? 'wiggle' : 'bubbles';
 		// every poke gets a face: a laugh on the wiggle / bubbles gags, a startled stare on the snap
 		this.expression(kind === 'snap' ? 'worry' : 'laugh', kind === 'snap' ? 650 : 1000);
+		if (this.built && !this.reduced) {
+			// three gags, each a full piece of acting: snaps at your finger, barrel roll, puffs up like a balloon
+			if (kind === 'snap') void this.play('bite', { target: this.pointer.clone() });
+			else void this.play(kind === 'wiggle' ? 'roll' : 'puff');
+			this.onTap(kind);
+			return;
+		}
 		if (kind === 'snap') {
 			this.jawPulse(1.1, 120);
 			this.later(140, () => {
@@ -819,6 +982,11 @@ export class Mascot {
 	private idleAction() {
 		const bored = this.boredom > 0.5;
 		const r = Math.random();
+		if (this.built && Math.random() < 0.45) {
+			const pick = bored ? 'stretch' : (['stretch', 'lureCheck', 'lureCheck', 'puff'] as const)[(Math.random() * 4) | 0];
+			void this.play(pick);
+			return;
+		}
 		if (bored ? r < 0.45 : r < 0.2) {
 			// yawn: slow wide jaw, eyes half shut, head tips back, a few bubbles
 			this.jawPulse(1.1, 900);
@@ -884,6 +1052,8 @@ export class Mascot {
 				a.fn();
 			}
 		}
+		this.stepClips(dt);
+		const c = this.c;
 		if (now >= this.nextIdle && now >= this.busyUntil && !this.reduced) {
 			this.idleAction();
 			this.nextIdle = now + rand(2600, 5200) * (this.boredom > 0.5 ? 0.8 : 1);
@@ -1043,10 +1213,10 @@ export class Mascot {
 			this.jawHoldUntil = 0;
 			this.jawTarget = 0;
 		}
-		const lidRest = Math.max(this.lidTarget, this.boredom * 0.35) * (1 - this.eyeWide);
+		const lidRest = Math.max(this.lidTarget, this.boredom * 0.35, c.lid) * (1 - this.eyeWide);
 		this.lidLevel += (lidRest - this.lidLevel) * Math.min(1, dt * 0.008);
-		this.eyeWide += (this.eyeWideTarget - this.eyeWide) * Math.min(1, dt * 0.01);
-		this.finBoost = Math.max(0, this.finBoost - dt * 0.0012);
+		this.eyeWide += (Math.max(this.eyeWideTarget, c.eye) - this.eyeWide) * Math.min(1, dt * 0.01);
+		this.finBoost = Math.max(0, this.finBoost - dt * 0.0012, c.fin);
 
 		// body springs (+ banking with the vertical travel, nose down when diving)
 		this.oy.target = this.boredom * 14;
@@ -1058,13 +1228,13 @@ export class Mascot {
 		const pitch = (lapping ? clamp(Math.atan2(this.vel.y, Math.abs(this.vel.x) + 40), -1.15, 1.15) : clamp(Math.atan2(this.vel.y, Math.abs(this.vel.x) + 60) * 0.55, -0.32, 0.32)) * Math.sign(this.faceDrawn || 1);
 		this.bankS += (pitch - this.bankS) * Math.min(1, s * (lapping ? 7 : 3));
 		const bank = -this.bankS;
-		this.body.position.set(this.ox.x, this.oy.x + bob);
-		this.body.rotation = this.tilt.x + bank + Math.sin(t * 0.55) * 0.015 * amp;
+		this.body.position.set(this.ox.x + c.x + this.reachV.x, this.oy.x + bob + c.y + this.reachV.y);
+		this.body.rotation = this.tilt.x + bank + Math.sin(t * 0.55) * 0.015 * amp + (c.rot * Math.PI) / 180;
 		const breathe = 1 + Math.sin(t * 1.7) * 0.008 * amp;
-		this.body.scale.set(this.sx.x * (1 - travel * 0.03), this.sy.x * breathe);
+		this.body.scale.set(this.sx.x * (1 - travel * 0.03) * (1 + c.sx), this.sy.x * breathe * (1 + c.sy));
 
 		// jaw: spring with overshoot (a bite snaps and rebounds)
-		const jt = this.jawTarget;
+		const jt = this.jawTarget + (c.jaw - this.jawTarget) * this.cJawW;
 		this.jawV += ((jt - this.jawOpen) * 420 - this.jawV * 26) * Math.min(s, 0.034);
 		this.jawOpen += this.jawV * Math.min(s, 0.034);
 		const ja = this.jawOpen >= 0 ? this.jawOpen * 0.27 : this.jawOpen * 0.07;
@@ -1072,7 +1242,11 @@ export class Mascot {
 		this.jaw.x = META._jawPivot.x - P0.x + this.lunge;
 		this.mouthL.x = META.mouth.x - P0.x + this.lunge * 0.6;
 
+		const lungeBase = this.lunge;
+		this.lunge += c.lunge;
+		this.jaw.x += c.lunge;
 		this.deform(t, swimA, amp);
+		this.lunge = lungeBase;
 		this.updateRope(dt, t, amp);
 		this.face_(t, dt);
 
@@ -1088,7 +1262,7 @@ export class Mascot {
 	/** vertical swim wave at canvas x (body space px) */
 	private wave(x: number, t: number, swimA: number) {
 		const u = smooth(HEAD_END, TAIL_END + 60, x);
-		return Math.sin(this.swimPhase * 2.6 - u * 2.4) * 26 * u * u * swimA + Math.sin(t * 1.1 + u * 2) * 3;
+		return Math.sin(this.swimPhase * 2.6 - u * 2.4) * 26 * u * u * swimA + Math.sin(t * 1.1 + u * 2) * 3 - this.c.bend * 85 * u * u;
 	}
 
 	private deform(t: number, swimA: number, amp: number) {
@@ -1101,7 +1275,7 @@ export class Mascot {
 		// tail fin: rides the end of the body, swings with its slope (lagging), rays ripple
 		const yRoot = this.wave(TAIL_ROOT.x, t, swimA) * amp;
 		const slope = (this.wave(TAIL_ROOT.x + 8, t, swimA) - this.wave(TAIL_ROOT.x - 8, t, swimA)) / 16;
-		const lagSwing = Math.sin(this.swimPhase * 2.6 - 3.1) * 0.13 * swimA * amp;
+		const lagSwing = Math.sin(this.swimPhase * 2.6 - 3.1) * 0.13 * swimA * amp + (this.c.tail * Math.PI) / 180;
 		const ang = Math.atan(slope) * 1.0 + lagSwing;
 		const ca = Math.cos(ang);
 		const sa = Math.sin(ang);
@@ -1142,7 +1316,7 @@ export class Mascot {
 		// pectoral: rowing stroke about its root, folds on the up-stroke (foreshortening)
 		const ph = fr * 1.1;
 		this.pec.y = PEC_ROOT.y - P0.y + this.wave(PEC_ROOT.x, t, swimA) * amp;
-		this.pec.rotation = (Math.sin(ph) * 0.24 + Math.sin(ph * 2.1 + 0.6) * 0.04) * amp * (1 + this.finBoost * 0.4) - 0.03;
+		this.pec.rotation = (Math.sin(ph) * 0.24 + Math.sin(ph * 2.1 + 0.6) * 0.04) * amp * (1 + this.finBoost * 0.4) - 0.03 + (this.c.pec * Math.PI) / 180;
 		this.pec.scale.set(1 - 0.16 * (0.5 + 0.5 * Math.sin(ph + 1.2)) * amp, 1);
 	}
 

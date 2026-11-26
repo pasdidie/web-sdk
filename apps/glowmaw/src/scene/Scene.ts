@@ -176,6 +176,7 @@ export class Scene {
 			onSpecialLand: (s, r, row) => this.onSpecialLand(s.raw, r, row),
 			onReelStop: (r) => this.onReelStop(r),
 		});
+		this.mascot.onSfx = (name) => hooks.sfx(name, { volume: 0.45 });
 		this.mascot.onTap = (kind) => hooks.sfx(kind === 'snap' ? 'sfx_maw_chomp' : kind === 'bubbles' ? 'sfx_maw_gulp' : 'sfx_maw_open', { volume: 0.45 });
 		this.banner = new WinBanner(hooks.formatCurrency, hooks.sfx);
 		this.banner.onImpact = () => {
@@ -465,9 +466,14 @@ export class Scene {
 		// same reels the board teases (RGS array, minus reels where one more pearl changes nothing)
 		this.anticipation = effectiveAnticipation(ev).map(Number);
 		this.mascot.excitement = this.anticipation.some(Boolean) ? 0.8 : this.inFreeSpins ? 0.5 : 0.1;
+		const teased = this.anticipation.some(Boolean);
 		await this.board.spin(ev);
 		this.anticipation = [];
 		this.mascot.relax();
+		if (teased) {
+			const pearls = ev.board.reduce((a, col) => a + col.slice(1, -1).filter((s) => s?.name === 'S').length, 0);
+			this.mascot.settled(pearls >= (ev.gameType === 'freegame' ? 3 : 4));
+		}
 		this.mascot.excitement = this.inFreeSpins ? 0.5 : 0.1;
 	}
 
@@ -476,8 +482,14 @@ export class Scene {
 		const sizes = ev.wins.map((w) => w.positions.length);
 		const isBig = Math.max(...sizes) >= 12;
 		// Maw snaps at the swarm
-		const first = ev.wins[0]?.positions[0];
-		this.mascot.snap(first ? this.cellGlobal(first.reel, first.row) : undefined);
+		// Maw lunges at the biggest swarm and bites it
+		const big = ev.wins.reduce((a, w) => (w.positions.length > (a?.positions.length ?? 0) ? w : a), ev.wins[0]);
+		if (big?.positions.length) {
+			const n = big.positions.length;
+			const cx = big.positions.reduce((a, p) => a + p.reel, 0) / n;
+			const cy = big.positions.reduce((a, p) => a + p.row, 0) / n;
+			this.mascot.bite(this.board.root.toGlobal(new PIXI.Point(cellX(cx), cellY(cy))));
+		}
 		if (isBig) this.shake(3, 200);
 		await this.board.showWins(ev.wins, this.tumbleStep);
 	}
