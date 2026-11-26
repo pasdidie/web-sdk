@@ -4,11 +4,24 @@ import { anim, ease, rand } from './anim';
 import { ParticleSystem } from './particles';
 import { COLORS } from './theme';
 import { fx, tex, hasArt } from './textures';
+import planesMeta from '../game/bgPlanes.json';
+
+type Grid = { nx: number; ny: number; w: number[] };
+type PlaneMeta = { box: [number, number, number, number]; sway?: Grid };
+const PM = planesMeta as unknown as {
+	size: [number, number];
+	rays: [number, number, number, number];
+	planes: Record<string, PlaneMeta>;
+	anemones: [number, number, number][];
+	twinkles: [number, number, number, string][];
+};
 
 /**
- * Living trench: painted layers (far / near) with slow parallax drift, light
- * shafts that breathe, marine snow, bubble columns rising from vents, distant
- * glowing fish crossing, and a free-spins colour grade (magenta frenzy).
+ * Living trench, all cut from the ONE painting (tools/assets/bg_planes.py, no video):
+ * far plate (open water + canyon) < painted god rays that breathe < painted glints that pulse < the two rock
+ * spires < the two coral walls (meshes: the corals sway from their roots, the anemones breathe, the rock stays).
+ * Each plane drifts and follows the pointer at its own depth (parallax). Marine snow, vent bubbles and a
+ * free-spins colour grade (magenta frenzy) on top.
  */
 export class Background {
 	readonly root = new PIXI.Container();
@@ -16,6 +29,16 @@ export class Background {
 	private far = new PIXI.Sprite();
 	private near = new PIXI.Sprite();
 	private shafts: PIXI.Sprite[] = [];
+	/** the painting in its own pixels (PM.size), cover-scaled; planes inside it */
+	private paint = new PIXI.Container();
+	private plate = new PIXI.Sprite();
+	private rays = new PIXI.Sprite();
+	private glints = new PIXI.Container();
+	private glintList: { s: PIXI.Sprite; ph: number; sp: number; base: number }[] = [];
+	private mid = new PIXI.Sprite();
+	private walls: { mesh: PIXI.MeshPlane; base: Float32Array; meta: PlaneMeta; anem: [number, number, number, number][] }[] = [];
+	private planesOn = false;
+	private pointer = { x: 0, y: 0, tx: 0, ty: 0 };
 	private tintLayer = new PIXI.Sprite(fx.softGlow());
 	/** violet glow from above in free spins (with tintLayer: the frenzy colour grade) */
 	private tintTop = new PIXI.Sprite(fx.softGlow());
@@ -36,8 +59,6 @@ export class Background {
 
 	constructor() {
 		this.far.anchor.set(0.5);
-		this.farHi.anchor.set(0.5);
-		this.farHi.visible = false;
 		this.near.anchor.set(0.5, 1);
 		this.tintLayer.anchor.set(0.5);
 		this.tintLayer.blendMode = 'add';
@@ -57,166 +78,112 @@ export class Background {
 			this.shafts.push(s);
 			this.root.addChild(s);
 		}
+		this.rays.blendMode = 'add';
+		this.glints.blendMode = 'add';
+		this.root.addChildAt(this.paint, 2);
 		this.root.addChild(this.snow.container, this.near, this.bubbles.container, this.tintLayer, this.tintTop, this.vignette);
 		this.vignette.anchor.set(0.5);
+		if (typeof window !== 'undefined')
+			window.addEventListener('pointermove', (e) => {
+				this.pointer.tx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+				this.pointer.ty = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+			});
 	}
 
-	private video: HTMLVideoElement | null = null;
-	private videoTex: PIXI.Texture | null = null;
-
-	/**
-	 * Living painted backdrop: a Veo loop of bg_far (same framing) plays in place of the still.
-	 * The still stays until the first frame is decoded; any error (codec, autoplay policy) keeps it.
-	 * Autoplay is muted + inline, so it starts without a gesture; a first tap retries just in case.
-	 */
-	startVideo(url: string) {
-		if (this.video || this.reduced || !url) return;
-		const v = document.createElement('video');
-		v.muted = true;
-		v.defaultMuted = true;
-		v.loop = true;
-		v.playsInline = true;
-		v.setAttribute('playsinline', '');
-		v.setAttribute('muted', '');
-		v.preload = 'auto';
-		v.crossOrigin = 'anonymous';
-		v.src = url;
-		this.video = v;
-		const swap = () => {
-			if (this.videoTex) return;
-			const src = new PIXI.VideoSource({ resource: v, autoPlay: true, loop: true, muted: true, playsinline: true, updateFPS: 30 });
-			this.videoTex = new PIXI.Texture({ source: src });
-			this.far.texture = this.videoTex;
-			this.resize(this.w, this.h, true);
-		};
-		v.addEventListener('playing', swap, { once: true });
-		v.addEventListener('error', () => this.video === v && (this.video = null), { once: true });
-		const tryPlay = () => v.play().catch(() => document.addEventListener('pointerdown', () => v.play().catch(() => {}), { once: true }));
-		tryPlay();
-		// tabs in the background pause media; resume when visible again (whichever loop is current)
-		document.addEventListener('visibilitychange', () => {
-			const cur = this.video;
-			if (!document.hidden && cur?.paused) cur.play().catch(() => {});
-			if (!document.hidden && this.hiVideo?.paused) this.hiVideo.play().catch(() => {});
-		});
-	}
-
-	/** 4K loop being faded in over the 1080p one (see upgradeVideo) */
-	private farHi = new PIXI.Sprite();
-	private hiVideo: HTMLVideoElement | null = null;
-	private hiTex: PIXI.Texture | null = null;
-	private hiFade = -1;
-
-	/**
-	 * Swap the running loop for a sharper encode of the same clip (bg_loop_4k), never in the first load:
-	 * the new <video> buffers in the background, seeks to the current loop phase, plays, then fades in
-	 * over the old one (both layers share drift + grade) and the old decoder is released. If the
-	 * current loop is not running (still bg_far showing), it just becomes the loop. Any error keeps
-	 * the current backdrop.
-	 */
-	upgradeVideo(url: string) {
-		if (this.reduced || !url || this.hiVideo) return;
-		const cur = this.video;
-		if (!cur || !this.videoTex) {
-			// 1080p never started (autoplay blocked / error): drop it and start the target loop directly
-			if (cur) this.dropVideo(cur, null);
-			this.video = null;
-			this.startVideo(url);
-			return;
+	/** build the depth planes once their art is loaded (falls back to the single still otherwise) */
+	private buildPlanes() {
+		if (this.planesOn || !['bg_plate', 'bg_mid', 'bg_nearL', 'bg_nearR', 'bg_rays', 'bg_glints'].every(hasArt)) return;
+		this.planesOn = true;
+		this.plate.texture = tex('bg_plate');
+		this.rays.texture = tex('bg_rays');
+		const [rx, ry, rw, rh] = PM.rays;
+		this.rays.position.set(rx + rw / 2, ry);
+		this.rays.anchor.set(0.5, 0);
+		this.rays.width = rw;
+		this.rays.height = rh;
+		this.paint.addChild(this.plate, this.rays, this.glints, this.mid);
+		// painted glints: additive patches of the glint layer (the glints alone on black), pulsing out of phase
+		const src = tex('bg_glints');
+		const kx = src.width / PM.size[0];
+		for (const [x, y, r] of PM.twinkles) {
+			const fr = new PIXI.Rectangle(src.frame.x + (x - r) * kx, src.frame.y + (y - r) * kx, 2 * r * kx, 2 * r * kx);
+			const s = new PIXI.Sprite(new PIXI.Texture({ source: src.source, frame: fr }));
+			s.anchor.set(0.5);
+			s.position.set(x, y);
+			s.width = s.height = 2 * r;
+			this.glints.addChild(s);
+			this.glintList.push({ s, ph: rand(0, 6.28), sp: rand(0.6, 1.8), base: rand(0.2, 0.5) });
 		}
-		const v = document.createElement('video');
-		v.muted = true;
-		v.defaultMuted = true;
-		v.loop = true;
-		v.playsInline = true;
-		v.setAttribute('playsinline', '');
-		v.setAttribute('muted', '');
-		v.preload = 'auto';
-		v.crossOrigin = 'anonymous';
-		this.hiVideo = v;
-		const abort = () => {
-			if (this.hiVideo !== v) return;
-			this.hiVideo = null;
-			this.farHi.visible = false;
-			this.farHi.texture = PIXI.Texture.EMPTY;
-			this.farHi.parent?.removeChild(this.farHi);
-			this.hiFade = -1;
-			this.dropVideo(v, this.hiTex);
-			this.hiTex = null;
-		};
-		v.addEventListener('error', abort, { once: true });
-		const phase = () => {
-			const d = cur.duration || v.duration || 0;
-			// small lead: the seek + first decoded frame take a moment
-			return d ? (cur.currentTime + 0.12) % d : 0;
-		};
-		let started = false;
-		const begin = () => {
-			if (started || this.hiVideo !== v) return;
-			started = true;
-			v.currentTime = phase();
-			v.addEventListener(
-				'seeked',
-				() => {
-					v.play()
-						.then(() => {
-							if (this.hiVideo !== v) return;
-							const d = cur.duration || 0;
-							let drift = Math.abs(v.currentTime - cur.currentTime);
-							if (d) drift = Math.min(drift, d - drift);
-							// one corrective nudge if the seek landed noticeably off phase
-							if (drift > 0.1) v.currentTime = phase();
-							const src = new PIXI.VideoSource({ resource: v, autoPlay: true, loop: true, muted: true, playsinline: true, updateFPS: 30 });
-							this.hiTex = new PIXI.Texture({ source: src });
-							this.farHi.texture = this.hiTex;
-							this.farHi.alpha = 0;
-							this.farHi.visible = true;
-							this.root.addChildAt(this.farHi, this.root.getChildIndex(this.far) + 1);
-							this.resize(this.w, this.h, true);
-							this.hiFade = 0;
-						})
-						.catch(abort);
-				},
-				{ once: true },
-			);
-		};
-		// enough buffered to play through: no stall right after the fade
-		v.addEventListener('canplaythrough', begin, { once: true });
-		v.src = url;
-		v.load();
-	}
-
-	private dropVideo(v: HTMLVideoElement, t: PIXI.Texture | null) {
-		try {
-			v.pause();
-			v.removeAttribute('src');
-			v.load();
-		} catch {
-			/* already gone */
+		const m = PM.planes.bg_mid;
+		this.mid.texture = tex('bg_mid');
+		this.mid.position.set(m.box[0], m.box[1]);
+		this.mid.width = m.box[2];
+		this.mid.height = m.box[3];
+		for (const key of ['bg_nearL', 'bg_nearR']) {
+			const meta = PM.planes[key];
+			const g = meta.sway!;
+			const t = tex(key);
+			const mesh = new PIXI.MeshPlane({ texture: t, verticesX: g.nx, verticesY: g.ny });
+			mesh.position.set(meta.box[0], meta.box[1]);
+			mesh.scale.set(meta.box[2] / t.width, meta.box[3] / t.height);
+			const buf = mesh.geometry.getAttribute('aPosition').buffer;
+			const anem = PM.anemones
+				.filter(([x, y]) => x >= meta.box[0] && x < meta.box[0] + meta.box[2] && y >= meta.box[1] && y < meta.box[1] + meta.box[3])
+				.map(([x, y, r]) => [x - meta.box[0], y - meta.box[1], r, rand(0, 6.28)] as [number, number, number, number]);
+			this.walls.push({ mesh, base: new Float32Array(buf.data as Float32Array), meta, anem });
+			this.paint.addChild(mesh);
 		}
-		t?.destroy(true);
+		this.far.visible = false;
+		for (const sh of this.shafts) sh.visible = false;
 	}
 
-	/** crossfade done: the 4K loop becomes the backdrop, the 1080p decoder is released */
-	private finishUpgrade() {
-		const old = this.video;
-		const oldTex = this.videoTex;
-		this.video = this.hiVideo;
-		this.videoTex = this.hiTex;
-		this.hiVideo = null;
-		this.hiTex = null;
-		this.hiFade = -1;
-		this.far.texture = this.videoTex!;
-		this.far.alpha = 1;
-		this.farHi.visible = false;
-		this.farHi.texture = PIXI.Texture.EMPTY;
-		this.root.removeChild(this.farHi);
-		this.resize(this.w, this.h, true);
-		if (old) this.dropVideo(old, oldTex);
+	/** corals sway from their roots (weight grid from the painting), anemones breathe; rock stays put */
+	private swayWalls(sec: number) {
+		const amp = this.reduced ? 0.3 : 1;
+		for (const w of this.walls) {
+			const buf = w.mesh.geometry.getAttribute('aPosition').buffer;
+			const d = buf.data as Float32Array;
+			const b = w.base;
+			const g = w.meta.sway!;
+			const kx = w.meta.box[2] / (w.mesh.texture.width || 1);
+			const ky = w.meta.box[3] / (w.mesh.texture.height || 1);
+			const cur = 1 + this.frenzy * 0.8;
+			for (let i = 0, v = 0; i < b.length; i += 2, v++) {
+				const x = b[i] * kx;
+				const y = b[i + 1] * ky;
+				const wt = g.w[v] ?? 0;
+				let dx = 0;
+				let dy = 0;
+				if (wt > 0.02) {
+					// a slow current crossing the wall + a quicker flutter, phase running up the fronds
+					dx = (Math.sin(sec * 0.8 * cur + y * 0.006 + x * 0.002) * 9 + Math.sin(sec * 2.3 * cur + y * 0.03) * 2.5) * wt * amp;
+					dy = Math.sin(sec * 1.1 * cur + x * 0.01) * 3 * wt * amp;
+				}
+				for (const [ax, ay, r, ph] of w.anem) {
+					const ex = x - ax;
+					const ey = y - ay;
+					const dist = Math.hypot(ex, ey);
+					if (dist < r * 1.3) {
+						const f = 1 - dist / (r * 1.3);
+						const k = Math.sin(sec * 1.6 + ph) * 0.09 * f * f * amp;
+						dx += ex * k;
+						dy += ey * k;
+					}
+				}
+				d[i] = b[i] + dx / kx;
+				d[i + 1] = b[i + 1] + dy / ky;
+			}
+			buf.update();
+		}
 	}
+
+	/** The Veo loop is gone (backgrounds come from the painting only): kept as no-ops for old callers. */
+	startVideo(_url: string) {}
+	upgradeVideo(_url: string) {}
 
 	refreshArt() {
-		this.far.texture = this.videoTex ?? (hasArt('bg_far') ? tex('bg_far') : PIXI.Texture.EMPTY);
+		this.far.texture = hasArt('bg_far') ? tex('bg_far') : PIXI.Texture.EMPTY;
+		this.buildPlanes();
 		this.near.texture = hasArt('bg_near') ? tex('bg_near') : PIXI.Texture.EMPTY;
 		this.resize(this.w, this.h, true);
 	}
@@ -238,10 +205,11 @@ export class Background {
 		};
 		cover(this.far, 1.08);
 		this.far.position.set(w / 2, h / 2);
-		if (this.farHi.visible) {
-			cover(this.farHi, 1.08);
-			this.farHi.position.copyFrom(this.far.position);
-		}
+		// the painting: cover with a margin so the planes can slide without showing an edge
+		const pk = Math.max(w / PM.size[0], h / PM.size[1]) * 1.06;
+		this.paint.scale.set(pk);
+		this.paint.pivot.set(PM.size[0] / 2, PM.size[1] / 2);
+		this.paint.position.set(w / 2, h / 2);
 		if (this.near.texture !== PIXI.Texture.EMPTY) {
 			const k = Math.max(w / this.near.texture.width, (h * 0.55) / this.near.texture.height) * 1.04;
 			this.near.scale.set(k);
@@ -351,6 +319,25 @@ export class Background {
 		// frenzy drift: the water moves ~2.5x faster
 		this.drift += (dt / 1000) * (1 + 1.5 * f);
 		const d = this.drift;
+		if (this.planesOn) {
+			const P = this.pointer;
+			P.x += (P.tx - P.x) * Math.min(1, dt * 0.003);
+			P.y += (P.ty - P.y) * Math.min(1, dt * 0.003);
+			const m = this.reduced ? 0 : 1;
+			// depth parallax in painting px: the plate barely moves, the spires more, the coral walls most
+			const ox = (Math.sin(d * 0.07) * 10 - P.x * 14) * m;
+			const oy = (Math.sin(d * 0.05) * 6 - P.y * 8) * m;
+			this.plate.position.set(ox * 0.25, oy * 0.25);
+			this.rays.x = PM.rays[0] + PM.rays[2] / 2 + ox * 0.3;
+			this.glints.position.set(ox * 0.3, oy * 0.3);
+			this.mid.position.set(PM.planes.bg_mid.box[0] + ox * 0.6, PM.planes.bg_mid.box[1] + oy * 0.6);
+			for (const wl of this.walls) wl.mesh.position.set(wl.meta.box[0] + ox * 1.5, wl.meta.box[1] + oy * 1.2);
+			// god rays breathe and lean slowly with the surface
+			this.rays.alpha = (0.35 + 0.3 * Math.sin(s * 0.45) + 0.12 * Math.sin(s * 1.3 + 1)) * (1 + f * 0.4);
+			this.rays.skew.x = Math.sin(s * 0.21) * 0.06 * m;
+			for (const g of this.glintList) g.s.alpha = Math.max(0, g.base + 0.6 * Math.sin(s * g.sp + g.ph)) * (1 + f * 0.5);
+			this.swayWalls(s);
+		}
 		if (!this.reduced) {
 			this.far.x = this.w / 2 + Math.sin(d * 0.07) * this.w * 0.012;
 			this.far.y = this.h / 2 + Math.sin(d * 0.05) * this.h * 0.008;
@@ -360,17 +347,11 @@ export class Background {
 			this.gradeDirty = false;
 			// colour grade by tint only (no filters): painted layers go magenta-violet
 			this.far.tint = lerpColor(0xffffff, 0xd78cff, f);
+			this.plate.tint = this.mid.tint = lerpColor(0xffffff, 0xd78cff, f);
+			for (const wl of this.walls) wl.mesh.tint = lerpColor(0xffffff, 0xc98cff, f);
+			this.rays.tint = lerpColor(0xffffff, 0xff8fe6, f);
 			this.near.tint = lerpColor(0xffffff, 0xc070ff, f);
 			this.base.tint = lerpColor(0xffffff, 0xd070ff, f);
-		}
-		if (this.hiFade >= 0) {
-			// 4K loop crossfade (~1.2 s, eased): same drift + grade as the layer it replaces
-			this.farHi.position.copyFrom(this.far.position);
-			this.farHi.tint = this.far.tint;
-			this.hiFade = Math.min(1, this.hiFade + dt / 1200);
-			const k = this.hiFade * this.hiFade * (3 - 2 * this.hiFade);
-			this.farHi.alpha = k;
-			if (this.hiFade >= 1) this.finishUpgrade();
 		}
 		this.shafts.forEach((sh, i) => {
 			sh.alpha = (0.05 + 0.05 * Math.sin(s * (0.3 + i * 0.07) + i * 2)) * (1 + this.frenzy * 0.6);
@@ -396,7 +377,8 @@ export class Background {
 				blend: 'normal',
 			});
 		}
-		if (!this.reduced && this.glowFish.length < 3 && Math.random() < dt * 0.00012) this.spawnFish();
+		// (the old spark-cluster 'glow fish' were sprites over the art: the painted glints replace them)
+		if (!this.planesOn && !this.reduced && this.glowFish.length < 3 && Math.random() < dt * 0.00012) this.spawnFish();
 		for (let i = this.glowFish.length - 1; i >= 0; i--) {
 			const f = this.glowFish[i];
 			f.phase += dt * 0.003;

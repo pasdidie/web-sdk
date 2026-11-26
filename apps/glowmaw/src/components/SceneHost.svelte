@@ -188,9 +188,6 @@
 		// mobile stutter. 2x is visually identical at slot-UI sizes and ~44 % fewer pixels.
 		if (app.renderer.resolution > 2) app.renderer.resize(app.screen.width, app.screen.height, 2);
 		scene.setAssets(context.stateApp.loadedAssets as Record<string, unknown>);
-		// first load: always the 1080p loop (bg_far still until its first frame); the 4K one is an
-		// after-interactive upgrade (see the effect below), never part of the blocking load
-		scene.bg.startVideo(`${assetBase}/assets/glowmaw/bg_loop.mp4`);
 		bar = new UiBar(actions);
 		bar.refreshArt();
 		scene.uiLayer.addChild(bar.root);
@@ -218,19 +215,6 @@
 		});
 	};
 
-	// 4K loop only for large / high-density screens, only once the player is in (tapped through the
-	// splash) and the deferred art is in, and not on data-saver / slow links. Crossfades in place.
-	let upgraded = false;
-	$effect(() => {
-		if (upgraded || !scene || !props.started || !deferredDone) return;
-		upgraded = true;
-		const px = Math.max(window.screen.width, window.screen.height) * (window.devicePixelRatio || 1);
-		const net = (navigator as any).connection;
-		const slow = net?.saveData || /(^|-)2g|3g/.test(net?.effectiveType ?? '');
-		if (px < 2200 || slow) return;
-		const s = scene;
-		setTimeout(() => s.bg.upgradeVideo(`${assetBase}/assets/glowmaw/bg_loop_4k.mp4`), 1500);
-	});
 
 	context.eventEmitter.subscribeOnMount({
 		uiHide: () => (stateUiGame.uiVisible = false),
