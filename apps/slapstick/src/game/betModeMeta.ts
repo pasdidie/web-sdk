@@ -62,9 +62,9 @@ const bonusTiers: BonusTier[] = [
 		title: 'Silver Reels',
 		description: 'Hold & win: film reels lock in, 3 respins.',
 		dialog:
-			'Buy Silver Reels: film reels with cash values lock on the screen and you get 3 respins, back to 3 every time a new reel lands. A ×2 reel doubles the total, a full screen adds 250×. Same return to player as the base game.',
+			'Buy Silver Reels: film reels with cash values lock on the screen and you get 3 respins, back to 3 every time a new reel lands. A full screen adds 250×, then a ×2 reel doubles the whole total. Same return to player as the base game.',
 		dialogSocial:
-			'Play Silver Reels: film reels with values lock on the screen and you get 3 respins, back to 3 every time a new reel lands. A ×2 reel doubles the total, a full screen adds 250×. Same return as regular play.',
+			'Play Silver Reels: film reels with values lock on the screen and you get 3 respins, back to 3 every time a new reel lands. A full screen adds 250×, then a ×2 reel doubles the whole total. Same return as regular play.',
 	},
 	{
 		mode: 'super',

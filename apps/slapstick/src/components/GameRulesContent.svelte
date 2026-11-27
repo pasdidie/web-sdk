@@ -152,7 +152,7 @@
 					{t('A hold & win feature. 3 to 5 film reels carrying a value (1× to 250×) lock on the screen and you get 3 respins. Every respin, each empty cell can land a new reel; each new reel locks in and resets the respins to 3. The feature ends when no respin is left or all 9 cells are filled.')}
 				</p>
 				<p>
-					{t('Each reel pays its value. A rare ×2 reel pays its value and doubles the total at the end. Filling all 9 cells adds a 250× full house bonus.')}
+					{t('Each reel pays its value. Filling all 9 cells adds a 250× full house bonus. A rare ×2 reel pays its value, then doubles the whole total at the end, full house bonus included.')}
 					{t('Cost:')} {reels.cost}{per()}
 				</p>
 				<ul class="sk-chips"><li>RTP {reels.rtp}%</li><li>{t('Max win')} {reels.maxWin}×</li></ul>
