@@ -46,6 +46,7 @@
 	import MarqueeSpinArt from './ui/MarqueeSpinArt.svelte';
 	import MarqueeTicket from './ui/MarqueeTicket.svelte';
 	import PieGag from './PieGag.svelte';
+	import LowBalanceNotice from './LowBalanceNotice.svelte';
 	import { Filter } from 'pixi.js';
 
 	const context = getContext();
@@ -274,6 +275,9 @@
 	<FilmOverlay />
 </App>
 {/if}
+
+<!-- guideline 14: spin blocked by the balance -> say why -->
+<LowBalanceNotice />
 
 <Modals>
 	{#snippet version()}
