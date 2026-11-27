@@ -65,6 +65,8 @@ export const stateUi = $state({
 	menuOpen: false,
 	drawerFold: false,
 	drawerButtonShow: false,
+	// replay only: restarts the loaded replay round (set by Authenticate)
+	replayRestart: null as null | (() => void),
 	config: {
 		mode: 'default' as UIConfigMode,
 	}

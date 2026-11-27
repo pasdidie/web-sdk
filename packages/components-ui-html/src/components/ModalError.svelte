@@ -12,15 +12,14 @@
 			{@const error = stateModal.modal?.error}
 			<span>Sorry, something went wrong.</span>
 			<div class="scrollY error-text">
-				{#if error}
-					{#if error?.error && error?.message}
-						<span>{JSON.stringify(error.error || 'unknown')}</span>
-						<p>{JSON.stringify(error.message || 'unknown')}</p>
-					{:else}
-						<p>{error}</p>
-					{/if}
+				{#if error?.message && typeof error.message === 'string' && !error.message.startsWith('{')}
+					<p>{error.message}</p>
+				{:else if error instanceof TypeError || String(error).includes('fetch')}
+					<p>Connection problem. Please check your connection and reload the game.</p>
+				{:else if error?.error}
+					<p>{String(error.error)}</p>
 				{:else}
-					<span>unknown error</span>
+					<p>Please reload the game.</p>
 				{/if}
 			</div>
 		</BaseContent>

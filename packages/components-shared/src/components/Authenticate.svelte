@@ -117,29 +117,58 @@
 		}
 	};
 
+	// Engine guidelines 40-42: replay URL params currency / lang / amount are
+	// optional. No amount -> a 1.00 bet (never a 0.00 bet with 0.00 wins); the
+	// currency param drives the display (falls back to USD); an unknown or
+	// broken event shows a readable error instead of a black screen.
 	const handleReplay = async () => {
-		stateBet.betAmount = (stateUrlDerived.amount() / API_AMOUNT_MULTIPLIER) || 0;
-		stateBet.wageredBetAmount = (stateUrlDerived.amount() / API_AMOUNT_MULTIPLIER) || 0;
-		stateBet.activeBetModeKey = stateUrlDerived.mode();
+		const amount = stateUrlDerived.amount() > 0 ? stateUrlDerived.amount() / API_AMOUNT_MULTIPLIER : 1;
+		stateBet.currency = stateUrlDerived.currency() || (stateUrlDerived.social() ? 'XSC' : 'USD');
+		stateBet.betAmount = amount;
+		stateBet.wageredBetAmount = amount;
+		stateBet.activeBetModeKey = stateUrlDerived.mode() || 'base';
 
-		const data = await requestReplay({
-			rgsUrl: stateUrlDerived.rgsUrl(),
-			game: stateUrlDerived.game(),
-			mode: stateUrlDerived.mode(),
-			version: stateUrlDerived.version(),
-			event: stateUrlDerived.event(),
-		});
-
-		if(data) {
-			// @ts-ignore
-			stateBet.betToResume = {
-				...data,
-				event: '0',
-				active: true,
+		try {
+			const data = await requestReplay({
+				rgsUrl: stateUrlDerived.rgsUrl(),
+				game: stateUrlDerived.game(),
 				mode: stateUrlDerived.mode(),
-			};
+				version: stateUrlDerived.version(),
+				event: stateUrlDerived.event(),
+			});
+
+			// @ts-ignore
+			const state = data?.state ?? data?.round?.state;
+			// @ts-ignore
+			if (!data || data.error || !Array.isArray(state) || state.length === 0) {
+				throw {
+					// @ts-ignore
+					error: data?.error || 'ERR_REPLAY_NOT_FOUND',
+					message: 'This replay could not be found. Check the link and try again.',
+				};
+			}
+
+			replayData = data;
+			startReplay();
+		} catch (error) {
+			console.error(error);
+			stateModal.modal = { name: 'error', error };
 		}
 	};
+
+	// Kept so "Play again" (UIReplay) can restart the same round from the top.
+	let replayData: any = null;
+	const startReplay = () => {
+		if (!replayData) return;
+		// @ts-ignore
+		stateBet.betToResume = {
+			...replayData,
+			event: '0',
+			active: true,
+			mode: stateUrlDerived.mode(),
+		};
+	};
+	stateUi.replayRestart = startReplay;
 
 	onMount(async () => {
 		if(stateUrlDerived.replay()) {

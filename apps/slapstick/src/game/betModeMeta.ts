@@ -3,7 +3,12 @@ import { stateUrlDerived, type BetModeMeta } from 'state-shared';
 import config from './config';
 import assets from './assets';
 
-const social = stateUrlDerived.social();
+// Read straight from the URL: this module is evaluated before SvelteKit's
+// `page` store is populated, so stateUrlDerived.social() returned false here
+// and a social replay showed "BET 145×" (guideline 38).
+const social =
+	stateUrlDerived.social() ||
+	(typeof location !== 'undefined' && new URLSearchParams(location.search).get('social') === 'true');
 
 /**
  * Overrides state-shared's DEFAULT_BET_MODE_META, which is template/demo
