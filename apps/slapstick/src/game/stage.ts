@@ -33,20 +33,49 @@ export const STAGES: Record<'basegame' | 'freegame', Stage> = {
 
 /** background-art px -> main-layout coordinates (landscape / desktop) */
 // portrait base theatre (bg_theatre_portrait.png, 768x1376); in portrait the
-// free spins still draw the landscape bg_free (cover), so STAGES.freegame applies
-export const PORTRAIT_BASE = { bg: { width: 768, height: 1376 }, screen: { x0: 160, y0: 450, x1: 610, y1: 830 }, floorY: 975, pipX: 150, frameBox: { x0: 132, y0: 392, x1: 636, y1: 990 } };
+// free spins still draw the landscape bg_free (cover), so STAGES.freegame applies.
+// Guideline 25 (390 px phone: top ~40 % was empty curtain swag, Pip small and
+// over the frame): the portrait painting is LIFTED by PORTRAIT_LIFT canvas
+// widths. The swag leaves the top of the screen, the cinema screen (and the
+// board fitted on it) rides up, and the auditorium floor in front of the stage,
+// before hidden under the bet bar, becomes Pip's spot: he stands downstage,
+// bigger, below the frame. The strip the lift uncovers at the bottom is under
+// the opaque two-row desk (its height is ~0.44 canvas widths).
+export const PORTRAIT_LIFT = 0.4;
+export const PORTRAIT_BASE = {
+	bg: { width: 768, height: 1376 },
+	screen: { x0: 160, y0: 450, x1: 610, y1: 830 },
+	// Pip: auditorium floor, downstage of the apron (art 1170-1376)
+	floorY: 1292,
+	// the stage planks (rats run there, out of the drapes)
+	stageFloorY: 975,
+	pipX: 168,
+	// Pip's height in art px (shrinks if it would reach the frame)
+	pipHeight: 420,
+	frameBox: { x0: 132, y0: 392, x1: 636, y1: 990 },
+};
 
+type Canvas = { width: number; height: number };
+/** cover rect of a background in canvas px; the portrait theatre is lifted */
+export const bgCoverRect = (canvas: Canvas, artW: number, artH: number) => {
+	const ratio = artW / artH;
+	const byWidth = { width: canvas.width, height: canvas.width / ratio };
+	const size = byWidth.height >= canvas.height ? byWidth : { width: canvas.height * ratio, height: canvas.height };
+	const lift = artW === PORTRAIT_BASE.bg.width && artH === PORTRAIT_BASE.bg.height ? PORTRAIT_LIFT * canvas.width : 0;
+	return { x: canvas.width / 2 - size.width / 2, y: canvas.height / 2 - size.height / 2 - lift, w: size.width, h: size.height, artW, artH };
+};
+
+/** background-art px -> main-layout coordinates (landscape / desktop) */
 export const artToMain = (px: number, py: number, bg: { width: number; height: number } = BG) => {
 	const canvas = stateLayoutDerived.canvasSizes();
 	const main = stateLayoutDerived.mainLayout();
-	const ratio = bg.width / bg.height;
-	const byWidth = { width: canvas.width, height: canvas.width / ratio };
-	const cover = byWidth.height >= canvas.height ? byWidth : { width: canvas.height * ratio, height: canvas.height };
+	const r = bgCoverRect(canvas, bg.width, bg.height);
+	// canvas px -> main units (main is centred on the canvas, scaled by main.scale)
 	return {
-		x: main.width / 2 + ((px / bg.width - 0.5) * cover.width) / main.scale,
-		y: main.height / 2 + ((py / bg.height - 0.5) * cover.height) / main.scale,
+		x: main.width / 2 + (r.x + (px / bg.width) * r.w - canvas.width / 2) / main.scale,
+		y: main.height / 2 + (r.y + (py / bg.height) * r.h - canvas.height / 2) / main.scale,
 		// art px -> main units
-		k: cover.width / bg.width / main.scale,
+		k: r.w / bg.width / main.scale,
 	};
 };
 

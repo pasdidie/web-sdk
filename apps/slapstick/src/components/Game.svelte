@@ -119,10 +119,13 @@
 				const at = artToMain(0, STAGES.freegame.floorY);
 				// same size as in the base theatre (the cropped landscape art is drawn much bigger in portrait)
 				const base = artToMain(PORTRAIT_BASE.pipX, PORTRAIT_BASE.floorY, PORTRAIT_BASE.bg);
-				return { x: context.stateLayoutDerived.mainLayout().width * 0.15, y: at.y, height: 330 * base.k, showCamera: false };
+				return { x: context.stateLayoutDerived.mainLayout().width * 0.15, y: at.y, height: PORTRAIT_BASE.pipHeight * base.k, showCamera: false };
 			}
 			const at = artToMain(PORTRAIT_BASE.pipX, PORTRAIT_BASE.floorY, PORTRAIT_BASE.bg);
-			return { x: at.x, y: at.y, height: 330 * at.k, showCamera: false };
+			// downstage on the auditorium floor, below the frame, never reaching into it (guideline 25)
+			const frameBottom = board.y + ((board.height * 1.08) / 0.575) * 0.5 * board.scale * 0.834;
+			const height = Math.min(PORTRAIT_BASE.pipHeight * at.k, at.y - frameBottom - 14);
+			return { x: at.x, y: at.y, height, showCamera: false };
 		}
 		// Feet on the painted stage floor, stage-left; his camera stands to his
 		// screen-right, between him and the cinema screen (game/stage.ts)
@@ -157,8 +160,12 @@
 		const spread = board.height * board.scale * 1.75;
 		if (type === 'portrait') {
 			if (context.stateGame.gameType === 'freegame') return { marquee: null, beam: null };
+			// the lifted painting (stage.ts PORTRAIT_LIFT) puts its top above the
+			// screen: the sign hangs from the visible top edge instead
 			const top = artToMain(384, 6, PORTRAIT_BASE.bg);
-			return { marquee: { x: top.x, y: top.y, width: 420 * top.k }, beam: null };
+			const main = context.stateLayoutDerived.mainLayout();
+			const visibleTop = main.height / 2 - context.stateLayoutDerived.canvasSizes().height / 2 / main.scale;
+			return { marquee: { x: top.x, y: Math.max(top.y, visibleTop + 6 * top.k), width: 420 * top.k }, beam: null };
 		}
 		const top = artToMain(204, 22);
 		const corner = artToMain(1400, -40);

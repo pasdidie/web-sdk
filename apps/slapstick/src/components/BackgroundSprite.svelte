@@ -24,6 +24,7 @@
 	import { getContext } from '../game/context';
 	import { curtainGust } from '../game/curtains';
 	import curtains from '../game/curtains.json';
+	import { bgCoverRect } from '../game/stage';
 
 	const context = getContext();
 	const showBase = $derived(context.stateGame.gameType === 'basegame');
@@ -31,15 +32,8 @@
 	const canvas = $derived(context.stateLayoutDerived.canvasSizes());
 	const portrait = $derived(context.stateLayoutDerived.layoutType() === 'portrait');
 
-	const cover = (artW: number, artH: number) => {
-		const ratio = artW / artH;
-		const byWidth = { width: canvas.width, height: canvas.width / ratio };
-		return byWidth.height >= canvas.height ? byWidth : { width: canvas.height * ratio, height: canvas.height };
-	};
-	const rectOf = (artW: number, artH: number): BgRect => {
-		const size = cover(artW, artH);
-		return { x: canvas.width / 2 - size.width / 2, y: canvas.height / 2 - size.height / 2, w: size.width, h: size.height, artW, artH };
-	};
+	// same rect as artToMain / curtains / rats (portrait theatre lifted, game/stage.ts)
+	const rectOf = (artW: number, artH: number): BgRect => bgCoverRect(canvas, artW, artH);
 
 	const baseName = $derived(portrait ? 'bg_theatre_portrait' : 'bg_theatre');
 	const baseRect = $derived(portrait ? rectOf(768, 1376) : rectOf(1376, 768));

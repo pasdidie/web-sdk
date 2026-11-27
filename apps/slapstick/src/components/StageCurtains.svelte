@@ -19,6 +19,7 @@
 	import type { BgRect } from './StageLife.svelte';
 	import { getContext } from '../game/context';
 	import curtains from '../game/curtains.json';
+	import { bgCoverRect } from '../game/stage';
 
 	type Props = { behind?: Snippet<[{ theatre: 'base' | 'portrait'; rect: BgRect }]> };
 	const props: Props = $props();
@@ -35,10 +36,7 @@
 	});
 
 	const rectOf = (artW: number, artH: number): BgRect => {
-		const ratio = artW / artH;
-		const byWidth = { width: canvas.width, height: canvas.width / ratio };
-		const size = byWidth.height >= canvas.height ? byWidth : { width: canvas.height * ratio, height: canvas.height };
-		return { x: canvas.width / 2 - size.width / 2, y: canvas.height / 2 - size.height / 2, w: size.width, h: size.height, artW, artH };
+		return bgCoverRect(canvas, artW, artH);
 	};
 	const name = $derived(portrait ? 'bg_theatre_portrait' : 'bg_theatre');
 	const rect = $derived(portrait ? rectOf(768, 1376) : rectOf(1376, 768));

@@ -21,7 +21,7 @@
 
 	import { getContext } from '../game/context';
 	import { prefersReducedMotion } from '../game/animationConfig';
-	import { STAGES, PORTRAIT_BASE } from '../game/stage';
+	import { STAGES, PORTRAIT_BASE, bgCoverRect } from '../game/stage';
 	import { curtainGust } from '../game/curtains';
 	import rig from '../game/rats.json';
 	import curtains from '../game/curtains.json';
@@ -35,16 +35,13 @@
 		const theatre: 'base' | 'free' | 'portrait' = context.stateGame.gameType === 'freegame' ? 'free' : portraitLayout ? 'portrait' : 'base';
 		const artW = theatre === 'portrait' ? 768 : 1376;
 		const artH = theatre === 'portrait' ? 1376 : 768;
-		const ratio = artW / artH;
-		const byWidth = { width: canvas.width, height: canvas.width / ratio };
-		const size = byWidth.height >= canvas.height ? byWidth : { width: canvas.height * ratio, height: canvas.height };
-		const rect: BgRect = { x: canvas.width / 2 - size.width / 2, y: canvas.height / 2 - size.height / 2, w: size.width, h: size.height, artW, artH };
+		const rect: BgRect = bgCoverRect(canvas, artW, artH);
 		return { theatre, rect };
 	});
 	const still = prefersReducedMotion();
 
 	const BG_NAME = { base: 'bg_theatre', free: 'bg_free', portrait: 'bg_theatre_portrait' } as const;
-	const floorY = $derived(props.theatre === 'portrait' ? PORTRAIT_BASE.floorY : props.theatre === 'free' ? STAGES.freegame.floorY : STAGES.basegame.floorY);
+	const floorY = $derived(props.theatre === 'portrait' ? PORTRAIT_BASE.stageFloorY : props.theatre === 'free' ? STAGES.freegame.floorY : STAGES.basegame.floorY);
 	// lowest drape on each side: the rat starts / ends deep inside its foot,
 	// fully covered by the cloth
 	const wings = $derived.by(() => {
