@@ -56,6 +56,10 @@ type UiSkin = {
 	// button, glow halos included, and a big halo can swallow a neighbour's
 	// clicks (SLAPSTICK: the menu button opened the bonus screen). Opt-in.
 	tightHitArea?: boolean;
+	// ButtonBet: while a round plays but no reel turns (win shows, curtain
+	// calls), show the idle spin face instead of a tiny STOP (SLAPSTICK judge
+	// round 4). Returns true while any reel is actually spinning. Opt-in.
+	reelsSpinning?: () => boolean;
 	// UIDefault: a game's own layout component per layout type (opt-in)
 	layouts?: Partial<Record<'desktop' | 'portrait' | 'landscape' | 'tablet', Component<LayoutUiProps>>>;
 };

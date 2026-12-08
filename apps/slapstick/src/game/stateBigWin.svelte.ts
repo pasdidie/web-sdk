@@ -13,7 +13,8 @@
 // it (judge round 3: the bar read $6,270 on a 5,000x round). Infinity until known.
 // roundTop: in free spins, the highest big-win tier already shown full screen
 // this round (-1 none); a later big win that does not climb above it is a short
-// on-board banner instead of the same full-screen card again (judge round 3).
+// shorter full-screen card straight on its tier, with a new title variant
+// (judge rounds 3 and 4: neither the same card again nor a small banner).
 export const stateBigWin = $state({
 	active: false,
 	tier: -1,
@@ -21,6 +22,9 @@ export const stateBigWin = $state({
 	maxWin: false,
 	cap: Infinity,
 	roundTop: -1,
+	// judge round 4: every big-win card of a round gets the next title / Pip
+	// pose variant (0, 1, 2, ...), so repeats never look identical
+	variant: 0,
 });
 
 /** big-win tier aliases in order (Win.svelte TIERS uses the same order) */

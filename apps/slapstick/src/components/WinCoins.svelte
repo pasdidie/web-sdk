@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import { Tween } from 'svelte/motion';
+	import { cubicOut } from 'svelte/easing';
 	import { ColorMatrixFilter } from 'pixi.js';
 	import { Container, ParticleEmitter } from 'pixi-svelte';
 	import { MainContainer } from 'components-layout';
@@ -35,6 +37,14 @@
 
 	// Cinema particles (reel tokens, tickets, stars, film cans) drawn in the
 	// game's own engraved style; desaturated to sit in the black-and-white print.
+	// judge round 4: pixi-svelte's ParticleEmitter ignores emit=false once it
+	// has started (props sync skips 'emit'), so on the free spins end card the
+	// shower kept raining for as long as the card waited. When emission stops
+	// the whole shower fades out over ~0.9 s instead.
+	const fade = new Tween(0.7, { duration: 900, easing: cubicOut });
+	$effect(() => {
+		fade.set(props.emit === false ? 0 : 0.7, { duration: props.emit === false ? 900 : 0 });
+	});
 	const silver = new ColorMatrixFilter();
 	silver.desaturate();
 	onDestroy(() => silver.destroy());
@@ -46,7 +56,8 @@
 			x={context.stateGameDerived.boardLayout().x}
 			y={context.stateGameDerived.boardLayout().y}
 			filters={[silver]}
-			alpha={0.7}
+			alpha={fade.current}
+			visible={fade.current > 0.01}
 		>
 			<ParticleEmitter {config} key="coins" emit={props.emit} />
 		</Container>

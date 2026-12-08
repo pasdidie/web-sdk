@@ -55,7 +55,38 @@
 	let flicker = $state(0); // 0..1 while the empty slots warm up
 	let total = $state(0); // bet multiples shown in the TOTAL readout
 	let banner = $state('');
+	let bannerSub = $state('');
 	const bannerPop = new Tween(0, { duration: 420, easing: backOut });
+	// judge round 4: "FULL HOUSE" was silver text over the silver reels,
+	// unreadable. It is now a dark intertitle card (the big-win card art) with
+	// the bonus and the TOTAL counting up on it, a flash and a knock.
+	const cardFlash = new Tween(0, { duration: 520, easing: cubicOut });
+	const countTo = async (from: number, to: number, ms: number) => {
+		if (still || to <= from) {
+			total = to;
+			return;
+		}
+		const t0 = performance.now();
+		await new Promise<void>((resolve) => {
+			requestAnimationFrame(function tick(now) {
+				const u = Math.min(1, (now - t0) / (ms * (stateBet.isTurbo ? 0.55 : 1)));
+				total = from + (to - from) * cubicOut(u);
+				if (u >= 1) resolve();
+				else requestAnimationFrame(tick);
+			});
+		});
+	};
+	const showCard = (title: string, sub: string) => {
+		banner = title;
+		bannerSub = sub;
+		bannerPop.set(0, { duration: 0 });
+		bannerPop.set(1);
+		if (!still) {
+			cardFlash.set(1, { duration: 0 });
+			cardFlash.set(0);
+		}
+		shakeCamera(12, 520);
+	};
 	let time = $state(0);
 
 	const cellX = (reel: number) => getSymbolX(reel);
@@ -149,22 +180,18 @@
 			}
 			total = coinTotal / 100;
 			if (fullHouse) {
-				banner = 'FULL HOUSE';
-				bannerPop.set(0, { duration: 0 });
-				bannerPop.set(1);
-				total += fullHouse / 100;
+				showCard('FULL HOUSE', `+${(fullHouse / 100).toLocaleString('en-US')}x`);
 				sfx('sfx_youwon_panel');
-				shakeCamera(8, 400);
-				await wait(900);
+				await wait(260);
+				await countTo(total, total + fullHouse / 100, 700);
+				await wait(700);
 			}
 			if (doubled) {
-				banner = '×2';
-				bannerPop.set(0, { duration: 0 });
-				bannerPop.set(1);
-				total = amount / 100;
+				showCard('DOUBLED!', 'x2');
 				sfx('sfx_multiplier_win');
-				shakeCamera(8, 400);
-				await wait(900);
+				await wait(260);
+				await countTo(total, amount / 100, 700);
+				await wait(700);
 			}
 			total = amount / 100;
 			await wait(400);
@@ -175,6 +202,7 @@
 			active = false;
 			reels = [];
 			banner = '';
+			bannerSub = '';
 		},
 	});
 
@@ -270,8 +298,38 @@
 			<Text anchor={0.5} x={boardCenterX} y={bottom + SYMBOL_SIZE * 0.3} text={`TOTAL ${money(total)}`} style={silverText(SYMBOL_SIZE * 0.24)} />
 		{/if}
 		{#if banner}
+			{@const CW = REEL_PITCH * 2.8}
+			{@const CH = CW / (1376 / 768)}
+			<BaseSprite
+				texture={halo}
+				anchor={0.5}
+				x={boardCenterX}
+				y={(top + bottom) / 2}
+				width={CW * 1.6}
+				height={CH * 1.9}
+				alpha={cardFlash.current * 0.9}
+				blendMode="add"
+			/>
 			<Container x={boardCenterX} y={(top + bottom) / 2} scale={bannerPop.current}>
-				<Text anchor={0.5} text={banner} style={silverText(SYMBOL_SIZE * 0.6, { stroke: { color: 0x000000, width: 10 } })} />
+				<Sprite key="banner_frame" anchor={0.5} width={CW} height={CH} />
+				<Text
+					anchor={0.5}
+					y={-CH * 0.22}
+					text={banner}
+					style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.34, fill: 0xf2eee4, letterSpacing: 3 }}
+				/>
+				<Text
+					anchor={0.5}
+					y={CH * 0.02}
+					text={bannerSub}
+					style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.26, fill: 0xffffff }}
+				/>
+				<Text
+					anchor={0.5}
+					y={CH * 0.25}
+					text={money(total)}
+					style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.4, fill: 0xffffff, letterSpacing: 2 }}
+				/>
 			</Container>
 		{/if}
 	</Container>

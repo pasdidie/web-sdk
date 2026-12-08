@@ -294,7 +294,13 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		eventEmitter.broadcast({ type: 'winShow' });
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'winBig' });
 		winLevelSoundsPlay({ winLevelData, music: false });
-		await eventEmitter.broadcastAsync({ type: 'winUpdate', amount: capAmount, winLevelData, grandFinale: true });
+		await eventEmitter.broadcastAsync({
+			type: 'winUpdate',
+			amount: capAmount,
+			winLevelData,
+			grandFinale: true,
+			variant: stateBigWin.variant++,
+		});
 		winLevelSoundsStop();
 		eventEmitter.broadcast({ type: 'winHide' });
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
@@ -367,22 +373,15 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const amount = Math.max(0, Math.min(bookEvent.amount, capped(Infinity) - roundTotalBefore(bookEvents, (bookEvent as any).index)));
 		const isBig = winLevelData?.type === 'big';
 
-		// judge round 3: in free spins the same full-screen card came back 4-5
-		// times in a row. A big win that does not climb above the highest tier
-		// already shown this round is a short on-board banner (tier word +
-		// amount, ~1.2 s); full screen only when the tier rises.
+		// judge rounds 3 and 4: in free spins the same full-screen card came back
+		// 4-5 times in a row, then (round 3 fix) repeats shrank to a small
+		// banner, too small for a 1,200x win. Now every big win keeps its full
+		// screen card; one whose tier was already reached this round is a short
+		// card straight on its tier. Every card gets the next title / pose variant.
 		const tierIdx = isBig ? bigTierIndex(stateBigWin.maxWin ? 'max' : winLevelData.alias) : -1;
-		if (isBig && stateGame.gameType === 'freegame' && tierIdx <= stateBigWin.roundTop) {
-			eventEmitter.broadcast({ type: 'pipMood', mood: 'winMedium' });
-			eventEmitter.broadcast({ type: 'winTier', alias: winLevelData.alias, tier: tierIdx } as any);
-			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_nice' } as any);
-			shakeCamera(5 + tierIdx * 2, 320);
-			await eventEmitter.broadcastAsync({ type: 'winBanner', amount, alias: winLevelData.alias, from: stateBigWin.from } as any);
-			stateBigWin.from = 0;
-			eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
-			return;
-		}
+		const repeat = isBig && stateGame.gameType === 'freegame' && tierIdx <= stateBigWin.roundTop;
 		if (isBig && stateGame.gameType === 'freegame') stateBigWin.roundTop = Math.max(stateBigWin.roundTop, tierIdx);
+		const variant = isBig ? stateBigWin.variant++ : 0;
 
 		eventEmitter.broadcast({ type: 'winShow' });
 		if (isBig) eventEmitter.broadcast({ type: 'pipMood', mood: 'winBig' });
@@ -392,6 +391,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			type: 'winUpdate',
 			amount,
 			winLevelData,
+			repeat,
+			variant,
 		});
 		winLevelSoundsStop();
 		eventEmitter.broadcast({ type: 'winHide' });
@@ -401,6 +402,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		stateBigWin.maxWin = false;
 		stateBigWin.cap = Infinity;
 		stateBigWin.roundTop = -1;
+		stateBigWin.variant = 0;
 		stateBigWin.from = 0;
 		if (stateGame.holdActive) {
 			stateGame.holdActive = false;

@@ -10,7 +10,7 @@
 	 * - each winning cell gets a marquee frame of chasing bulbs (engraved
 	 *   silver), popping in with a spark burst when the light reaches it;
 	 * - a round line badge with the payline number at the line's start;
-	 * - the line's win on an Art Deco ticket at the line's end, counting up,
+	 * - the line's win on an Art Deco ticket hung on the line's middle cell, counting up,
 	 *   with the Wild multiplier chip (×N) pulsing beside it in free spins;
 	 * - multi-line wins: all winning cells framed at once and an intertitle
 	 *   plaque with the spin's line total sweeping in (stateGame.winBanner).
@@ -19,6 +19,7 @@
 	import { Tween } from 'svelte/motion';
 	import { backOut, cubicOut } from 'svelte/easing';
 	import { Container, Sprite, Text } from 'pixi-svelte';
+	import { ResponsiveText } from 'components-pixi';
 	import { bookEventAmountToCurrencyString } from 'utils-shared/amount';
 	import { stateI18nDerived } from 'state-shared';
 
@@ -94,10 +95,19 @@
 	const mult = $derived(data && data.multiplier > 1 ? data.multiplier : 0);
 	const multPulse = $derived(1 + Math.max(0, Math.sin(now / 140)) * 0.12);
 	const BADGE_R = SYMBOL_SIZE * 0.16;
-	const PLAQUE = { w: SYMBOL_SIZE * 1.05, h: SYMBOL_SIZE * 0.36 };
-	// keep the plaque inside the board column at the right edge
-	const plaqueX = $derived(end.x - PLAQUE.w * 0.5 + REEL_PITCH * 0.08);
-	const plaqueY = $derived(Math.max(SYMBOL_SIZE * 0.5 + PLAQUE.h * 0.5, Math.min(SYMBOL_SIZE * 3.5 - PLAQUE.h * 0.5, end.y + SYMBOL_SIZE * 0.36)));
+	// judge round 4: the plaque sat on the line's LAST cell, half under the
+	// painted board frame ("$1.0", "$3.1_") and too small. It now hangs on the
+	// line's MIDDLE cell (the centre reel, never near the frame), on the seam
+	// between that cell and the next row, clamped inside the 3 rows, bigger.
+	const PLAQUE_W = SYMBOL_SIZE * 1.5; // ticket art width (691x237)
+	const PLAQUE_H = PLAQUE_W * (237 / 691);
+	const mid = $derived(line ? line.nodes[Math.floor(line.nodes.length / 2)] : { x: 0, y: 0 });
+	const plaqueX = $derived(mid.x);
+	const plaqueY = $derived.by(() => {
+		const below = mid.y + SYMBOL_SIZE * 0.5;
+		const want = below + PLAQUE_H * 0.5 > SYMBOL_SIZE * 3 - 6 ? mid.y - SYMBOL_SIZE * 0.5 : below;
+		return Math.max(PLAQUE_H * 0.5 + 6, Math.min(SYMBOL_SIZE * 3 - PLAQUE_H * 0.5 - 6, want));
+	});
 
 	// --------------------------------------------------------- multi-line banner
 	const banner = $derived(context.stateGame.winBanner);
@@ -138,6 +148,10 @@
 {/if}
 
 
+<!-- keyed on the line like the cell frames above: pixi-svelte appends a
+     remounted block on top of its siblings, so without this the frames of
+     each new line covered the plaque (judge round 4: "$0.5" half hidden) -->
+{#key key}
 {#if line && data}
 	<!-- judge round 2: the badge sat at the line's left end beside Pip's head and its
 	     Limelight "2" read as a "z": now on the right edge of the board, plain
@@ -152,16 +166,23 @@
 		/>
 	</Container>
 	<Container x={plaqueX} y={plaqueY} scale={plaquePop} visible={plaquePop > 0.01}>
-		<MarqueeBulbs item="ticket" width={PLAQUE.w * 1.18} mode="gala" seed={0.7} />
-		<Text anchor={0.5} y={1} text={bookEventAmountToCurrencyString(count.current)} style={silverText(SYMBOL_SIZE * 0.19)} />
+		<MarqueeBulbs item="ticket" width={PLAQUE_W} mode="gala" seed={0.7} />
+		<ResponsiveText
+			anchor={0.5}
+			y={1}
+			maxWidth={PLAQUE_W * 0.74}
+			text={bookEventAmountToCurrencyString(count.current)}
+			style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.28, fill: 0xffffff, letterSpacing: 2 }}
+		/>
 		{#if mult}
-			<Container x={-PLAQUE.w / 2 - 36} y={0} scale={multPulse}>
-				<Sprite key="badge_mult" anchor={0.5} width={74} height={74} />
-				<Text anchor={0.5} y={1} text={`×${mult}`} style={silverText(24)} />
+			<Container x={-PLAQUE_W / 2 - 30} y={0} scale={multPulse}>
+				<Sprite key="badge_mult" anchor={0.5} width={78} height={78} />
+				<Text anchor={0.5} y={1} text={`x${mult}`} style={{ fontFamily: 'Limelight, serif', fontSize: 28, fill: 0xffffff }} />
 			</Container>
 		{/if}
 	</Container>
 {/if}
+{/key}
 
 {#if banner > 0}
 	<Container x={center.x + bannerX} y={center.y} alpha={Math.min(1, bannerAge / 160)}>

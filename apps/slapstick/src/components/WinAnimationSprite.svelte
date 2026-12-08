@@ -17,17 +17,20 @@
 	 */
 	import type { Snippet } from 'svelte';
 	import { onMount, untrack } from 'svelte';
-	import { Container, Sprite } from 'pixi-svelte';
+	import { BaseSprite, Container, Sprite } from 'pixi-svelte';
 	import { Tween } from 'svelte/motion';
 	import { backOut } from 'svelte/easing';
 
 	import { getContext } from '../game/context';
 	import { prefersReducedMotion } from '../game/animationConfig';
+	import { getHaloTexture } from '../game/lightTextures';
 
 	type Props = {
 		animationMap: unknown;
 		/** big-win tier shown (0 = big); each step up turns the card on its wires */
 		tier?: number;
+		/** THE GRAND FINALE (max tier): its own staging, not the tier ladder */
+		finale?: boolean;
 		children: Snippet;
 	};
 
@@ -126,18 +129,62 @@
 	const signW = $derived(cardW * 0.78);
 	const signH = $derived(signW / (1432 / 523));
 	const finale = $derived(tierNow >= 4 ? 0.02 * Math.sin(t * 9) : 0);
+
+	// ---------------------------------------------------------------- THE GRAND FINALE
+	// judge round 4: "GRAND FINALE reuses the SENSATIONAL template". Its own
+	// staging: the house is black (Win.svelte), a spotlight irises open on the
+	// card, the main curtain drops FULL HEIGHT on both sides like the end of a
+	// show, the card hangs bigger and swings harder.
+	const halo = getHaloTexture();
+	let finaleAt = $state(-1);
+	$effect(() => {
+		const on = !!props.finale;
+		untrack(() => {
+			if (on && finaleAt < 0) finaleAt = t;
+			if (!on) finaleAt = -1;
+		});
+	});
+	const fin = $derived(finaleAt < 0 ? -1 : t - finaleAt);
+	const iris = $derived(fin < 0 ? 0 : ease(fin / 0.65));
+	const spotFlicker = $derived(fin < 0 ? 0 : 0.92 + 0.08 * Math.sin(t * 23) * Math.sin(t * 7));
+	const bigCurtH = $derived(bannerHeight * 3.2);
+	const bigCurtW = $derived(bigCurtH * (764 / 855) * 0.62);
+	// drops from above the screen, bounces on its batten, then breathes
+	const curtDrop = $derived(fin < 0 ? 1 : fin < 0.15 ? 1 : Math.max(-0.04, Math.exp(-(fin - 0.15) * 5) * Math.cos((fin - 0.15) * 11)));
+	const curtBreath = $derived(fin < 0 ? 0 : 0.012 * Math.sin(t * 1.4));
+	const finaleScale = $derived(fin < 0 ? 1 : 1.08 + 0.06 * backEase(Math.min(1, fin / 0.5)) - 0.06);
 </script>
 
-<Container scale={1 + punch}>
+<!-- THE GRAND FINALE: spotlight behind the card + the full-height curtain.
+     Always mounted (pixi-svelte puts late {#if} mounts on top of siblings),
+     shown only on the finale. -->
+<Container visible={!!props.finale}>
+	<Container x={-cardW / 2 - bigCurtW * 0.42} y={-curtDrop * bigCurtH * 1.2} rotation={curtBreath}>
+		<Sprite anchor={{ x: 0.5, y: 0.5 }} key="curtain_main_L" width={bigCurtW} height={bigCurtH} />
+	</Container>
+	<Container x={cardW / 2 + bigCurtW * 0.42} y={-curtDrop * bigCurtH * 1.2} rotation={-curtBreath}>
+		<Sprite anchor={{ x: 0.5, y: 0.5 }} key="curtain_main_R" width={bigCurtW} height={bigCurtH} />
+	</Container>
+	<!-- the spotlight on the cloth, under the card -->
+	<BaseSprite
+		texture={halo}
+		anchor={0.5}
+		width={Math.max(1, bannerWidth * 1.9 * iris)}
+		height={Math.max(1, bannerHeight * 2.4 * iris)}
+		alpha={0.7 * spotFlicker}
+		blendMode="add"
+	/>
+</Container>
+<Container scale={(1 + punch) * finaleScale}>
 	<!-- 2: the main curtain halves frame the card like a small proscenium.
 	     Always mounted (pixi-svelte appends {#if} mounts ON TOP of siblings:
 	     mounted late they covered the card), hidden until the tier comes. -->
 	{@const ch = cardH * 1.5}
 	{@const cw = ch * (764 / 855) * 0.62}
-	<Container x={-cardW / 2 - cw * 0.3 - (1 - curtIn) * cw * 1.4} y={ch * 0.02} rotation={curtSway} alpha={curtIn} visible={curtIn > 0.01}>
+	<Container x={-cardW / 2 - cw * 0.3 - (1 - curtIn) * cw * 1.4} y={ch * 0.02} rotation={curtSway} alpha={curtIn} visible={curtIn > 0.01 && !props.finale}>
 		<Sprite anchor={{ x: 0.5, y: 0.5 }} key="curtain_main_L" width={cw} height={ch} />
 	</Container>
-	<Container x={cardW / 2 + cw * 0.3 + (1 - curtIn) * cw * 1.4} y={ch * 0.02} rotation={-curtSway} alpha={curtIn} visible={curtIn > 0.01}>
+	<Container x={cardW / 2 + cw * 0.3 + (1 - curtIn) * cw * 1.4} y={ch * 0.02} rotation={-curtSway} alpha={curtIn} visible={curtIn > 0.01 && !props.finale}>
 		<Sprite anchor={{ x: 0.5, y: 0.5 }} key="curtain_main_R" width={cw} height={ch} />
 	</Container>
 	<Container y={pivotY + dropY} rotation={swing + kick + finale}>

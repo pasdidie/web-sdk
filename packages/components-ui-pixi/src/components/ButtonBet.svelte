@@ -59,7 +59,7 @@
 							{pressed}
 							dimmed={disabled || ['spin_disabled', 'stop_disabled'].includes(key)}
 							{playing}
-							isSpin={['spin_default', 'spin_disabled'].includes(key)}
+							isSpin={['spin_default', 'spin_disabled'].includes(key) || (!!skin.reelsSpinning && !skin.reelsSpinning())}
 							stopLabel={i18nDerived.stop()}
 						/>
 					</Container>
