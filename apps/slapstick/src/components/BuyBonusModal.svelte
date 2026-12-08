@@ -704,6 +704,129 @@
 			aspect-ratio: 16 / 7;
 		}
 	}
+	/* pass G2 (judge round 3, Stake popout S 400x225: the cards overflowed the
+	   frame and the text was ~4 px): on a short landscape screen the panel is
+	   laid out compact at a natural 600 px and scaled to fit (~0.65), with every
+	   text at 14 px or more, so nothing reads under ~9 px. Posters' art hidden,
+	   the three offers stay on one row. Placed after the 640 px block on purpose. */
+	@media (max-height: 420px) and (min-aspect-ratio: 4 / 3) {
+		.fit {
+			width: 600px;
+		}
+		.fit:has(.confirm) {
+			width: 560px;
+		}
+		.panel {
+			border-width: 30px;
+			border-image-width: 30px;
+			padding: 0 2px;
+			gap: 6px;
+		}
+		.x {
+			width: 30px;
+			height: 30px;
+			font-size: 20px;
+		}
+		header {
+			padding: 0 40px 0 20px;
+			gap: 10px;
+		}
+		h2 {
+			font-size: 20px;
+		}
+		.tiles {
+			grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+			gap: 8px;
+		}
+		.tile {
+			flex-direction: column;
+			padding: 4px;
+		}
+		.art {
+			display: none;
+		}
+		.body {
+			padding: 4px 6px 4px;
+			gap: 3px;
+		}
+		.body h3 {
+			font-size: 17px;
+		}
+		.body p {
+			min-height: 0;
+			font-size: 14px;
+			line-height: 1.2;
+			display: -webkit-box;
+			-webkit-line-clamp: 2;
+			-webkit-box-orient: vertical;
+			overflow: hidden;
+		}
+		.price {
+			font-size: 20px;
+		}
+		.buy {
+			height: 34px;
+			font-size: 15px;
+		}
+		.buy:disabled {
+			font-size: 14px;
+		}
+		.ante {
+			padding: 4px 8px;
+			gap: 8px;
+		}
+		.ante-art,
+		.ante-text p {
+			display: none;
+		}
+		.ante-text h3 {
+			font-size: 16px;
+		}
+		.switch {
+			height: 32px;
+		}
+		.lbl {
+			font-size: 14px;
+		}
+		.knob {
+			height: 26px;
+		}
+		footer {
+			padding-top: 2px;
+			gap: 8px;
+		}
+		.amount-label {
+			font-size: 14px;
+		}
+		.amount,
+		.step {
+			font-size: 20px;
+		}
+		.step {
+			height: 32px;
+		}
+		.confirm-body {
+			flex-direction: row;
+			gap: 10px;
+		}
+		.thumb {
+			display: none;
+		}
+		.confirm-text p {
+			font-size: 14px;
+			line-height: 1.3;
+		}
+		.price.big {
+			font-size: 26px;
+		}
+		.note {
+			font-size: 14px;
+		}
+		.ghost {
+			height: 36px;
+			font-size: 14px;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.knob,
 		.tile,

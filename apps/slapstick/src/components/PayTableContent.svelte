@@ -49,6 +49,7 @@
 
 	const cash = (mult: number) => numberToCurrencyString(stateBet.betAmount * mult);
 	const pct = (rtp: number) => (rtp * 100).toFixed(2);
+	const num = (n: number) => Number(n).toLocaleString('en-US');
 
 	const paylines = Object.entries(config.paylines).map(([id, rows]) => ({ id, rows: rows as number[] }));
 	const lit = (rows: number[], cell: number) => rows[cell % 3] === Math.floor(cell / 3);
@@ -137,12 +138,12 @@
 				<dl>
 					<dt>{t('Cost')}</dt><dd>{mode.cost}×</dd>
 					<dt>RTP</dt><dd>{pct(mode.rtp)}%</dd>
-					<dt>{t('Max win')}</dt><dd>{mode.max}×</dd>
+					<dt>{t('Max win')}</dt><dd>{num(mode.max)}×</dd>
 				</dl>
 			</div>
 		{/each}
 	</div>
 	<p class="sk-note" style="text-align: center; margin-top: 1rem;">
-		{t('Base game RTP:')} {pct(config.betModes.base.rtp)}% · {t('Max win:')} {config.betModes.base.max_win}×
+		{t('Base game RTP:')} {pct(config.betModes.base.rtp)}% · {t('Max win:')} {num(config.betModes.base.max_win)}×
 	</p>
 </InfoPanel>

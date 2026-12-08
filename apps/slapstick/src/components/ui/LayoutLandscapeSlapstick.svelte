@@ -23,6 +23,7 @@
 
 	import BuyBonusSign from './BuyBonusSign.svelte';
 	import FsHide from './FsHide.svelte';
+	import Readout from './Readout.svelte';
 
 	const props: LayoutUiProps = $props();
 	const context = getContext();
@@ -39,7 +40,7 @@
 	const C = {
 		menu: { x: 110, y: 250, s: 1.15 },
 		sound: { x: 295, y: 250, s: 1.0 },
-		sign: { x: 235, y: 450, s: 1.65 },
+		sign: { x: 192, y: 470, s: 1.5 },
 		balance: { x: 235, y: 860, s: 1.2 },
 		auto: { x: 1545, y: 120, s: 1.15 },
 		turbo: { x: 1805, y: 120, s: 1.15 },
@@ -70,9 +71,8 @@
 	<Container x={C.sign.x} y={C.sign.y} scale={C.sign.s}>
 		<BuyBonusSign anchor={0.5} />
 	</Container>
-	<Container x={C.balance.x} y={C.balance.y} scale={C.balance.s}>
-		{@render props.amountBalance({ stacked: true })}
-	</Container>
+	<!-- pass G2: caption above the window, value alone in it, crisp (SharpText) -->
+	<Readout kind="balance" x={C.balance.x - 45} y={C.balance.y + 40} width={360} labelSize={54} valueSize={82} />
 
 	<Container x={C.auto.x} y={C.auto.y} scale={C.auto.s}>
 		{@render props.buttonAutoSpin({ anchor: 0.5 })}
@@ -83,9 +83,7 @@
 	<Container x={C.spin.x} y={C.spin.y} scale={C.spin.s}>
 		{@render props.buttonBet({ anchor: 0.5 })}
 	</Container>
-	<Container x={C.bet.x} y={C.bet.y} scale={C.bet.s}>
-		{@render props.amountBet({ stacked: true })}
-	</Container>
+	<Readout kind="bet" x={C.bet.x} y={C.bet.y + 115} width={380} labelSize={54} valueSize={82} />
 	<FsHide x={C.dec.x} y={C.dec.y} scale={C.dec.s}>
 		{@render props.buttonDecrease({ anchor: 0.5 })}
 	</FsHide>
@@ -93,9 +91,7 @@
 		{@render props.buttonIncrease({ anchor: 0.5 })}
 	</FsHide>
 
-	<Container x={C.win.x} y={C.win.y} scale={C.win.s}>
-		{@render props.amountWin({ stacked: true })}
-	</Container>
+	<Readout kind="win" x={C.win.x} y={C.win.y + 50} width={420} labelSize={54} valueSize={82} />
 {:else}
 	<!-- left console -->
 	<Container x={LX} y={H - 900} scale={BTN}>
@@ -107,9 +103,7 @@
 	<Container x={LX} y={H - 480} scale={BTN * 0.9}>
 		{@render props.buttonSoundSwitch({ anchor: 0.5 })}
 	</Container>
-	<Container x={LX} y={H - 200 - (135 * LABEL) / 2} scale={LABEL}>
-		{@render props.amountBalance({ stacked: true })}
-	</Container>
+	<Readout kind="balance" x={LX + 40} y={H - 170} width={300} labelSize={38} valueSize={56} />
 
 	<!-- right console -->
 	<Container x={RX} y={H - 880} scale={BTN}>
@@ -121,9 +115,7 @@
 	<Container x={RX} y={H - 400} scale={BTN}>
 		{@render props.buttonTurbo({ anchor: 0.5 })}
 	</Container>
-	<Container x={RX} y={H - 230 - (135 * LABEL * 0.9) / 2} scale={LABEL * 0.9}>
-		{@render props.amountBet({ stacked: true })}
-	</Container>
+	<Readout kind="bet" x={RX} y={H - 225} width={260} labelSize={38} valueSize={56} />
 	<FsHide x={RX - 80} y={H - 100} scale={BTN * 0.75}>
 		{@render props.buttonDecrease({ anchor: 0.5 })}
 	</FsHide>
@@ -132,9 +124,7 @@
 	</FsHide>
 
 	<!-- the win, bottom centre -->
-	<Container x={W / 2} y={H - 135} scale={0.75}>
-		{@render props.amountWin({ stacked: true })}
-	</Container>
+	<Readout kind="win" x={W / 2} y={H - 95} width={320} labelSize={38} valueSize={56} />
 {/if}
 </MainContainer>
 

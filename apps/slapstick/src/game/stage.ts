@@ -53,7 +53,10 @@ export const PORTRAIT_BASE = {
 	// Pip's height in art px (shrinks if it would reach the frame)
 	pipHeight: 560,
 	// pass D: a little wider, the frame may reach the inner edge of the pillars
-	frameBox: { x0: 114, y0: 392, x1: 654, y1: 990 },
+	// pass G2 (judge round 3: on a 390 px phone the board was small with a big
+	// empty floor under it): 15 % wider, over the pillars' inner bulbs, and
+	// centred a little lower into the floor; Pip keeps the floor under it
+	frameBox: { x0: 73, y0: 400, x1: 695, y1: 1040 },
 };
 
 type Canvas = { width: number; height: number };

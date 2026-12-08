@@ -23,6 +23,7 @@
 	import BuyBonusSign from './BuyBonusSign.svelte';
 	import FsHide from './FsHide.svelte';
 	import ConsoleMarquee from './ConsoleMarquee.svelte';
+	import Readout from './Readout.svelte';
 
 	const props: LayoutUiProps = $props();
 	const context = getContext();
@@ -30,9 +31,15 @@
 	const W = 1920;
 	const H = DESKTOP_BASE_SIZE; // 135
 	const MID = H * 0.5;
-	const BTN = 0.62; // round buttons (150 px art -> 93 px)
-	const LABEL = 0.6; // ticket windows (stacked labels); pass E: 0.5 -> 0.6, readable values
-	const LABEL_Y = MID - 38; // stacked label top so the ticket sits centred in the desk
+	const BTN = 0.58; // round buttons (150 px art -> 87 px)
+	// pass G2 (judge round 3: captions ~8 px and blurry, "BET" read "BLI";
+	// values ~14 px at 920x520): the caption stands on the console above each
+	// ticket window and the value alone fills the window, both rendered at their
+	// real screen size (SharpText). At 920x520 (stage scale 0.479): captions
+	// 26 -> 12.5 px, values 40 -> 19 px (long amounts shrink to the window).
+	const CAP = 26;
+	const VAL = 40;
+	const TY = MID + 12; // ticket centre, a little low so the caption clears the rim
 </script>
 
 <Container x={20}>
@@ -45,48 +52,42 @@
 
 <MainContainer standard alignVertical="bottom">
 	<Container y={context.stateLayoutDerived.mainLayoutStandard().height - H - 18}>
-		<UiConsole x={30} y={-10} width={W - 60} height={H + 20} />
-		<ConsoleMarquee x={150} y={-4} width={W - 300} />
+		<!-- pass G2: the desk is 30 units taller so the captions over the ticket
+		     windows sit on the plain channel under the bulb rail -->
+		<UiConsole x={30} y={-40} width={W - 60} height={H + 50} />
+		<ConsoleMarquee x={150} y={-34} width={W - 300} />
 
 
 		<!-- left wing: menu · BUY BONUS sign · balance -->
-		<Container x={176} y={MID} scale={BTN}>
+		<Container x={168} y={MID} scale={BTN}>
 			{@render props.buttonMenu({ anchor: 0.5 })}
 		</Container>
-		<Container x={369} y={MID} scale={1.1}>
+		<Container x={340} y={MID} scale={1.0}>
 			<BuyBonusSign anchor={0.5} />
 		</Container>
-		<Container x={624} y={LABEL_Y} scale={LABEL}>
-			{@render props.amountBalance({ stacked: true })}
-		</Container>
+		<Readout kind="balance" x={606} y={TY} width={270} labelSize={CAP} valueSize={VAL} />
 
 		<!-- centre: autoplay · SPIN · turbo -->
-		<Container x={800} y={MID} scale={BTN}>
+		<Container x={792} y={MID} scale={BTN}>
 			{@render props.buttonAutoSpin({ anchor: 0.5 })}
 		</Container>
 		<!-- the hero: bigger than the desk, it rises above the rim -->
 		<Container x={960} y={MID - 14} scale={1.0}>
 			{@render props.buttonBet({ anchor: 0.5 })}
 		</Container>
-		<Container x={1120} y={MID} scale={BTN}>
+		<Container x={1128} y={MID} scale={BTN}>
 			{@render props.buttonTurbo({ anchor: 0.5 })}
 		</Container>
 
-		<!-- right wing: − bet + · win (the win plaque used to float above the spin
-		     button and covered the bottom row once the board sat on the screen;
-		     sound stays in the menu column) -->
-		<FsHide x={1214} y={MID} scale={BTN}>
+		<!-- right wing: − bet + · win -->
+		<FsHide x={1220} y={MID} scale={BTN}>
 			{@render props.buttonDecrease({ anchor: 0.5 })}
 		</FsHide>
-		<Container x={1380} y={LABEL_Y} scale={LABEL}>
-			{@render props.amountBet({ stacked: true })}
-		</Container>
-		<FsHide x={1546} y={MID} scale={BTN}>
+		<Readout kind="bet" x={1376} y={TY} width={220} labelSize={CAP} valueSize={VAL} />
+		<FsHide x={1532} y={MID} scale={BTN}>
 			{@render props.buttonIncrease({ anchor: 0.5 })}
 		</FsHide>
-		<Container x={1716} y={LABEL_Y} scale={LABEL}>
-			{@render props.amountWin({ stacked: true })}
-		</Container>
+		<Readout kind="win" x={1716} y={TY} width={262} labelSize={CAP} valueSize={VAL} />
 	</Container>
 </MainContainer>
 
@@ -105,7 +106,7 @@
 	/>
 
 	<MainContainer standard alignVertical="bottom">
-		<Container x={176} y={context.stateLayoutDerived.mainLayoutStandard().height - H - 18}>
+		<Container x={168} y={context.stateLayoutDerived.mainLayoutStandard().height - H - 18}>
 			<Container scale={BTN} y={MID - 130 * 4}>
 				{@render props.buttonPayTable({ anchor: 0.5 })}
 			</Container>

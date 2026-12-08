@@ -11,16 +11,16 @@
 	import { Tween } from 'svelte/motion';
 	import { Rectangle as PixiRectangle } from 'pixi.js';
 	import { Container } from 'pixi-svelte';
-	import { ResponsiveText } from 'components-pixi';
 	import { stateBet, stateBetDerived, stateModal, stateUi } from 'state-shared';
-	import { numberToCurrencyString } from 'utils-shared/amount';
+	import { bookEventAmountToCurrencyString, numberToCurrencyString } from 'utils-shared/amount';
 	import { getContext } from 'components-ui-pixi/src/context';
 	import { i18nDerived } from 'components-ui-pixi/src/i18n/i18nDerived';
 
 	import MarqueeBulbs from './MarqueeBulbs.svelte';
+	import SharpText from './SharpText.svelte';
 
 	type Props = {
-		kind: 'balance' | 'bet';
+		kind: 'balance' | 'bet' | 'win';
 		/** ticket width in stage px; the height follows the art (691 x 237) */
 		width: number;
 		/** caption and value sizes in stage px */
@@ -40,10 +40,24 @@
 		balance.set(stateBet.balanceAmount);
 	});
 
+	// win: same count-up as the shared LabelWin (book amount tweened)
+	const win = new Tween(stateBet.winBookEventAmount);
+	$effect(() => {
+		win.set(stateBet.winBookEventAmount);
+	});
+
 	const label = $derived(
-		props.kind === 'balance' ? i18nDerived.balance() : stateBetDerived.activeBetMode()?.text.betAmountLabel || i18nDerived.bet(),
+		props.kind === 'balance'
+			? i18nDerived.balance()
+			: props.kind === 'win'
+				? i18nDerived.win()
+				: stateBetDerived.activeBetMode()?.text.betAmountLabel || i18nDerived.bet(),
 	);
-	const value = $derived(numberToCurrencyString(props.kind === 'balance' ? balance.current : stateBetDerived.betCost()));
+	const value = $derived(
+		props.kind === 'win'
+			? bookEventAmountToCurrencyString(win.current)
+			: numberToCurrencyString(props.kind === 'balance' ? balance.current : stateBetDerived.betCost()),
+	);
 	const tappable = $derived(props.kind === 'bet' && !playing && !stateUi.freeSpinCounterShow);
 
 	const onpress = () => {
@@ -63,7 +77,7 @@
 		fontFamily: 'Limelight, serif',
 		fontSize: props.valueSize,
 		fill: 0xffffff,
-		dropShadow: { color: 0xfff6dc, alpha: 0.35, blur: 6, distance: 0, angle: 0 },
+		stroke: { color: 0x0b0a08, width: Math.max(2, props.valueSize * 0.08) },
 	});
 </script>
 
@@ -77,9 +91,9 @@
 >
 	<MarqueeBulbs item="ticket" width={props.width} mode={playing ? 'spin' : 'off'} {seed} />
 	<Container y={-H / 2 - props.labelSize * 0.15}>
-		<ResponsiveText anchor={{ x: 0.5, y: 1 }} text={label} style={captionStyle} maxWidth={props.width * 1.05} />
+		<SharpText anchor={{ x: 0.5, y: 1 }} text={label} style={captionStyle} maxWidth={props.width * 1.05} />
 	</Container>
 	<Container y={H * 0.02}>
-		<ResponsiveText anchor={0.5} text={value} style={valueStyle} maxWidth={props.width * 0.8} />
+		<SharpText anchor={0.5} text={value} style={valueStyle} maxWidth={props.width * 0.8} />
 	</Container>
 </Container>

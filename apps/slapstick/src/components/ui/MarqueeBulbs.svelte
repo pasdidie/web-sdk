@@ -39,6 +39,8 @@
 		set?: 'ui' | 'win';
 		// sizing: width (default) or an explicit height for tall pieces
 		height?: number;
+		// another sprite drawn as the base art (same size and bulb layout), e.g. the lit BUY BONUS face
+		baseKey?: string;
 	};
 	const props: Props = $props();
 	const app = getContextApp();
@@ -141,7 +143,7 @@
 	<BaseSprite texture={halo} anchor={0.5} width={W * 2.1} height={H * 2.1} alpha={Math.min(1, glow * 1.4)} visible={glow > 0.01 && props.set !== 'win'} blendMode="add" eventMode="none" />
 	<Container x={-W / 2} y={-H / 2}>
 		{#if props.base !== false}
-			<Sprite key={`${prefix}_${props.item}`} x={0} y={0} width={W} height={H} tint={props.tint ?? 0xffffff} />
+			<Sprite key={props.baseKey ?? `${prefix}_${props.item}`} x={0} y={0} width={W} height={H} tint={props.tint ?? 0xffffff} />
 		{/if}
 		{#each textures as tex, i (i)}
 			{@const b = bulbs[i]}

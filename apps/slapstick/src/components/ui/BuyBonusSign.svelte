@@ -11,6 +11,7 @@
 	 * spins left in lights (bulbs on a fast chase, a pulse on every new spin),
 	 * then flips back to BUY BONUS when the round ends.
 	 */
+	import { onMount } from 'svelte';
 	import { Container, Text } from 'pixi-svelte';
 	import { Button, type ButtonProps } from 'components-pixi';
 	import { stateModal, stateBet, stateBetDerived, stateUi, stateI18nDerived } from 'state-shared';
@@ -22,6 +23,8 @@
 	import { metalTextStyle } from 'components-ui-pixi/src/metalTextStyle';
 
 	import MarqueeBulbs, { type BulbMode } from './MarqueeBulbs.svelte';
+	import SharpText from './SharpText.svelte';
+	import { prefersReducedMotion } from '../../game/animationConfig';
 
 	const props: Partial<Omit<ButtonProps, 'children'>> = $props();
 	const { stateXstateDerived, eventEmitter } = getContext();
@@ -47,6 +50,25 @@
 		lastSpin = n;
 	});
 	const active = $derived(stateBetDerived.activeBetMode()?.type === 'activate');
+	// pass G2 (judge round 3: "BUY BONUS looks disabled", grey on black): while
+	// it can be pressed, the sign's face is a lit ivory lightbox (the same
+	// painting, face lit: tools/assets/build_buybonus_lit.py) with dark ink
+	// lettering, and it breathes gently. Back to the black face while a round
+	// plays (really disabled) and for the free-spins counter face.
+	const lit = $derived(!disabled && !showFs);
+	let t = $state(0);
+	const still = prefersReducedMotion();
+	onMount(() => {
+		let last = performance.now();
+		let frame = requestAnimationFrame(function tick(now) {
+			t += Math.min(0.05, (now - last) / 1000);
+			last = now;
+			frame = requestAnimationFrame(tick);
+		});
+		return () => cancelAnimationFrame(frame);
+	});
+	const breathe = $derived(lit && !still ? 1 + 0.025 * Math.sin(t * 2.6) : 1);
+	const ink = { fontFamily: 'Limelight, serif', fill: 0x17130e, stroke: { color: 0xfff8e6, width: 1 } };
 
 	const onpress = () => {
 		eventEmitter.broadcast({ type: 'soundPressGeneral' });
@@ -68,8 +90,8 @@
      menu button next to it, so ≡ opened the bonus screen (judge round 2) -->
 <Button {...props} {sizes} {disabled} {onpress} hitArea={new PixiRectangle(0, 0, W, H)}>
 	{#snippet children({ center, hovered, pressed })}
-		<Container {...center} y={center.y + (pressed ? 2 : 0)} scale={{ x: (pressed ? 0.96 : hovered && !disabled ? 1.04 : 1) * (1 + pulse.current * 0.06), y: (pressed ? 0.96 : hovered && !disabled ? 1.04 : 1) * flipScale * (1 + pulse.current * 0.06) }}>
-			<MarqueeBulbs item="buyBonus" width={W * 1.06} mode={modeFor(hovered, pressed)} seed={0.55} tint={disabled && !showFs ? 0x9a9a9a : 0xffffff} />
+		<Container {...center} y={center.y + (pressed ? 2 : 0)} scale={{ x: (pressed ? 0.96 : hovered && !disabled ? 1.04 : 1) * (1 + pulse.current * 0.06) * breathe, y: (pressed ? 0.96 : hovered && !disabled ? 1.04 : 1) * flipScale * (1 + pulse.current * 0.06) * breathe }}>
+			<MarqueeBulbs item="buyBonus" width={W * 1.06} mode={modeFor(hovered, pressed)} seed={0.55} tint={disabled && !showFs ? 0x9a9a9a : 0xffffff} baseKey={lit ? 'ui5_buyBonusLit' : undefined} />
 			{#if showFs}
 				<Text anchor={0.5} y={-17} text={stateI18nDerived.translate('FREE SPINS')} style={{ align: 'center', ...metalTextStyle(19, { fontWeight: '600' }), letterSpacing: 3 }} />
 				<Text
@@ -80,27 +102,30 @@
 				/>
 			{:else if active}
 				<!-- judge round 2: "DISABLE" did not say what it turns off -->
-				<Text
+				<SharpText
 					anchor={0.5}
 					y={-13}
 					alpha={disabled ? 0.55 : 1}
 					text={stateI18nDerived.translate('DOUBLE CHANCE ON')}
-					style={{ align: 'center', ...metalTextStyle(19, { fontWeight: '600' }), fill: 0xffffff, letterSpacing: 1 }}
+					style={lit ? { ...ink, fontSize: 22, letterSpacing: 1 } : { align: 'center', ...metalTextStyle(19, { fontWeight: '600' }), fill: 0xffffff, letterSpacing: 1 }}
+					maxWidth={W * 0.84}
 				/>
-				<Text
+				<SharpText
 					anchor={0.5}
 					y={17}
 					alpha={disabled ? 0.55 : 0.9}
 					text={stateI18nDerived.translate('TAP TO TURN OFF')}
-					style={{ align: 'center', ...metalTextStyle(16, { fontWeight: '600' }), fill: 0xe8e2d2, letterSpacing: 2 }}
+					style={lit ? { ...ink, fontSize: 17, fill: 0x3a3226, letterSpacing: 2 } : { align: 'center', ...metalTextStyle(16, { fontWeight: '600' }), fill: 0xe8e2d2, letterSpacing: 2 }}
+					maxWidth={W * 0.84}
 				/>
 			{:else}
-				<Text
+				<SharpText
 					anchor={0.5}
-					y={0}
+					y={1}
 					alpha={disabled ? 0.55 : 1}
 					text={i18nDerived.buyBonus()}
-					style={{ align: 'center', ...metalTextStyle(32, { fontWeight: '600' }), fill: 0xffffff, letterSpacing: 3, dropShadow: { color: 0xfff6dc, alpha: 0.55, blur: 8, distance: 0, angle: 0 } }}
+					style={lit ? { ...ink, fontSize: 36, letterSpacing: 2 } : { align: 'center', ...metalTextStyle(32, { fontWeight: '600' }), fill: 0xffffff, letterSpacing: 3 }}
+					maxWidth={W * 0.82}
 				/>
 			{/if}
 		</Container>

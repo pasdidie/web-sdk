@@ -196,7 +196,9 @@
 		crank: { ...IDLE, head: 'sly', lean: -0.14, hatTilt: -0.22 },
 		// "will it land?": leans toward the board, worried, a fist at the chin;
 		// a knee tremble grows the longer it lasts (antT in the frame loop)
-		anticipation: { ...IDLE, head: 'worried', lean: -0.13, armCrank: 0.2, elbowCrank: -2.6, armUmbrella: -0.1, elbowUmbrella: 0.35, hatTilt: -0.2 },
+		// pass G2 (judge round 3: "no worry on anticipation"): a much bigger lean
+		// toward the deciding reel, the umbrella clutched to the chest
+		anticipation: { ...IDLE, head: 'worried', lean: -0.26, armCrank: 0.2, elbowCrank: -2.6, armUmbrella: 0.45, elbowUmbrella: -1.9, hatTilt: -0.34 },
 		winSmall: { ...IDLE, head: 'sly', holdMs: TIP_TOTAL * 1000 },
 		// "ta-da": the umbrella hand presents the screen, the other on the hip
 		winMedium: { ...IDLE, head: 'sly', lean: -0.04, armCrank: 1.25, elbowCrank: 0.45, armUmbrella: -0.55, elbowUmbrella: 1.7, holdMs: 1600 },
@@ -224,8 +226,26 @@
 	// shoulder like a parasol (his base stance for the whole round)
 	// pass E: the open parasol was held out past the screen's left edge at every
 	// size: in free spins he stands jauntier instead (hand on the hip, hat cocked)
-	const IDLE_FS: Pose = { ...IDLE, head: 'sly', armCrank: 0.35, elbowCrank: -1.2, hatTilt: -0.28, lean: -0.05 };
+	// pass G2 (judge round 3: "Pip keeps the same look and poses in free
+	// spins"): the gala stance. The furled umbrella becomes a dandy's cane, arm
+	// out and planted on the boards a step to the side, hat cocked low over one
+	// eye, the other fist on the hip, chin up and a knowing look.
+	const IDLE_FS: Pose = { ...IDLE, head: 'sly', armCrank: 0.35, elbowCrank: -1.2, armUmbrella: -0.42, elbowUmbrella: 0.32, hatTilt: -0.38, lean: -0.07 };
 	const idlePose = () => (context.stateGame.gameType === 'freegame' ? IDLE_FS : IDLE);
+	// pass G2 (judge round 3: in Premiere / max rounds 4-5 big wins in a row
+	// showed Pip in the same arms-up pose): each big win picks the next of three
+	// celebrations (the tier hops, umbrella spin and hat toss still layer on top)
+	const CELEBRATIONS: Pose[] = [
+		// "bravo!": both arms up, umbrella popped open overhead
+		POSES.winBig,
+		// "hats off!": the hat raised high in one hand, the furled umbrella
+		// flung out like a baton, leaning back with a laugh
+		{ ...POSES.winBig, head: 'ecstatic', lean: 0.1, armCrank: 2.75, elbowCrank: 0.5, armUmbrella: -1.45, elbowUmbrella: -0.15, hatLift: 0, hatTilt: 0.25, umbrellaOpen: false },
+		// "look at that!": bent toward the board, both hands thrown at the
+		// screen, umbrella open behind like a fan
+		{ ...POSES.winBig, head: 'surprised', lean: -0.2, armCrank: 1.7, elbowCrank: -0.05, armUmbrella: -2.15, elbowUmbrella: 0.55, hatTilt: -0.32, umbrellaOpen: true },
+	];
+	let celebrateIx = 0;
 	const THROW_RELEASE_MS = 380;
 	// the throwing (camera-side) arm swings down toward the screen
 	const FOLLOW_THROUGH: Pose = { ...IDLE, head: 'ecstatic', armCrank: 1.35, elbowCrank: 0.2, lean: -0.12, armUmbrella: -0.4, hatTilt: -0.3, umbrellaOpen: false, holdMs: 900 };
@@ -276,7 +296,14 @@
 	};
 
 	const setMood = (next: PipMood) => {
-		const pose = next === 'idle' ? idlePose() : POSES[next];
+		const pose =
+			next === 'idle'
+				? idlePose()
+				: next === 'winBig'
+					? mood === 'winBig'
+						? CELEBRATIONS[(celebrateIx + CELEBRATIONS.length - 1) % CELEBRATIONS.length]
+						: CELEBRATIONS[celebrateIx++ % CELEBRATIONS.length]
+					: POSES[next];
 		if (mood === 'asleep' && next !== 'asleep') wake();
 		if (next !== 'idle' && next !== 'asleep') lastActivity = time;
 		if (next !== 'winBig') bigTier = 0;
@@ -514,10 +541,26 @@
 			// "psst, you": leans out toward the player with a sly look
 			() => quick({ head: 'sly', lean: 0.16, armCrank: 0.6, elbowCrank: -1.8, armUmbrella: -0.2, elbowUmbrella: 0.3, hatTilt: 0.3 }, 1500),
 		];
-		let i = Math.floor(Math.random() * acts.length);
-		if (i === lastAct) i = (i + 1) % acts.length;
+		// pass G2: the gala theatre has its own repertoire (cane and hat)
+		const fsActs = [
+			// "gala night!": the cane twirled up, presented to the board
+			() => quick({ head: 'ecstatic', lean: -0.08, armUmbrella: -1.9, elbowUmbrella: -0.2, armCrank: 0.35, elbowCrank: -1.2, hatTilt: -0.4 }, 1400),
+			// a dandy's hat tip, cane still planted
+			() => setMood('winSmall'),
+			// leans on the cane, legs crossed attitude, a wink to the house
+			() => quick({ head: 'sly', lean: 0.12, armUmbrella: -0.15, elbowUmbrella: 0.1, armCrank: 0.5, elbowCrank: -1.6, hatTilt: 0.32 }, 1600),
+			// two-step with the cane: hop, hop, the cane kicks out
+			() => {
+				if (!quick({ head: 'ecstatic', lean: 0.04, armUmbrella: -1.2, elbowUmbrella: -0.4, armCrank: 0.9, elbowCrank: 1.1, hatTilt: -0.3 }, 1200)) return;
+				hop(34);
+				hop(28, 400);
+			},
+		];
+		const list = context.stateGame.gameType === 'freegame' ? fsActs : acts;
+		let i = Math.floor(Math.random() * list.length);
+		if (i === lastAct) i = (i + 1) % list.length;
 		lastAct = i;
-		acts[i]();
+		list[i]();
 	};
 	// bet changed by the player: a nod up, a wince down
 	let lastBet: number | undefined;
@@ -697,13 +740,15 @@
 	const hopBig = $derived(Math.abs(Math.sin(time * hopRate)));
 	const hopMed = $derived(Math.max(0, Math.sin(time * 6)));
 	const wCalm = $derived(Math.max(0, 1 - wBig - wMed));
+	// idle arm drift weight: calm, awake, not cranking, not tipping the hat
+	const drift = $derived(still ? 0 : wCalm * (1 - wSleep) * (1 - wCrank) * (1 - wShrug));
 	// asleep: slow deep breaths (chest rises, hat bobs) instead of the idle sway
 	const sleepBreath = $derived(Math.sin(time * 1.25) * wSleep);
 	const bob = $derived(
 		-hopBig * (45 + Math.max(0, bigTier - 1) * 9) * wBig - hopMed * 30 * wMed + (Math.sin(time * 2.1) * 9 + Math.sin(crankAngle) * 10 * wCrank) * wCalm * (1 - wSleep) + sleepBreath * 7 + jolt.current,
 	);
 	// anticipation: a knee tremble that grows over ~1.5 s (reads at 390 px)
-	const tremble = $derived(mood === 'anticipation' && !still ? Math.sin(time * 41) * 0.022 * Math.min(1, antT / 1.5) : 0);
+	const tremble = $derived(mood === 'anticipation' && !still ? Math.sin(time * 41) * 0.032 * Math.min(1, antT / 1.2) : 0);
 	// Squash on each landing of a hop (bob back near 0), stretch at take-off.
 	const squashOf = (phase: number) => Math.max(0, 0.25 - phase) * 0.32 - phase * 0.03;
 	const squashRaw = $derived(squashOf(hopBig) * wBig + squashOf(hopMed) * wMed);
@@ -816,7 +861,9 @@
 	});
 
 	const armLAbs = $derived.by(() => {
-		let a = fromPose({ a1: armCrank.current, a2: elbowCrank.current }, REST_L);
+		// pass G2 (judge round 3: "immobile between idle bits"): a slow, never
+		// repeating drift of both arms while calm (fades out in every action)
+		let a = fromPose({ a1: armCrank.current + drift * (Math.sin(time * 0.83) * 0.07 + Math.sin(time * 0.29) * 0.04), a2: elbowCrank.current + drift * Math.sin(time * 0.61 + 0.4) * 0.09 }, REST_L);
 		const cranking = wCrank > 0.001 && (props.showCamera ?? true);
 		if (cranking) {
 			// in body space the hand direction must cancel the body rotation
@@ -833,7 +880,7 @@
 		}
 		return a;
 	});
-	const armRAbs = $derived(fromPose({ a1: armUmbrella.current, a2: elbowUmbrella.current }, REST_R));
+	const armRAbs = $derived(fromPose({ a1: armUmbrella.current + drift * (Math.sin(time * 0.71 + 1.3) * 0.06 + Math.sin(time * 0.23) * 0.03), a2: elbowUmbrella.current + drift * Math.sin(time * 0.53 + 2.1) * 0.08 }, REST_R));
 	const meshL = $derived(toMesh(armLAbs, REST_L));
 	const meshR = $derived(toMesh(armRAbs, REST_R));
 	// head swap: a small nod masks the cross-fade

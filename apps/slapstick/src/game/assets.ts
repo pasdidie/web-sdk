@@ -176,6 +176,8 @@ export default {
 	ui5_settings: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v5/settings.png', import.meta.url).href },
 	ui5_blank: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v5/blank.png', import.meta.url).href },
 	ui5_buyBonus: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v5/buyBonus.png', import.meta.url).href },
+	// pass G2: the same sign with its face lit ivory (tools/assets/build_buybonus_lit.py)
+	ui5_buyBonusLit: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v5/buyBonus_lit.png', import.meta.url).href },
 	ui5_ticket: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v5/ticket.png', import.meta.url).href },
 	ui5_spinRing: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v5/spinRing.png', import.meta.url).href },
 	ui5_spinReel: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v5/spinReel.png', import.meta.url).href },

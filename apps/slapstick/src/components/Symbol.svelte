@@ -84,12 +84,15 @@
 	<!-- a x1 plaque says nothing: those Wilds keep their WILD ribbon -->
 	<!-- small plaque on the hat's brim; badge_mult.png is a square canvas
 	     whose plaque fills ~64% x 35% of it -->
+	<!-- pass G2 (judge round 3: the x2/x3/x5 plaques read ~10 px at 920x520):
+	     plaque and figure 1.4x, dark outline; a plain "x" (Limelight's small
+	     multiplication sign read as a dash) -->
 	<NumberPopSprite x={props.x} y={(props.y ?? 0) + SYMBOL_SIZE * 0.3}>
-		<Sprite anchor={0.5} key="badge_mult" width={SYMBOL_SIZE * 0.9} height={SYMBOL_SIZE * 0.9} />
+		<Sprite anchor={0.5} key="badge_mult" width={SYMBOL_SIZE * 1.26} height={SYMBOL_SIZE * 1.26} />
 		<Text
 			anchor={0.5}
-			text={`×${props.rawSymbol.multiplier}`}
-			style={{ fontFamily: 'Limelight', fontSize: SYMBOL_SIZE * 0.2, fill: 0xf2eee4 }}
+			text={`x${props.rawSymbol.multiplier}`}
+			style={{ fontFamily: 'Limelight', fontSize: SYMBOL_SIZE * 0.3, fill: 0xffffff, stroke: { color: 0x0b0a08, width: 4 } }}
 		/>
 	</NumberPopSprite>
 {/if}

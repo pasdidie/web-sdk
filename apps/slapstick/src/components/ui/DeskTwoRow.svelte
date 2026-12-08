@@ -47,12 +47,10 @@
 	     screen on phones and the buttons sit on the plain channel -->
 	<UiConsole x={X(-80)} y={yA - 105 * props.K} width={1240 * props.K} height={210 * props.K} />
 	<ConsoleMarquee x={X(60)} y={yA - 98 * props.K} width={960 * props.K} gap={26 * props.K} r={3.4 * props.K} />
-	<UiConsole x={X(-80)} y={yB - 95 * props.K} width={1240 * props.K} height={190 * props.K} />
+	<UiConsole x={X(-80)} y={yB - 95 * props.K} width={1240 * props.K} height={225 * props.K} />
 
 	<!-- the win, on its plaque above the desk -->
-	<Container x={X(540)} y={H - 640 * props.K} scale={0.8 * props.K}>
-		{@render props.ui.amountWin({ stacked: true })}
-	</Container>
+	<Readout kind="win" x={X(540)} y={H - 600 * props.K} width={340 * props.K} labelSize={40 * props.K} valueSize={56 * props.K} />
 
 	<!-- row A: menu · autoplay · SPIN · turbo · sound -->
 	<Container x={X(110)} y={yA} scale={BTN}>
@@ -75,15 +73,15 @@
 	     judge round 2: the stacked tickets read ~8 px on a 390 px phone. Now the
 	     caption sits on the console above each window and the value alone fills
 	     it, in white: ~14 px captions and ~17 px values at 390 (Readout.svelte) -->
-	<Container x={X(150)} y={yB + 20 * props.K} scale={1.12 * props.K}>
+	<Container x={X(150)} y={yB + 48 * props.K} scale={1.12 * props.K}>
 		<BuyBonusSign anchor={0.5} />
 	</Container>
-	<Readout kind="balance" x={X(458)} y={yB + 20 * props.K} width={320 * props.K} labelSize={40 * props.K} valueSize={48 * props.K} />
-	<FsHide x={X(680)} y={yB + 20 * props.K} scale={BTN * 0.85}>
+	<Readout kind="balance" x={X(458)} y={yB + 48 * props.K} width={320 * props.K} labelSize={40 * props.K} valueSize={54 * props.K} />
+	<FsHide x={X(680)} y={yB + 48 * props.K} scale={BTN * 0.85}>
 		{@render props.ui.buttonDecrease({ anchor: 0.5 })}
 	</FsHide>
-	<Readout kind="bet" x={X(852)} y={yB + 20 * props.K} width={236 * props.K} labelSize={40 * props.K} valueSize={48 * props.K} />
-	<FsHide x={X(1022)} y={yB + 20 * props.K} scale={BTN * 0.85}>
+	<Readout kind="bet" x={X(852)} y={yB + 48 * props.K} width={236 * props.K} labelSize={40 * props.K} valueSize={54 * props.K} />
+	<FsHide x={X(1022)} y={yB + 48 * props.K} scale={BTN * 0.85}>
 		{@render props.ui.buttonIncrease({ anchor: 0.5 })}
 	</FsHide>
 </MainContainer>
