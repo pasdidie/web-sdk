@@ -191,7 +191,7 @@
 		crank: { ...IDLE, lean: -0.08 },
 		// "will it land?": leans toward the board, worried, a fist at the chin;
 		// a knee tremble grows the longer it lasts (antT in the frame loop)
-		anticipation: { ...IDLE, head: 'worried', lean: -0.13, armCrank: 0.55, elbowCrank: 1.9, armUmbrella: -0.1, elbowUmbrella: 0.35, hatTilt: -0.2 },
+		anticipation: { ...IDLE, head: 'worried', lean: -0.13, armCrank: 0.2, elbowCrank: -2.6, armUmbrella: -0.1, elbowUmbrella: 0.35, hatTilt: -0.2 },
 		winSmall: { ...IDLE, head: 'sly', holdMs: TIP_TOTAL * 1000 },
 		// "ta-da": the umbrella hand presents the screen, the other on the hip
 		winMedium: { ...IDLE, head: 'sly', lean: -0.04, armCrank: 1.25, elbowCrank: 0.45, armUmbrella: -0.55, elbowUmbrella: 1.7, holdMs: 1600 },
@@ -208,9 +208,9 @@
 		// (armCrank is re-aimed per line row in pointAt), umbrella hand on the hip
 		point: { ...IDLE, head: 'sly', lean: -0.07, armCrank: 1.55, elbowCrank: 0.08, armUmbrella: -0.5, elbowUmbrella: 1.75, hatTilt: -0.18 },
 		// Silver Reels: "come on, one more...": leaning in, hand at the chin
-		watch: { ...IDLE, head: 'surprised', lean: -0.12, armCrank: 0.5, elbowCrank: 2.1, armUmbrella: -0.12, elbowUmbrella: 0.25, hatTilt: -0.15 },
+		watch: { ...IDLE, head: 'surprised', lean: -0.12, armCrank: 0.12, elbowCrank: -2.75, armUmbrella: -0.12, elbowUmbrella: 0.25, hatTilt: -0.15 },
 		// dozing on his feet: chin down, hat slid over the eyes, arms limp
-		asleep: { ...IDLE, head: 'neutral', lean: 0.05, armCrank: 0.02, elbowCrank: 0.05, armUmbrella: -0.02, elbowUmbrella: 0.05, hatLift: -30, hatTilt: 0.12 },
+		asleep: { ...IDLE, head: 'neutral', lean: 0.05, armCrank: 0.02, elbowCrank: 0.05, armUmbrella: -0.02, elbowUmbrella: 0.05, hatLift: -58, hatTilt: 0.12 },
 	};
 	// free spins: Pip is dressed for the gala, the open umbrella rests on his
 	// shoulder like a parasol (his base stance for the whole round)
@@ -653,7 +653,7 @@
 	// whole-body rotation (pose lean + sway + a little of the pointer look)
 	const bodyRot = $derived(lean.current + sway + look * 0.3 * (1 - wSleep) + weight.current * 0.012 + tremble + sleepBreath * 0.012);
 	// asleep: the chin drops onto the chest and lifts a little on each breath
-	const headTilt = $derived(Math.sin(time * 0.9) * 0.04 * (1 - wSleep) + 0.12 * wShrug + look * (1 - wSleep) + wSleep * (0.2 + sleepBreath * 0.05) - tremble * 1.5);
+	const headTilt = $derived(Math.sin(time * 0.9) * 0.04 * (1 - wSleep) + 0.12 * wShrug + look * (1 - wSleep) + wSleep * (0.28 + sleepBreath * 0.05) - tremble * 1.5);
 	const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 	// Hat tip timeline: reach (hand travels to the brim), lift and put back
 	// (hat and hand move together), release (hand goes back to its pose).

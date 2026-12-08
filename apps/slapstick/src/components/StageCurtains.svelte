@@ -27,7 +27,8 @@
 	const context = getContext();
 	const canvas = $derived(context.stateLayoutDerived.canvasSizes());
 	const portrait = $derived(context.stateLayoutDerived.layoutType() === 'portrait');
-	const showBase = $derived(context.stateGame.gameType === 'basegame');
+	// portrait keeps its own theatre (and drapes) in the free spins too
+	const showBase = $derived(context.stateGame.gameType === 'basegame' || portrait);
 	// plain container + own fade: FadeContainer re-parents late, which put the
 	// drapes on top of Pip and the marquee (pixi-svelte: insertion order = draw order)
 	const fade = new Tween(1, { duration: 1000 });

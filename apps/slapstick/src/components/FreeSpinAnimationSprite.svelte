@@ -6,8 +6,7 @@
 	 * import swap. banner_frame.png stands in for a dedicated panel asset.
 	 */
 	import type { Snippet } from 'svelte';
-	import { Tween } from 'svelte/motion';
-	import { backOut } from 'svelte/easing';
+	import { onMount } from 'svelte';
 	import { anchorToPivot, Container, Sprite, type Sizes } from 'pixi-svelte';
 	import { MainContainer } from 'components-layout';
 
@@ -33,10 +32,33 @@
 	const PANEL_SIZES = { width: BACKGROUND_WIDTH, height: BACKGROUND_WIDTH };
 	const INTERTITLE_RATIO = 1376 / 768;
 
-	const scale = new Tween(0, { easing: backOut, duration: cfg.introDurationMs });
-
-	$effect(() => {
-		scale.set(1, prefersReducedMotion() ? { duration: 0 } : undefined);
+	// anim pass B: the intertitle board is lowered on its (off-screen) ropes
+	// from the flies, lands with a little bounce and swings to rest, instead of
+	// scaling up from nothing
+	const still = prefersReducedMotion();
+	let drop = $state(still ? 0 : -1); // 0 = rest, -1 = one panel height above the top
+	let swing = $state(still ? 0 : 0.18);
+	onMount(() => {
+		if (still) return;
+		let vel = 0;
+		let rv = 0;
+		let last = performance.now();
+		let raf = requestAnimationFrame(function tick(now) {
+			const dt = Math.min(0.05, (now - last) / 1000);
+			last = now;
+			const k = 150;
+			const acc = k * (0 - drop) - 2 * 0.5 * Math.sqrt(k) * vel;
+			vel += acc * dt;
+			drop += vel * dt;
+			rv += (-55 * swing - 2.4 * rv - acc * 0.004) * dt;
+			swing += rv * dt;
+			if (Math.abs(drop) + Math.abs(vel) + Math.abs(swing) + Math.abs(rv) > 0.0005) raf = requestAnimationFrame(tick);
+			else {
+				drop = 0;
+				swing = 0;
+			}
+		});
+		return () => cancelAnimationFrame(raf);
 	});
 </script>
 
@@ -46,7 +68,8 @@
 		y={context.stateGameDerived.boardLayout().y}
 		pivot={anchorToPivot({ anchor: 0.5, sizes: BACKGROUND_SIZES })}
 	>
-		<Container x={PANEL_SIZES.width * 0.5} y={PANEL_SIZES.height * 0.4} scale={scale.current}>
+		<Container x={PANEL_SIZES.width * 0.5} y={PANEL_SIZES.height * (0.4 + drop * 1.6) - PANEL_SIZES.height * 0.5} rotation={swing}>
+			<Container y={PANEL_SIZES.height * 0.5}>
 			<Sprite
 				anchor={0.5}
 				key="banner_frame"
@@ -54,6 +77,7 @@
 				height={(PANEL_SIZES.width * 0.9) / INTERTITLE_RATIO}
 			/>
 			{@render props.children({ sizes: BACKGROUND_SIZES })}
+			</Container>
 		</Container>
 	</Container>
 </MainContainer>

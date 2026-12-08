@@ -5,6 +5,9 @@
 		countdown?: boolean;
 		onClosed?: () => void | Promise<void>;
 	};
+	// true while the main curtain is travelling or shut: stage furniture that
+	// stands in front of it (the max-win plaque) steps away meanwhile
+	export const curtainState = $state({ active: false });
 </script>
 
 <script lang="ts">
@@ -195,7 +198,12 @@
 		}
 		if (txtBig.text !== line1) txtBig.text = line1;
 		if (txtSub.text !== line2) txtSub.text = line2;
-		txtBig.scale.set(digitPop);
+		// fit inside the card's black field whatever the language / width
+		const room = cw * 0.84;
+		const fitBig = txtBig.width / Math.max(0.001, txtBig.scale.x) > room ? room / (txtBig.width / txtBig.scale.x) : 1;
+		const fitSub = txtSub.width / Math.max(0.001, txtSub.scale.x) > room ? room / (txtSub.width / txtSub.scale.x) : 1;
+		txtBig.scale.set(digitPop * fitBig);
+		txtSub.scale.set(fitSub);
 		txtBig.y = !digit && line2 ? -ch * 0.1 : 0;
 		txtSub.y = ch * 0.17;
 		txtSub.visible = !digit && !!line2;
@@ -256,6 +264,7 @@
 		const title = call.title ?? '';
 		// 1. close: the halves travel to the centre, the hem swings in after
 		sfx('sfx_slide_down');
+		curtainState.active = true;
 		moveRod(1, still ? 1 : 900);
 		await wait(still ? 0 : 950);
 		context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
@@ -288,6 +297,7 @@
 		moveRod(0, still ? 1 : 1100);
 		await wait(still ? 0 : 1150);
 		cardAlpha = 0;
+		curtainState.active = false;
 		props.onfinish();
 	};
 	$effect(() => {

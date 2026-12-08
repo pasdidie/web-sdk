@@ -116,7 +116,8 @@ const FRAME_OPENING_H = BOARD_SIZES.height * 1.08;
 const boardLayout = () => {
 	const portrait = stateLayoutDerived.layoutType() === 'portrait';
 	const free = stateGame.gameType === 'freegame';
-	const usePortraitArt = portrait && !free;
+	// portrait free spins stay on the portrait theatre (BackgroundSprite)
+	const usePortraitArt = portrait;
 	const box = usePortraitArt ? PORTRAIT_BASE.frameBox : STAGES[free ? 'freegame' : 'basegame'].frameBox;
 	const bg = usePortraitArt ? PORTRAIT_BASE.bg : undefined;
 	const a = artToMain(box.x0, box.y0, bg);

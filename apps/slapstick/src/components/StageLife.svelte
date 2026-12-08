@@ -71,7 +71,9 @@
 		winHide: () => (exciteTarget = 0),
 	});
 
-	const gala = $derived(props.theatre === 'free');
+	// gala lighting: the free-spins theatre, and the portrait theatre during the
+	// free spins (portrait keeps its own composed painting, lit for the gala)
+	const gala = $derived(props.theatre === 'free' || (props.theatre === 'portrait' && context.stateGame.gameType === 'freegame'));
 	let time = $state(0);
 	let level = $state<number[]>([]);
 

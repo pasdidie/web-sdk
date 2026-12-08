@@ -66,13 +66,16 @@
 
 <!-- textures arrive with the main bundle: no sprite before that (no console noise) -->
 {#if context.stateApp.loaded}
-	<FadeContainer show={showBase} duration={SECOND} zIndex={-2}>
+	<!-- portrait: the composed portrait theatre stays up for the free spins too
+	     (lit for the gala by StageLife); the landscape gala painting cropped to a
+	     phone left a hard seam and an empty white screen -->
+	<FadeContainer show={showBase || portrait} duration={SECOND} zIndex={-2}>
 		{#key baseName}
 			{@render theatre(baseName, baseRect, portrait ? 'portrait' : 'base')}
 		{/key}
 	</FadeContainer>
 
-	<FadeContainer show={showFree} duration={SECOND} zIndex={-1}>
+	<FadeContainer show={showFree && !portrait} duration={SECOND} zIndex={-1}>
 		{@render theatre('bg_free', freeRect, 'free')}
 	</FadeContainer>
 {/if}
