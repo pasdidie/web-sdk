@@ -86,9 +86,9 @@
 		texture={glowTexture}
 		anchor={{ x: 0.5, y: 0 }}
 		y={-HEIGHT * 0.5 - SYMBOL_SIZE * 0.35}
-		width={REEL_PITCH * (0.7 + Math.min(1, time / 0.8) * 0.45)}
+		width={REEL_PITCH * (0.95 + Math.min(1, time / 0.8) * 0.6)}
 		height={HEIGHT * 1.25}
-		alpha={0.35 + breath * 0.2}
+		alpha={0.45 + breath * 0.22}
 		blendMode="add"
 	/>
 	<BaseSprite

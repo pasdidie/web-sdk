@@ -145,6 +145,9 @@
 		surprised: 'pip3_head_surprised',
 		ecstatic: 'pip3_head_ecstatic',
 		worried: 'pip3_head_worried',
+		// pass F2: closed eyes (from the ecstatic edit) over the calm mouth
+		// (tools/assets/build_pip_sleep_head.py)
+		asleep: 'pip3_head_asleep',
 	} as const;
 	type HeadKey = keyof typeof HEADS;
 
@@ -211,8 +214,11 @@
 		point: { ...IDLE, head: 'sly', lean: -0.07, armCrank: 1.55, elbowCrank: 0.08, armUmbrella: -0.5, elbowUmbrella: 1.75, hatTilt: -0.18 },
 		// Silver Reels: "come on, one more...": leaning in, hand at the chin
 		watch: { ...IDLE, head: 'surprised', lean: -0.12, armCrank: 0.12, elbowCrank: -2.75, armUmbrella: -0.12, elbowUmbrella: 0.25, hatTilt: -0.15 },
-		// dozing on his feet: chin down, hat slid over the eyes, arms limp
-		asleep: { ...IDLE, head: 'neutral', lean: 0.05, armCrank: 0.02, elbowCrank: 0.05, armUmbrella: -0.02, elbowUmbrella: 0.05, hatLift: -58, hatTilt: 0.12 },
+		// dozing on his feet: chin down, eyes shut, the hat slid forward and
+		// tipped onto one side (pass F2, judge: "asleep he looks faceless": the
+		// brim used to cover the whole face, now the closed eyes and the
+		// moustache stay readable at game size)
+		asleep: { ...IDLE, head: 'asleep', lean: 0.05, armCrank: 0.02, elbowCrank: 0.05, armUmbrella: -0.02, elbowUmbrella: 0.05, hatLift: -16, hatTilt: 0.42 },
 	};
 	// free spins: Pip is dressed for the gala, the open umbrella rests on his
 	// shoulder like a parasol (his base stance for the whole round)
@@ -716,7 +722,7 @@
 	// whole-body rotation (pose lean + sway + a little of the pointer look)
 	const bodyRot = $derived(lean.current + sway + look * 0.3 * (1 - wSleep) + weight.current * 0.012 + tremble + sleepBreath * 0.012);
 	// asleep: the chin drops onto the chest and lifts a little on each breath
-	const headTilt = $derived((Math.sin(time * 0.9) * 0.08 + Math.sin(crankAngle) * 0.06 * wCrank) * (1 - wSleep) + 0.12 * wShrug + look * (1 - wSleep) + wSleep * (0.28 + sleepBreath * 0.05) - tremble * 1.5);
+	const headTilt = $derived((Math.sin(time * 0.9) * 0.08 + Math.sin(crankAngle) * 0.06 * wCrank) * (1 - wSleep) + 0.12 * wShrug + look * (1 - wSleep) + wSleep * (0.2 + sleepBreath * 0.05) - tremble * 1.5);
 	const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 	// Hat tip timeline: reach (hand travels to the brim), lift and put back
 	// (hat and hand move together), release (hand goes back to its pose).
