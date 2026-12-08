@@ -305,12 +305,21 @@
 	context.eventEmitter.subscribeOnMount({
 		pipMood: ({ mood: next }) => setMood(next),
 		pipCheer: () => cheer(),
+		// big win screen climbing tier by tier (Win.svelte): the dance escalates
+		winTier: (e: any) => {
+			const tier = ({ big: 1, superwin: 2, mega: 3, epic: 4, max: 5 } as Record<string, number>)[e?.alias] ?? 0;
+			if (!tier) return;
+			if (mood !== 'winBig') setMood('winBig');
+			bigTier = Math.max(bigTier, tier);
+			cheer();
+		},
 		// big win tiers escalate the dance (winLevelMap aliases)
 		winUpdate: (e: any) => {
 			const tier = ({ big: 1, superwin: 2, mega: 3, epic: 4, max: 5 } as Record<string, number>)[e?.winLevelData?.alias] ?? 0;
+			// the climb itself comes from winTier; start at the first step
 			if (tier) {
 				if (mood !== 'winBig') setMood('winBig');
-				bigTier = tier;
+				bigTier = Math.max(bigTier, 1);
 			}
 		},
 	});
