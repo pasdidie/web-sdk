@@ -336,6 +336,9 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const noCheer = winLevelData?.type === 'big' && belowCost(bookEvents);
 
 		await eventEmitter.broadcastAsync({ type: 'uiHide' });
+		// the spins-left ticket must not hang over the end card
+		eventEmitter.broadcast({ type: 'freeSpinCounterHide' });
+		stateUi.freeSpinCounterShow = false;
 		eventEmitter.broadcast({ type: 'freeSpinOutroShow' });
 		eventEmitter.broadcast({ type: 'pipMood', mood: noCheer ? 'winMedium' : 'winBig' });
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_youwon_panel' });
