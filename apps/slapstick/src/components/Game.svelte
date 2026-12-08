@@ -36,6 +36,7 @@
 	import FreeSpinCounter from './FreeSpinCounter.svelte';
 	import FreeSpinOutro from './FreeSpinOutro.svelte';
 	import Transition from './Transition.svelte';
+	import { curtainState } from './TransitionCurtain.svelte';
 	import FilmOverlay from './FilmOverlay.svelte';
 	import PipPuppet from './PipPuppet.svelte';
 	import MaxWinPlaque from './MaxWinPlaque.svelte';
@@ -115,12 +116,6 @@
 		const board = context.stateGameDerived.boardLayout();
 		if (context.stateLayoutDerived.layoutType() === 'portrait') {
 			// feet on the painted floor, stage-left; no camera (no room)
-			if (context.stateGame.gameType === 'freegame') {
-				const at = artToMain(0, STAGES.freegame.floorY);
-				// same size as in the base theatre (the cropped landscape art is drawn much bigger in portrait)
-				const base = artToMain(PORTRAIT_BASE.pipX, PORTRAIT_BASE.floorY, PORTRAIT_BASE.bg);
-				return { x: context.stateLayoutDerived.mainLayout().width * 0.15, y: at.y, height: PORTRAIT_BASE.pipHeight * base.k, showCamera: false };
-			}
 			const at = artToMain(PORTRAIT_BASE.pipX, PORTRAIT_BASE.floorY, PORTRAIT_BASE.bg);
 			// downstage on the auditorium floor, below the frame, never reaching into it (guideline 25)
 			const frameBottom = board.y + ((board.height * 1.08) / 0.575) * 0.5 * board.scale * 0.834;
@@ -159,7 +154,6 @@
 		const to = { x: board.x, y: board.y };
 		const spread = board.height * board.scale * 1.75;
 		if (type === 'portrait') {
-			if (context.stateGame.gameType === 'freegame') return { marquee: null, beam: null };
 			// the lifted painting (stage.ts PORTRAIT_LIFT) puts its top above the
 			// screen: the sign hangs from the visible top edge instead
 			const top = artToMain(384, 6, PORTRAIT_BASE.bg);
@@ -235,6 +229,10 @@
 			<Anticipations />
 		</MainContainer>
 
+		<!-- scene changes: the main curtain closes over the stage, BEHIND Pip
+		     (he stands downstage and reacts), in front of the board -->
+		<Transition />
+
 		<MainContainer>
 			<!-- grounded on the painted stage: contact shadows behind the actors,
 			     and their tones matched to the painting (StageShadow, actorTone) -->
@@ -244,7 +242,7 @@
 			</Container>
 			<PieGag pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
 			<!-- desktop only (landscape puts buttons there); hidden during free spins, where the spin counter takes that corner -->
-			{#if context.stateLayoutDerived.layoutType() === 'desktop' && context.stateGame.gameType !== 'freegame'}
+			{#if context.stateLayoutDerived.layoutType() === 'desktop' && context.stateGame.gameType !== 'freegame' && !curtainState.active}
 				{@const board = context.stateGameDerived.boardLayout()}
 				<!-- stage right of the screen frame (its outer edge is ~1.03 board heights from the centre) -->
 				<MaxWinPlaque x={board.x + board.height * 1.03 * board.scale + 112} y={board.y - board.height * 0.15} width={190} />
@@ -276,7 +274,6 @@
 			<FreeSpinCounter />
 		{/if}
 		<FreeSpinOutro />
-		<Transition />
 	{/if}
 
 	<FilmOverlay />
