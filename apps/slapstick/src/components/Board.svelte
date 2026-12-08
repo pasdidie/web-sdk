@@ -65,7 +65,7 @@
 					off.toBlob(
 						(b) =>
 							b &&
-							fetch(`http://127.0.0.1:8831/f?name=${name}_${String(idx).padStart(3, '0')}_${Math.round(t)}.jpg`, {
+							fetch(`http://127.0.0.1:${(window as any).__capPort ?? 8831}/f?name=${name}_${String(idx).padStart(3, '0')}_${Math.round(t)}.jpg`, {
 								method: 'POST',
 								mode: 'no-cors',
 								body: b,

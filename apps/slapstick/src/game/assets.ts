@@ -172,6 +172,11 @@ export default {
 	ui5_spinHub: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v5/spinHub.png', import.meta.url).href },
 	ui5_bulb: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v5/bulb.png', import.meta.url).href },
 	ui5_lights: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/v5/lights.png', import.meta.url).href },
+	// line-win cell frame + anticipation bulb column, OFF art + per-bulb light patches
+	// cut from sticky_frame_thin.png (tools/assets/build_win_frames.py, game/winMarquee.json)
+	win_winframe: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/win/winframe.png', import.meta.url).href },
+	win_anticCol: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/win/anticCol.png', import.meta.url).href },
+	win_lights: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/win/lights.png', import.meta.url).href },
 	ui_console: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_console.png', import.meta.url).href },
 	ui_reel: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_reel.png', import.meta.url).href },
 	icon_increase: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/icons/icon_increase.png', import.meta.url).href },

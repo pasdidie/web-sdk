@@ -14,6 +14,9 @@
 
 	type Props = {
 		onloaded: () => void;
+		// pass C: the main curtain closes over the title screen, the game is
+		// set behind the cloth, the curtain opens on the stage (Game.svelte)
+		onpress?: () => void;
 	};
 
 	const TITLE_HERO_ASPECT_RATIO = 1200 / 397; // title_logo.png (SLAPSTICK wordmark)
@@ -100,7 +103,12 @@
 			/>
 		</MainContainer>
 	{/if}
-	<PressToContinue onpress={() => (loadingType = 'transition')} />
+	<PressToContinue
+		onpress={() => {
+			if (props.onpress) props.onpress();
+			else loadingType = 'transition';
+		}}
+	/>
 </FadeContainer>
 
 <!-- transition between the loading screen and the game -->

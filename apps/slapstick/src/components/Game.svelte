@@ -36,7 +36,7 @@
 	import FreeSpinCounter from './FreeSpinCounter.svelte';
 	import FreeSpinOutro from './FreeSpinOutro.svelte';
 	import Transition from './Transition.svelte';
-	import { curtainState } from './TransitionCurtain.svelte';
+	import TransitionCurtain, { curtainState, type CurtainCallOptions } from './TransitionCurtain.svelte';
 	import FilmOverlay from './FilmOverlay.svelte';
 	import PipPuppet from './PipPuppet.svelte';
 	import MaxWinPlaque from './MaxWinPlaque.svelte';
@@ -120,7 +120,13 @@
 			// downstage on the auditorium floor, below the frame, never reaching into it (guideline 25)
 			const frameBottom = board.y + ((board.height * 1.08) / 0.575) * 0.5 * board.scale * 0.834;
 			const height = Math.min(PORTRAIT_BASE.pipHeight * at.k, at.y - frameBottom - 14);
-			return { x: at.x, y: at.y, height, showCamera: false };
+			// pass C: the open umbrella (free spins parasol, big-win twirl) reaches
+			// ~0.45 of his height to screen-left (grip ~205 rig units out + half the
+			// 385-unit canopy, tilted): keep it inside the visible canvas on phones
+			const main = context.stateLayoutDerived.mainLayout();
+			const visibleLeft = main.width / 2 - context.stateLayoutDerived.canvasSizes().width / 2 / main.scale;
+			const x = Math.max(at.x, visibleLeft + height * 0.46 + 8);
+			return { x, y: at.y, height, showCamera: false };
 		}
 		// Feet on the painted stage floor, stage-left; his camera stands to his
 		// screen-right, between him and the cinema screen (game/stage.ts)
@@ -177,6 +183,21 @@
 		Promise.race([Promise.allSettled(faces), new Promise((r) => setTimeout(r, 3000))]).then(() => (fontsReady = true));
 	});
 
+	// pass C: loading screen -> game through the main curtain (was a black iris).
+	// This instance sits on top of the whole stage, used once.
+	let introCall = $state<(CurtainCallOptions & { id: number }) | null>(null);
+	const openTheShow = () => {
+		if (introCall) return;
+		introCall = {
+			id: 1,
+			title: 'SLAPSTICK',
+			sub: 'NOW SHOWING',
+			onClosed: () => {
+				context.stateLayout.showLoadingScreen = false;
+			},
+		};
+	};
+
 	context.eventEmitter.subscribeOnMount({
 		buyBonusConfirm: () => {
 			stateModal.modal = { name: 'buyBonusConfirm' };
@@ -194,7 +215,7 @@
 	<Background />
 
 	{#if context.stateLayout.showLoadingScreen}
-		<LoadingScreen onloaded={() => (context.stateLayout.showLoadingScreen = false)} />
+		<LoadingScreen onloaded={() => (context.stateLayout.showLoadingScreen = false)} onpress={openTheShow} />
 	{:else}
 		<ResumeBet />
 		<!--
@@ -275,6 +296,11 @@
 		{/if}
 		<FreeSpinOutro />
 	{/if}
+
+	<!-- the opening curtain (loading screen -> stage), above everything but the film grain -->
+	<Container>
+		<TransitionCurtain call={introCall} onfinish={() => (introCall = null)} onTop />
+	</Container>
 
 	<FilmOverlay />
 </App>

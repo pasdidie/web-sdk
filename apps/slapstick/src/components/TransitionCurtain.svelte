@@ -45,7 +45,9 @@
 	// Always mounted (pixi-svelte appends late mounts ON TOP of their
 	// siblings: mounted on demand, the cloth covered Pip). A new `call`
 	// (fresh id) plays one curtain call.
-	type Props = { call: (CurtainCallOptions & { id: number }) | null; onfinish: () => void };
+	// onTop (the opening curtain over the loading screen): content mounted
+	// later is appended above it by pixi-svelte, so keep its slot last
+	type Props = { call: (CurtainCallOptions & { id: number }) | null; onfinish: () => void; onTop?: boolean };
 	const props: Props = $props();
 
 	const context = getContext();
@@ -250,6 +252,11 @@
 				cardRot = 0;
 			}
 			digitPop += (1 - digitPop) * Math.min(1, dt * 9);
+			if (props.onTop && root.visible) {
+				const slot = root.parent;
+				const stage = slot?.parent;
+				if (slot && stage && stage.children[stage.children.length - 1] !== slot) stage.addChild(slot);
+			}
 			layout();
 			layoutCard();
 			raf = requestAnimationFrame(tick);

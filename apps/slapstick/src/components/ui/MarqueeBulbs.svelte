@@ -24,7 +24,8 @@
 
 	import { prefersReducedMotion } from '../../game/animationConfig';
 	import { getHaloTexture } from '../../game/lightTextures';
-	import meta from '../../game/uiMarquee.json';
+	import uiMeta from '../../game/uiMarquee.json';
+	import winMeta from '../../game/winMarquee.json';
 
 	type Props = {
 		item: string;
@@ -34,21 +35,27 @@
 		// draw the base art too (false: lights only, over an art drawn elsewhere)
 		base?: boolean;
 		tint?: number;
+		// 'ui' = bet-bar pieces (uiMarquee.json), 'win' = board win frames (winMarquee.json)
+		set?: 'ui' | 'win';
+		// sizing: width (default) or an explicit height for tall pieces
+		height?: number;
 	};
 	const props: Props = $props();
 	const app = getContextApp();
 	const still = prefersReducedMotion();
 
 	type Bulb = { frame: number[]; at: number[]; c: number[] };
+	const meta = props.set === 'win' ? winMeta : uiMeta;
+	const prefix = props.set === 'win' ? 'win' : 'ui5';
 	const items = meta.items as Record<string, { size: number[]; bulbs: Bulb[] }>;
 	const it = $derived(items[props.item]);
 	const W = $derived(it.size[0]);
 	const H = $derived(it.size[1]);
 	const bulbs = $derived(it.bulbs);
-	const scale = $derived(props.width / W);
+	const scale = $derived(props.height ? props.height / H : props.width / W);
 
 	const textures = $derived.by(() => {
-		const atlas = app.stateApp.loadedAssets?.ui5_lights as PIXI.Texture | undefined;
+		const atlas = app.stateApp.loadedAssets?.[`${prefix}_lights`] as PIXI.Texture | undefined;
 		if (!atlas) return [] as PIXI.Texture[];
 		return bulbs.map((b) => new PIXI.Texture({ source: atlas.source, frame: new PIXI.Rectangle(b.frame[0], b.frame[1], b.frame[2], b.frame[3]) }));
 	});
@@ -130,10 +137,10 @@
 
 <Container {scale}>
 	<!-- always mounted (pixi-svelte puts sprites mounted later by an {#if} on top) -->
-	<BaseSprite texture={halo} anchor={0.5} width={W * 2.1} height={H * 2.1} alpha={Math.min(1, glow * 1.4)} visible={glow > 0.01} blendMode="add" />
+	<BaseSprite texture={halo} anchor={0.5} width={W * 2.1} height={H * 2.1} alpha={Math.min(1, glow * 1.4)} visible={glow > 0.01 && props.set !== 'win'} blendMode="add" />
 	<Container x={-W / 2} y={-H / 2}>
 		{#if props.base !== false}
-			<Sprite key={`ui5_${props.item}`} x={0} y={0} width={W} height={H} tint={props.tint ?? 0xffffff} />
+			<Sprite key={`${prefix}_${props.item}`} x={0} y={0} width={W} height={H} tint={props.tint ?? 0xffffff} />
 		{/if}
 		{#each textures as tex, i (i)}
 			{@const b = bulbs[i]}

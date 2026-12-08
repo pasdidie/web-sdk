@@ -182,25 +182,30 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		eventEmitter.broadcast({ type: 'drawerFold' });
 	},
 	freeSpinRetrigger: async (bookEvent: BookEventOfType<'freeSpinRetrigger'>) => {
-		// Same flow as the initial trigger: the intro banner shows the new
-		// running total, with the bar stepped aside like every full-stage panel
+		// Pass C: a short curtain call ("+4 SPINS" on the hanging card, no
+		// countdown) instead of the press-to-continue panel; the scene stays the
+		// free-spins theatre behind the cloth.
+		const added = Math.max(0, bookEvent.totalFs - (stateUi.freeSpinCounterTotal || 0));
+		eventEmitter.broadcast({ type: 'pipMood', mood: 'freeSpins' });
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_scatter_win_v2' });
+		shakeCamera(6, 500);
+		stateGame.winSpotlight = true;
 		await animateSymbols({ positions: bookEvent.positions });
+		stateGame.winSpotlight = false;
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'pno_retrigger' });
 		await eventEmitter.broadcastAsync({ type: 'uiHide' });
-		eventEmitter.broadcast({ type: 'freeSpinIntroShow' });
 		await eventEmitter.broadcastAsync({
-			type: 'freeSpinIntroUpdate',
-			totalFreeSpins: bookEvent.totalFs,
+			type: 'transition',
+			countdown: false,
+			title: added > 0 ? `+${added} SPINS` : 'ENCORE!',
+			sub: `${bookEvent.totalFs} FREE SPINS IN ALL`,
+			onClosed: () => {
+				stateUi.freeSpinCounterTotal = bookEvent.totalFs;
+				eventEmitter.broadcast({ type: 'freeSpinCounterUpdate', current: undefined, total: bookEvent.totalFs });
+			},
 		});
-		eventEmitter.broadcast({ type: 'freeSpinIntroHide' });
+		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 		await eventEmitter.broadcastAsync({ type: 'uiShow' });
-		eventEmitter.broadcast({
-			type: 'freeSpinCounterUpdate',
-			current: undefined,
-			total: bookEvent.totalFs,
-		});
-		stateUi.freeSpinCounterTotal = bookEvent.totalFs;
 	},
 	wincap: async (bookEvent: BookEventOfType<'wincap'>) => {
 		// Informational marker only - the max-win visual/audio treatment is
