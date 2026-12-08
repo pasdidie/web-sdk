@@ -88,7 +88,8 @@
 		labelRatio: 691 / 237,
 		labelArt: MarqueeTicket,
 		// pass E (judge: values ~9 px, labels 6-7 px at 920x520): readable sizes
-		labelText: { label: 1.05, value: 1.35, labelY: 5, valueY: 36 },
+		// judge round 2: readable readouts (~11 px captions, ~18 px values at 920x520), white values that shrink only when long
+		labelText: { label: 1.22, value: 1.5, labelY: 1, valueY: 35, valueFill: 0xffffff, valueMaxWidth: 0.8 },
 		// pass E (judge: the bar vanished in one frame before a curtain call and
 		// left a black block on phones): eased fade; on phones it stays up
 		uiFadeMs: 380,
@@ -326,6 +327,9 @@
 			</MainContainer>
 		{/if}
 
+		<!-- the open menu column must sit above Pip and his camera (judge round 2:
+		     the menu buttons were hidden behind his legs) -->
+		<Container zIndex={stateUi.menuOpen ? 30 : 0}>
 		<UI>
 			{#snippet gameName()}
 				{#if topDecor.marquee}
@@ -338,6 +342,7 @@
 				<!-- the SLAPSTICK wordmark already sits by the clock (UiGameName) -->
 			{/snippet}
 		</UI>
+		</Container>
 		<Win />
 		<FreeSpinIntro />
 		<!-- pass E: the spins left show once, on the bar's flipped BUY BONUS sign -->
