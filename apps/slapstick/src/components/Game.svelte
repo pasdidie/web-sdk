@@ -77,6 +77,8 @@
 	setUiSkin({
 		iconKeys: Object.fromEntries(ICONS.map((icon) => [icon, `icon_${icon}`])),
 		spinReelKey: 'ui_reel',
+		// button hit zones clipped to each button (glow halos stole neighbours' clicks)
+		tightHitArea: true,
 		// ui_console.png is 968x207: stepped end caps ~110px wide each
 		console: { key: 'ui_console', slice: { left: 110, right: 110, top: 30, bottom: 30 } },
 		// bet bar v5: every control a little theatre-marquee piece with its bulbs
