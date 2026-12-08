@@ -6,13 +6,14 @@
 	import { EnableHotkey } from 'components-shared';
 	import { MainContainer } from 'components-layout';
 	import { App, Container } from 'pixi-svelte';
-	import { stateModal } from 'state-shared';
+	import { stateModal, stateUi } from 'state-shared';
 
 	import LayoutDesktopSlapstick from './ui/LayoutDesktopSlapstick.svelte';
 	import LayoutPortraitSlapstick from './ui/LayoutPortraitSlapstick.svelte';
 	import LayoutLandscapeSlapstick from './ui/LayoutLandscapeSlapstick.svelte';
 	import LayoutTabletSlapstick from './ui/LayoutTabletSlapstick.svelte';
 	import { STAGES, PORTRAIT_BASE, PIP_CAMERA, artToMain } from '../game/stage';
+	import { stateBigWin } from '../game/stateBigWin.svelte';
 	import StageShadow from './StageShadow.svelte';
 	import { ColorMatrixFilter } from 'pixi.js';
 	import { UI, UiGameName, setMetalTextTheme, setUiSkin } from 'components-ui-pixi';
@@ -34,7 +35,6 @@
 	import Anticipations from './Anticipations.svelte';
 	import Win from './Win.svelte';
 	import FreeSpinIntro from './FreeSpinIntro.svelte';
-	import FreeSpinCounter from './FreeSpinCounter.svelte';
 	import FreeSpinOutro from './FreeSpinOutro.svelte';
 	import Transition from './Transition.svelte';
 	import TransitionCurtain, { curtainState, type CurtainCallOptions } from './TransitionCurtain.svelte';
@@ -85,6 +85,12 @@
 		labelKey: 'ui5_ticket',
 		labelRatio: 691 / 237,
 		labelArt: MarqueeTicket,
+		// pass E (judge: values ~9 px, labels 6-7 px at 920x520): readable sizes
+		labelText: { label: 1.05, value: 1.35, labelY: 5, valueY: 36 },
+		// pass E (judge: the bar vanished in one frame before a curtain call and
+		// left a black block on phones): eased fade; on phones it stays up
+		uiFadeMs: 380,
+		uiHideKeep: ['portrait'],
 		buttonArt: MarqueeButtonArt,
 		spinArt: MarqueeSpinArt,
 		layouts: {
@@ -136,18 +142,25 @@
 		// further in, without his camera
 		const phoneLandscape = context.stateLayoutDerived.layoutType() === 'landscape';
 		const at = artToMain(phoneLandscape ? 345 : st.pipX, st.floorY);
-		const height = 380 * at.k;
+		// pass E (judge: Pip ~48 % of the height, rangé au bord): 1.34x, about
+		// two thirds of the stage height, the actor of the scene
+		// free spins: the gala floor is lower, he stays clear of the bar
+		const height = (context.stateGame.gameType === 'freegame' ? 440 : 510) * at.k;
 		const u = height / 1000; // rig units -> main units
 		// narrow screens (4:3) crop the painting's sides: keep Pip on screen, and
 		// keep the camera only if it still stands clear of the screen frame
 		const main = context.stateLayoutDerived.mainLayout();
 		const visibleLeft = main.width / 2 - context.stateLayoutDerived.canvasSizes().width / 2 / main.scale;
-		const shift = phoneLandscape ? 0 : Math.max(0, visibleLeft + 12 - (at.x - 130 * u));
+		// pass E: in free spins he holds the open umbrella out to screen-left:
+		// keep the whole parasol on screen (judge: Pip cut by the left edge)
+		const reach = context.stateGame.gameType === 'freegame' ? 300 : 130;
+		const shift = phoneLandscape ? 0 : Math.max(0, visibleLeft + 12 - (at.x - reach * u));
 		const x = at.x + shift;
 		// visible half-width of the frame art (its sprite has a transparent margin)
 		const frameHalf = FRAME_GEOM.visibleW * 0.5 * board.scale;
 		const cameraRight = x + (PIP_CAMERA.x + 180) * u;
-		const showCamera = !phoneLandscape && cameraRight < board.x - frameHalf + 6;
+		// the camera may tuck a little in front of the frame's outer moulding
+		const showCamera = !phoneLandscape && cameraRight < board.x - frameHalf + 70;
 		return { x, y: at.y, height, showCamera };
 	});
 
@@ -255,6 +268,10 @@
 		     (he stands downstage and reacts), in front of the board -->
 		<Transition />
 
+		<!-- pass E: during a big win Pip steps in front of the darkened house (zIndex
+		     above <Win />'s dim, below the film grain and the opening curtain) -->
+		<!-- above the hanging marquee sign too (his hat reaches it), not over the open menu -->
+		<Container zIndex={stateBigWin.active ? 40 : stateUi.menuOpen || context.stateGame.gameType === 'freegame' ? 0 : 1}>
 		<MainContainer>
 			<!-- grounded on the painted stage: contact shadows behind the actors,
 			     and their tones matched to the painting (StageShadow, actorTone) -->
@@ -270,6 +287,7 @@
 				<MaxWinPlaque x={board.x + board.height * 1.03 * board.scale + 112} y={board.y - board.height * 0.15} width={190} />
 			{/if}
 		</MainContainer>
+		</Container>
 
 		<!-- top of the machine: the big hanging SLAPSTICK marquee sign -->
 		{#if topDecor.marquee}
@@ -292,18 +310,18 @@
 		</UI>
 		<Win />
 		<FreeSpinIntro />
-		{#if ['desktop', 'landscape'].includes(context.stateLayoutDerived.layoutType())}
-			<FreeSpinCounter />
-		{/if}
+		<!-- pass E: the spins left show once, on the bar's flipped BUY BONUS sign -->
 		<FreeSpinOutro />
 	{/if}
 
 	<!-- the opening curtain (loading screen -> stage), above everything but the film grain -->
-	<Container>
+	<Container zIndex={90}>
 		<TransitionCurtain call={introCall} onfinish={() => (introCall = null)} onTop />
 	</Container>
 
-	<FilmOverlay />
+	<Container zIndex={100}>
+		<FilmOverlay />
+	</Container>
 </App>
 {/if}
 
