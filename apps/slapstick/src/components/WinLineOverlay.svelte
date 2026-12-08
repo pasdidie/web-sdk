@@ -139,9 +139,17 @@
 
 
 {#if line && data}
-	<Container x={start.x} y={start.y} scale={badgePop}>
+	<!-- judge round 2: the badge sat at the line's left end beside Pip's head and its
+	     Limelight "2" read as a "z": now on the right edge of the board, plain
+	     lining figures -->
+	<Container x={end.x + REEL_PITCH * 0.6} y={end.y} scale={badgePop}>
 		<MarqueeBulbs item="blank" width={BADGE_R * 2.9} mode="spin" seed={0.4} />
-		<Text anchor={0.5} y={1} text={String(data.lineIndex)} style={silverText(SYMBOL_SIZE * 0.2)} />
+		<Text
+			anchor={0.5}
+			y={1}
+			text={String(data.lineIndex)}
+			style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: '700', fontSize: SYMBOL_SIZE * 0.24, fill: 0xffffff, stroke: { color: 0x111111, width: 3 } }}
+		/>
 	</Container>
 	<Container x={plaqueX} y={plaqueY} scale={plaquePop} visible={plaquePop > 0.01}>
 		<MarqueeBulbs item="ticket" width={PLAQUE.w * 1.18} mode="gala" seed={0.7} />

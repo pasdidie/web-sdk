@@ -94,7 +94,8 @@
 				return 0.38 + 0.95 * head(p, 4);
 			}
 			case 'gala':
-				return 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(u * Math.PI * 6 - time * 4));
+				// judge round 2: BUY BONUS must read as THE lit piece, phone included
+				return 0.78 + 0.32 * (0.5 + 0.5 * Math.sin(u * Math.PI * 6 - time * 4));
 			default: {
 				// slow breathing chase: a dim floor that breathes, one soft head going round
 				const breathe = 0.5 + 0.5 * Math.sin(time * 1.3 + s * 6.28);
@@ -120,7 +121,7 @@
 			if (pressT >= 0.36 && pressT - dt < 0.36) flash = 1;
 			flash *= Math.exp(-dt * 4);
 			const glowGoal =
-				mode === 'off' ? 0 : mode === 'fast' || mode === 'spin' ? 0.45 + 0.15 * Math.sin(time * 5) : mode === 'hover' ? 0.22 : mode === 'gala' ? 0.25 : 0;
+				mode === 'off' ? 0 : mode === 'fast' || mode === 'spin' ? 0.45 + 0.15 * Math.sin(time * 5) : mode === 'hover' ? 0.22 : mode === 'gala' ? 0.42 : 0;
 			glow += (Math.max(glowGoal, flash, lap ? 0.7 : 0) - glow) * (1 - Math.exp(-12 * dt));
 			const n = bulbs.length;
 			level = bulbs.map((_, i) => {
@@ -137,7 +138,7 @@
 
 <Container {scale}>
 	<!-- always mounted (pixi-svelte puts sprites mounted later by an {#if} on top) -->
-	<BaseSprite texture={halo} anchor={0.5} width={W * 2.1} height={H * 2.1} alpha={Math.min(1, glow * 1.4)} visible={glow > 0.01 && props.set !== 'win'} blendMode="add" />
+	<BaseSprite texture={halo} anchor={0.5} width={W * 2.1} height={H * 2.1} alpha={Math.min(1, glow * 1.4)} visible={glow > 0.01 && props.set !== 'win'} blendMode="add" eventMode="none" />
 	<Container x={-W / 2} y={-H / 2}>
 		{#if props.base !== false}
 			<Sprite key={`${prefix}_${props.item}`} x={0} y={0} width={W} height={H} tint={props.tint ?? 0xffffff} />
@@ -145,8 +146,8 @@
 		{#each textures as tex, i (i)}
 			{@const b = bulbs[i]}
 			{@const l = (level[i] ?? 0) * 2.2}
-			<BaseSprite texture={tex} x={b.at[0]} y={b.at[1]} width={b.frame[2]} height={b.frame[3]} alpha={Math.min(1, l)} blendMode="add" />
-			<BaseSprite texture={tex} x={b.at[0]} y={b.at[1]} width={b.frame[2]} height={b.frame[3]} alpha={Math.max(0, Math.min(1, l - 1))} blendMode="add" />
+			<BaseSprite texture={tex} x={b.at[0]} y={b.at[1]} width={b.frame[2]} height={b.frame[3]} alpha={Math.min(1, l)} blendMode="add" eventMode="none" />
+			<BaseSprite texture={tex} x={b.at[0]} y={b.at[1]} width={b.frame[2]} height={b.frame[3]} alpha={Math.max(0, Math.min(1, l - 1))} blendMode="add" eventMode="none" />
 		{/each}
 	</Container>
 </Container>

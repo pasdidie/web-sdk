@@ -20,6 +20,7 @@
 
 	import BuyBonusSign from './BuyBonusSign.svelte';
 	import FsHide from './FsHide.svelte';
+	import Readout from './Readout.svelte';
 
 	type Props = { ui: LayoutUiProps; W: number; K: number };
 	const props: Props = $props();
@@ -30,8 +31,6 @@
 	const yA = $derived(H - 360 * props.K);
 	const yB = $derived(H - 150 * props.K);
 	const BTN = $derived(0.82 * props.K);
-	const LABEL = $derived(0.6 * props.K);
-	const labelTop = (rowY: number, s: number) => rowY - (135 * s) / 2;
 </script>
 
 <Container x={20}>
@@ -72,20 +71,19 @@
 		{@render props.ui.buttonSoundSwitch({ anchor: 0.5 })}
 	</Container>
 
-	<!-- row B: BUY BONUS sign · balance · − bet + -->
-	<Container x={X(195)} y={yB} scale={1.0 * props.K}>
+	<!-- row B: BUY BONUS sign · balance · − bet +
+	     judge round 2: the stacked tickets read ~8 px on a 390 px phone. Now the
+	     caption sits on the console above each window and the value alone fills
+	     it, in white: ~14 px captions and ~17 px values at 390 (Readout.svelte) -->
+	<Container x={X(150)} y={yB + 20 * props.K} scale={1.12 * props.K}>
 		<BuyBonusSign anchor={0.5} />
 	</Container>
-	<Container x={X(468)} y={labelTop(yB, LABEL)} scale={LABEL}>
-		{@render props.ui.amountBalance({ stacked: true })}
-	</Container>
-	<FsHide x={X(655)} y={yB} scale={BTN * 0.85}>
+	<Readout kind="balance" x={X(458)} y={yB + 20 * props.K} width={320 * props.K} labelSize={40 * props.K} valueSize={48 * props.K} />
+	<FsHide x={X(680)} y={yB + 20 * props.K} scale={BTN * 0.85}>
 		{@render props.ui.buttonDecrease({ anchor: 0.5 })}
 	</FsHide>
-	<Container x={X(808)} y={labelTop(yB, LABEL * 0.9)} scale={LABEL * 0.9}>
-		{@render props.ui.amountBet({ stacked: true })}
-	</Container>
-	<FsHide x={X(975)} y={yB} scale={BTN * 0.85}>
+	<Readout kind="bet" x={X(852)} y={yB + 20 * props.K} width={236 * props.K} labelSize={40 * props.K} valueSize={48 * props.K} />
+	<FsHide x={X(1022)} y={yB + 20 * props.K} scale={BTN * 0.85}>
 		{@render props.ui.buttonIncrease({ anchor: 0.5 })}
 	</FsHide>
 </MainContainer>

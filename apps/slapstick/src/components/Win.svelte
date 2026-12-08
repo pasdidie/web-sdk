@@ -44,9 +44,11 @@
 	import { shakeCamera } from '../game/camera.svelte';
 	import { prefersReducedMotion } from '../game/animationConfig';
 	import { stateBigWin } from '../game/stateBigWin.svelte';
+	import config from '../game/config';
 
 	const context = getContext();
 	const t = stateI18nDerived.translate;
+	const MAX_WIN_X = (config.betModes as any).base?.max_win ?? 5000;
 
 	// The big tiers, in order, with the multiple of the bet where each starts
 	// (math src/config/config.py get_win_level "standard": 15 / 30 / 50 / 100 / wincap).
@@ -70,6 +72,7 @@
 	let bigAmount = $state(0); // book amount shown
 	let tier = $state(-1); // index into TIERS currently shown
 	let bigDone = $state(false);
+	let amountShown = $state(false);
 	let skip = () => {};
 	let close = () => {};
 
@@ -89,23 +92,36 @@
 	let rafId = 0;
 	onDestroy(() => cancelAnimationFrame(rafId));
 
-	const runBig = async (total: number, finalAlias: WinLevelAlias) => {
+	const runBig = async (total: number, finalAliasIn: WinLevelAlias) => {
+		// the cap was hit this round: the climb ends on the top tier
+		const finalAlias: WinLevelAlias = stateBigWin.maxWin ? 'max' : finalAliasIn;
 		const finalIdx = Math.max(0, TIERS.findIndex((x) => x.alias === finalAlias));
 		const x = total / BOOK_AMOUNT_MULTIPLIER; // win as a multiple of the bet
-		// the climb: 0 -> start of each tier reached -> final amount
-		const marks = [0, ...TIERS.slice(1, finalIdx + 1).map((tr) => Math.min(tr.from, x)), x];
+		// never below what the player just saw (a line plaque), never above the total
+		const from = Math.min(total, Math.max(0, stateBigWin.from || 0));
+		const fx = from / BOOK_AMOUNT_MULTIPLIER;
+		stateBigWin.from = 0;
+		// the card opens on the tier the starting amount is already in
+		let startIdx = 0;
+		for (let i = 1; i <= finalIdx; i++) if (TIERS[i].from <= fx) startIdx = i;
+		// the climb: start -> start of each further tier reached -> final amount
+		const marks = [fx, ...TIERS.slice(startIdx + 1, finalIdx + 1).map((tr) => Math.min(tr.from, x)), x];
 		const segs = marks.length - 1; // one segment per tier shown
-		const segMs = ((TOTAL_S[finalAlias] ?? 3) * 1000) / segs;
+		const segMs = ((TOTAL_S[finalAlias] ?? 3) * 1000 * Math.max(0.45, (finalIdx - startIdx + 1) / (finalIdx + 1))) / segs;
 		bigDone = false;
-		bigAmount = 0;
+		bigAmount = from;
+		amountShown = false;
 		stateBigWin.active = true;
 		let skipped = false;
-		skip = () => (skipped = true);
-		enterTier(0);
+		enterTier(startIdx);
 		if (prefersReducedMotion()) skipped = true;
+		// the card lands empty, the amount appears once it has settled
+		await Promise.race([sleep(420), new Promise<void>((r) => (skip = () => ((skipped = true), r())))]);
+		skip = () => (skipped = true);
+		amountShown = true;
 		for (let s = 0; s < segs && !skipped; s++) {
 			const a = marks[s] * BOOK_AMOUNT_MULTIPLIER;
-			const b = marks[s + 1] * BOOK_AMOUNT_MULTIPLIER;
+			const b = Math.max(a, marks[s + 1] * BOOK_AMOUNT_MULTIPLIER);
 			await new Promise<void>((resolve) => {
 				const t0 = performance.now();
 				const tick = (ts: number) => {
@@ -116,11 +132,12 @@
 				};
 				rafId = requestAnimationFrame(tick);
 			});
-			if (!skipped && s + 1 <= finalIdx) enterTier(s + 1);
+			if (!skipped && startIdx + s + 1 <= finalIdx) enterTier(startIdx + s + 1);
 		}
 		cancelAnimationFrame(rafId);
 		if (tier !== finalIdx) enterTier(finalIdx);
 		bigAmount = total;
+		amountShown = true;
 		bigDone = true;
 		context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_end' });
 		// hold the final card; a press closes it now
@@ -183,10 +200,20 @@
 					<ResponsiveText
 						anchor={0.5}
 						y={SYMBOL_SIZE * 0.2}
+						alpha={amountShown ? 1 : 0}
 						maxWidth={context.stateGameDerived.boardLayout().height * 1.7}
 						text={bookEventAmountToCurrencyString(bigAmount)}
 						style={silverText(SYMBOL_SIZE * 1.05)}
 					/>
+					{#if tierData?.alias === 'max'}
+						<PopIn y={SYMBOL_SIZE * 0.95}>
+							<Text
+								anchor={0.5}
+								text={`${t('MAX WIN')} ${MAX_WIN_X.toLocaleString('en-US')}×`}
+								style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.3, fill: 0xffffff, letterSpacing: 3 }}
+							/>
+						</PopIn>
+					{/if}
 				</WinAnimation>
 			</Container>
 		</MainContainer>

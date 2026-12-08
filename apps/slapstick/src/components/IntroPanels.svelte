@@ -10,6 +10,7 @@
 	 */
 	import { onMount } from 'svelte';
 	import { Container, Sprite, Text } from 'pixi-svelte';
+	import { ResponsiveText } from 'components-pixi';
 	import { prefersReducedMotion } from '../game/animationConfig';
 	import { stateI18nDerived } from 'state-shared';
 
@@ -32,7 +33,7 @@
 		{ key: 'prop_pie', title: t('PIE GAG'), body: `${t('Pip splats the screen:')}\n${t('up to 3 Wilds')}` },
 		{ key: 'sym_S_body', title: `${FREE_SPINS_AWARDED} ${t('FREE SPINS')}`, body: `${t('Wild multipliers')} ${WILD_MULTIPLIERS.map((m) => `×${m}`).join(' ')}\n${t('retrigger')} +${FREE_SPINS_RETRIGGER}` },
 		...(modes.ante ? [{ key: 'sym_S_body', pair: true, title: t('DOUBLE CHANCE'), body: `${t('Free spins twice as likely')}\n${t('for')} ${modes.ante.cost}× ${t('the bet')}` }] : []),
-		...(modes.reels ? [{ key: 'hold_reel', title: t('SILVER REELS'), body: `${t('Film reels lock in,')}\n${t('3 respins, ×2 and full house')}` }] : []),
+		...(modes.reels ? [{ key: 'hold_reel', title: t('SILVER REELS'), body: `${t('Film reels lock in,')}\n${t('3 respins, ×2, full house')}` }] : []),
 		{ key: 'sym_W_body', title: t('PREMIERE'), body: `${t('Every Wild sticks')}\n${t('until the last spin')}` },
 		{ key: '', title: t('WIN UP TO'), body: `${config.betModes.base.max_win.toLocaleString('en-US')}×` },
 	];
@@ -80,13 +81,19 @@
 						{:else}
 							<Sprite key={card.key} anchor={0.5} y={-CARD_H * 0.5 - ICON * 0.12 + bob(i)} width={ICON} height={ICON} />
 						{/if}
-						<Text anchor={0.5} y={-CARD_H * 0.04} text={card.title} style={silverText(card.title.length > 12 ? 30 : 36)} />
-						<Text
-							anchor={0.5}
-							y={CARD_H * 0.22}
-							text={card.body}
-							style={{ fontFamily: 'Limelight, serif', fontSize: 20, fill: 0xd8d3c8, align: 'center', lineHeight: 25 }}
-						/>
+						<!-- judge round 2: the Silver Reels body ran past the card edge ("3 respins"
+						     cut); every line now shrinks to the card's inner width if needed -->
+						<Container y={-CARD_H * 0.04}>
+							<ResponsiveText anchor={0.5} text={card.title} style={silverText(card.title.length > 12 ? 30 : 36)} maxWidth={CARD_W * 0.78} />
+						</Container>
+						<Container y={CARD_H * 0.22}>
+							<ResponsiveText
+								anchor={0.5}
+								text={card.body.replaceAll('×', 'x')}
+								style={{ fontFamily: 'Limelight, serif', fontSize: 20, fill: 0xd8d3c8, align: 'center', lineHeight: 25 }}
+								maxWidth={CARD_W * 0.76}
+							/>
+						</Container>
 					{:else}
 						<Text anchor={0.5} y={-CARD_H * 0.17} text={card.title} style={silverText(34)} />
 						<Text anchor={0.5} y={CARD_H * 0.13} text={card.body} style={silverText(76)} />

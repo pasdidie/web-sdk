@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { Container, Graphics, Sprite, Text } from 'pixi-svelte';
 	import { Button, type ButtonProps } from 'components-pixi';
+	import { Rectangle as PixiRectangle } from 'pixi.js';
 	import { OnHotkey } from 'components-shared';
 	import { stateBetDerived } from 'state-shared';
 
@@ -41,7 +42,13 @@
 <ButtonBetProvider>
 	{#snippet children({ key, onpress })}
 		<OnHotkey hotkey="Space" {disabled} {onpress} />
-		<Button {...props} {sizes} {onpress} {disabled}>
+		<Button
+			{...props}
+			{sizes}
+			{onpress}
+			{disabled}
+			hitArea={skin.tightHitArea ? new PixiRectangle(0, 0, sizes.width, sizes.height) : undefined}
+		>
 			{#snippet children({ center, hovered, pressed })}
 				{#if skin.spinArt}
 					{@const SpinArt = skin.spinArt}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Container, Text } from 'pixi-svelte';
+	import { ResponsiveText } from 'components-pixi';
 
 	import UiSprite from './UiSprite.svelte';
 	import { UI_BASE_FONT_SIZE } from '../constants';
@@ -29,7 +30,9 @@
 	// a live render to fine-tune further.
 	const lt = getUiSkin().labelText;
 	const labelStyle = metalTextStyle(UI_BASE_FONT_SIZE * 0.7 * (lt?.label ?? 1), { fontWeight: '600' });
-	const valueStyle = metalTextStyle(UI_BASE_FONT_SIZE * 0.92 * (lt?.value ?? 1));
+	const valueStyle = lt?.valueFill !== undefined
+		? { ...metalTextStyle(UI_BASE_FONT_SIZE * 0.92 * (lt?.value ?? 1)), fill: lt.valueFill }
+		: metalTextStyle(UI_BASE_FONT_SIZE * 0.92 * (lt?.value ?? 1));
 </script>
 
 {#if props.stacked}
@@ -48,12 +51,18 @@
 		/>
 	{/if}
 	<Text anchor={{ x: 0.5, y: 0 }} text={props.label} style={labelStyle} y={lt?.labelY ?? 8} />
-	<Text
-		anchor={{ x: 0.5, y: 0 }}
-		text={props.value}
-		style={valueStyle}
-		y={lt?.valueY ?? UI_BASE_FONT_SIZE * 0.8}
-	/>
+	{#if lt?.valueMaxWidth}
+		<Container y={lt?.valueY ?? UI_BASE_FONT_SIZE * 0.8}>
+			<ResponsiveText anchor={{ x: 0.5, y: 0 }} text={props.value} style={valueStyle} maxWidth={PW * lt.valueMaxWidth} />
+		</Container>
+	{:else}
+		<Text
+			anchor={{ x: 0.5, y: 0 }}
+			text={props.value}
+			style={valueStyle}
+			y={lt?.valueY ?? UI_BASE_FONT_SIZE * 0.8}
+		/>
+	{/if}
 {:else}
 	{#if props.tiled && LabelArt}
 		<Container x={-90 + PW / 2}>

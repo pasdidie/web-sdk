@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Container, Graphics, Sprite, Text } from 'pixi-svelte';
 	import { Button, type ButtonProps } from 'components-pixi';
+	import { Rectangle as PixiRectangle } from 'pixi.js';
 
 	import UiSprite from './UiSprite.svelte';
 	import type { ButtonIcon } from '../types';
@@ -34,7 +35,10 @@
 	const ButtonArt = getUiSkin().buttonArt;
 </script>
 
-<Button {...buttonProps}>
+<Button
+	{...buttonProps}
+	hitArea={getUiSkin().tightHitArea ? new PixiRectangle(0, 0, buttonProps.sizes.width, buttonProps.sizes.height) : undefined}
+>
 	{#snippet children({ center, hovered, pressed })}
 		{#if ButtonArt}
 			<Container {...center}>

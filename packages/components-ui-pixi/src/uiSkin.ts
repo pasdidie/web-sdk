@@ -41,7 +41,21 @@ type UiSkin = {
 	uiHideKeep?: ('desktop' | 'portrait' | 'landscape' | 'tablet')[];
 	// UiLabel (stacked): text size multipliers and offsets for a game whose
 	// readout windows want bigger, readable values (opt-in; default 1 / 1)
-	labelText?: { label: number; value: number; labelY?: number; valueY?: number };
+	labelText?: {
+		label: number;
+		value: number;
+		labelY?: number;
+		valueY?: number;
+		// value colour instead of the metal gradient, and the share of the panel
+		// width a long value may take before it shrinks to fit (stacked only)
+		valueFill?: number;
+		valueMaxWidth?: number;
+	};
+	// Buttons (UiButton, ButtonBet): clip the pointer hit zone to the button's own
+	// sizes. Without it the hit zone is the bounds of everything drawn inside the
+	// button, glow halos included, and a big halo can swallow a neighbour's
+	// clicks (SLAPSTICK: the menu button opened the bonus screen). Opt-in.
+	tightHitArea?: boolean;
 	// UIDefault: a game's own layout component per layout type (opt-in)
 	layouts?: Partial<Record<'desktop' | 'portrait' | 'landscape' | 'tablet', Component<LayoutUiProps>>>;
 };

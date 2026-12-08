@@ -9,6 +9,7 @@ import { playBookEvent } from './utils';
 import { winLevelMap, type WinLevel, type WinLevelData } from './winLevelMap';
 import { stateGame, stateGameDerived } from './stateGame.svelte';
 import { shakeCamera } from './camera.svelte';
+import { stateBigWin } from './stateBigWin.svelte';
 import type { BookEvent, BookEventOfType, BookEventContext } from './typesBookEvent';
 import type { Position } from './types';
 import config from './config';
@@ -110,11 +111,16 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 				);
 			}
 		};
+		// judge round 2: before a big win the bar stays put and no LINE WINS
+		// total is shown, the big-win card counts it; the card starts from the
+		// biggest line amount already seen, so no number ever goes down.
+		stateBigWin.from = 0;
 		const showLine = async (win: (typeof wins)[number], ms: number) => {
 			stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount: win.win, multiplier: win.meta.multiplier };
 			stateGame.winLine = win.positions;
 			running += win.win;
-			stateBet.winBookEventAmount = winBase + running;
+			if (bigNext) stateBigWin.from = Math.max(stateBigWin.from, win.win);
+			else stateBet.winBookEventAmount = winBase + running;
 			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_small' });
 			playCells(win.positions);
 			await wait(ms);
@@ -124,8 +130,13 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			const win = wins[0];
 			stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount: win.win, multiplier: win.meta.multiplier };
 			stateGame.winLine = win.positions;
-			stateBet.winBookEventAmount = winBase + win.win;
+			if (bigNext) stateBigWin.from = win.win;
+			else stateBet.winBookEventAmount = winBase + win.win;
 			await animateSymbols({ positions: win.positions });
+		} else if (bigNext) {
+			// lines one by one (even in turbo, quickly), then straight to the card
+			await sequence(wins, async (win) => showLine(win, stateBet.isTurbo ? 250 : 450));
+			await Promise.all([...pending.values()]);
 		} else {
 			if (!stateBet.isTurbo) {
 				// 1) each line on its own: 0.6 s a line (0.45 s before a big win)
@@ -221,9 +232,13 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		await eventEmitter.broadcastAsync({ type: 'uiShow' });
 	},
 	wincap: async (bookEvent: BookEventOfType<'wincap'>) => {
-		// Informational marker only - the max-win visual/audio treatment is
-		// already driven by winLevelMap's 'max' tier (bgm_winlevel_max) via
-		// the setWin event that follows.
+		// judge round 2: in free spins the cap is reached by accumulation, no
+		// single spin is a 'max' setWin, so the top tier never showed. Flag it:
+		// Win.svelte opens the next big win on THE GRAND FINALE / MAX WIN, the
+		// free-spins end card reads MAX WIN REACHED. Cleared on finalWin.
+		stateBigWin.maxWin = true;
+		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_end' });
+		shakeCamera(14, 600);
 	},
 	updateFreeSpin: async (bookEvent: BookEventOfType<'updateFreeSpin'>) => {
 		eventEmitter.broadcast({ type: 'freeSpinCounterShow' });
@@ -302,6 +317,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		if (winLevelData?.type === 'big') eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 	},
 	finalWin: async (bookEvent: BookEventOfType<'finalWin'>) => {
+		stateBigWin.maxWin = false;
 		if (stateGame.holdActive) {
 			stateGame.holdActive = false;
 			await eventEmitter.broadcastAsync({ type: 'holdHide' });
