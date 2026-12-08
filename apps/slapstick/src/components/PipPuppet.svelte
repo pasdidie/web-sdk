@@ -133,6 +133,9 @@
 	// handle of pip_umbrella_open.png (canopy held up)
 	const UMBRELLA_OPEN_HANDLE = { x: 0.5, y: 570 / 700 };
 	const HAT = rig.hat;
+	// lapel (wearer's left), body painting px (190, 55) in rig units: the body
+	// mesh spans x -154.7..231.9 / y -760.4..11.7 for its 346x691 px drawing
+	const CARNATION = { x: -154.68 + 190 * 1.1172, y: -760.35 + 55 * 1.1172, size: 82 };
 	// Umbrella pendulum: how much it hangs towards gravity vs follows the
 	// wrist, spring stiffness and damping (critically damped ~ 2*sqrt(K)).
 	const SWING_GRAVITY = 0.6;
@@ -245,7 +248,21 @@
 		// screen, umbrella open behind like a fan
 		{ ...POSES.winBig, head: 'surprised', lean: -0.2, armCrank: 1.7, elbowCrank: -0.05, armUmbrella: -2.15, elbowUmbrella: 0.55, hatTilt: -0.32, umbrellaOpen: true },
 	];
+	// "THE GRAND FINALE!": leans right back, both arms flung up, the umbrella
+	// open and spinning, the hat tossed sky-high (hatLift in winTier)
+	const MAX_POSE: Pose = { ...POSES.winBig, head: 'ecstatic', lean: 0.18, armCrank: 2.95, elbowCrank: 0.15, armUmbrella: -2.9, elbowUmbrella: -0.1, hatTilt: 0.4, umbrellaOpen: true };
 	let celebrateIx = 0;
+	// set the spring targets of a pose without changing the mood
+	const drive = (pose: Pose) => {
+		setHead(pose.head);
+		openAmount.set(pose.umbrellaOpen ? 1 : 0, still ? { instant: true } : undefined);
+		lean.set(pose.lean);
+		armCrank.set(pose.armCrank);
+		armUmbrella.set(pose.armUmbrella);
+		elbowCrank.set(pose.elbowCrank);
+		elbowUmbrella.set(pose.elbowUmbrella);
+		hatTilt.set(pose.hatTilt);
+	};
 	const THROW_RELEASE_MS = 380;
 	// the throwing (camera-side) arm swings down toward the screen
 	const FOLLOW_THROUGH: Pose = { ...IDLE, head: 'ecstatic', armCrank: 1.35, elbowCrank: 0.2, lean: -0.12, armUmbrella: -0.4, hatTilt: -0.3, umbrellaOpen: false, holdMs: 900 };
@@ -279,6 +296,8 @@
 	let wCrank = $state(0);
 	let wShrug = $state(0);
 	let wExcite = $state(0);
+	// pass H2: free-spins gala look (ivory opera hat + carnation), eased in
+	let wGala = $state(0);
 	let crankSpeed = 0; // rad/s, spins up and winds down
 	let tipT = $state(-1); // seconds into the hat tip, -1 = not tipping
 	let time = $state(0);
@@ -305,7 +324,9 @@
 						: CELEBRATIONS[celebrateIx++ % CELEBRATIONS.length]
 					: POSES[next];
 		if (mood === 'asleep' && next !== 'asleep') wake();
-		if (next !== 'idle' && next !== 'asleep') lastActivity = time;
+		// pass H2 (judge round 4: never fell asleep in 36 s): his own bits of
+		// business (the bow is a winSmall) used to reset the sleep clock
+		if (next !== 'idle' && next !== 'asleep' && !selfAct) lastActivity = time;
 		if (next !== 'winBig') bigTier = 0;
 		if (next === 'anticipation' && mood !== 'anticipation') antT = 0;
 		mood = next;
@@ -340,15 +361,34 @@
 	};
 
 	context.eventEmitter.subscribeOnMount({
-		pipMood: ({ mood: next }) => setMood(next),
+		// any game event restarts the sleep clock (a long big-win screen ending
+		// must not leave him straight asleep)
+		pipMood: ({ mood: next }) => {
+			lastActivity = time;
+			setMood(next);
+		},
 		pipCheer: () => cheer(),
 		pipRope: () => rope(),
 		// big win screen climbing tier by tier (Win.svelte): the dance escalates
+		// pass H2: `variant` (Win.svelte) picks the celebration, 'max' has its own
 		winTier: (e: any) => {
 			const tier = ({ big: 1, superwin: 2, mega: 3, epic: 4, max: 5 } as Record<string, number>)[e?.alias] ?? 0;
 			if (!tier) return;
+			if (typeof e?.variant === 'number') {
+				const v = ((e.variant % CELEBRATIONS.length) + CELEBRATIONS.length) % CELEBRATIONS.length;
+				if (mood !== 'winBig') celebrateIx = v;
+				else if (v !== (celebrateIx + CELEBRATIONS.length - 1) % CELEBRATIONS.length) {
+					celebrateIx = v + 1;
+					drive(CELEBRATIONS[v]);
+				}
+			}
 			if (mood !== 'winBig') setMood('winBig');
 			bigTier = Math.max(bigTier, tier);
+			if (e?.alias === 'max') {
+				drive(MAX_POSE);
+				hatLift.set(190).then(() => hatLift.set(0)).catch(() => {});
+				hop(90);
+			}
 			cheer();
 		},
 		// big win tiers escalate the dance (winLevelMap aliases)
@@ -364,6 +404,7 @@
 
 	// ---------------------------------------------------------------- v5 acting
 	let lastActivity = 0; // seconds (time) of the last thing that happened
+	let selfAct = false; // true while Pip runs one of his own idle bits
 	let antT = 0; // seconds into the current anticipation
 	let bigTier = $state(0); // 1 big .. 5 max: hop speed / height, umbrella spin, hat toss
 	let cheerT = $state(-1); // seconds into a quick cheer
@@ -442,7 +483,12 @@
 	// scene change (free spins in / out): settle into that scene's stance
 	$effect(() => {
 		context.stateGame.gameType;
-		untrack(() => mood === 'idle' && setMood('idle'));
+		untrack(() => {
+			mood === 'idle' && setMood('idle');
+			// the hat pops off and lands back as the other one (the cross-fade
+			// happens while it is in the air)
+			if (!still && time > 1) hatLift.set(110).then(() => hatLift.set(0)).catch(() => {});
+		});
 	});
 
 	// ---------------------------------------------------------------- the player plays with Pip
@@ -460,7 +506,7 @@
 	let lastPoke = 0;
 	let lastInteraction = 0;
 	let pokeIndex = 0;
-	let nextIdleAct = 6;
+	let nextIdleAct = 4;
 	let gagTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const quick = (pose: Partial<Pose>, holdMs: number) => {
@@ -479,13 +525,15 @@
 		gagTimer = setTimeout(() => mood === 'idle' && setMood('idle'), holdMs);
 		return true;
 	};
+	// pass H2 (judge round 4: "pokes are low amplitude"): bigger gags, and a
+	// running gag when the player keeps poking him
 	const GAGS: (() => void)[] = [
-		// startled: honk, jump, hat flies up
+		// startled: honk, a big jump, hat flies up
 		() => {
-			if (!quick({ head: 'surprised', lean: -0.08, armCrank: 0.5, elbowCrank: -0.9, armUmbrella: -0.6, elbowUmbrella: -0.5 }, 900)) return;
+			if (!quick({ head: 'surprised', lean: -0.14, armCrank: 0.9, elbowCrank: -1.1, armUmbrella: -1.0, elbowUmbrella: -0.6 }, 1100)) return;
 			sfx('sfx_honk');
-			jolt.set(-55).then(() => jolt.set(0)).catch(() => {});
-			hatLift.set(60).then(() => hatLift.set(0)).catch(() => {});
+			jolt.set(-85).then(() => jolt.set(0)).catch(() => {});
+			hatLift.set(120).then(() => hatLift.set(0)).catch(() => {});
 		},
 		// polite hat tip to the player
 		() => {
@@ -493,17 +541,30 @@
 			sfx('sfx_slide_up');
 			setMood('winSmall');
 		},
-		// umbrella twirl: pops it open over his head, then folds it
+		// umbrella pop: snaps it open over his head with a hop
 		() => {
-			if (!quick({ head: 'ecstatic', armUmbrella: -2.4, elbowUmbrella: -0.3, umbrellaOpen: true, lean: 0.05 }, 1300)) return;
+			if (!quick({ head: 'ecstatic', armUmbrella: -2.6, elbowUmbrella: -0.3, umbrellaOpen: true, lean: 0.08 }, 1400)) return;
 			sfx('sfx_slide_up');
+			hop(45);
 		},
-		// mock offence: "do you mind?"
+		// mock offence: "do you mind?", rears back
 		() => {
-			if (!quick({ head: 'worried', lean: 0.1, armCrank: -0.12, elbowCrank: -0.55, armUmbrella: -0.35, elbowUmbrella: -0.9 }, 1100)) return;
+			if (!quick({ head: 'worried', lean: 0.22, armCrank: -0.2, elbowCrank: -0.7, armUmbrella: -0.5, elbowUmbrella: -1.1, hatTilt: 0.3 }, 1300)) return;
 			sfx('sfx_slide_down');
+			hop(20);
 		},
 	];
+	// the 4th poke within a few seconds: "that's enough!", three stamps
+	const FED_UP = () => {
+		if (!quick({ head: 'worried', lean: -0.1, armCrank: 0.4, elbowCrank: -2.4, armUmbrella: 0.4, elbowUmbrella: -2.2, hatTilt: -0.4 }, 1700)) return;
+		sfx('sfx_honk');
+		hop(30);
+		hop(30, 300);
+		hop(30, 600);
+		hatLift.set(40).then(() => hatLift.set(0)).catch(() => {});
+	};
+	let pokeStreak = 0;
+	let lastPokeAt = 0;
 	const poke = () => {
 		const now = performance.now();
 		lastInteraction = time;
@@ -511,8 +572,15 @@
 			setMood('idle');
 			return;
 		}
-		if (now - lastPoke < 700 || mood !== 'idle' || still) return;
+		if (now - lastPoke < 600 || mood !== 'idle' || still) return;
+		pokeStreak = now - lastPokeAt < 4000 ? pokeStreak + 1 : 1;
+		lastPokeAt = now;
 		lastPoke = now;
+		if (pokeStreak >= 4) {
+			pokeStreak = 0;
+			FED_UP();
+			return;
+		}
 		GAGS[pokeIndex++ % GAGS.length]();
 	};
 	// silent bits of business while the player reads the screen
@@ -522,24 +590,40 @@
 	const hop = (h: number, at = 0) =>
 		setTimeout(() => jolt.set(-h).then(() => jolt.set(0)).catch(() => {}), at);
 	const idleAct = () => {
+		// pass H2 (judge round 4: "2-3 gestures in 36 s, low amplitude"):
+		// every bit is bigger and held longer, plus a hat juggle
 		const acts = [
 			// "ladies and gentlemen!": a deep bow with the hat
 			() => setMood('winSmall'),
-			// "look at that screen": presents the board with the umbrella hand
-			() => quick({ head: 'sly', lean: -0.12, armCrank: 1.25, elbowCrank: 0.45, armUmbrella: -0.55, elbowUmbrella: 1.7, hatTilt: -0.25 }, 1700),
-			// "a little ragtime": two quick hops on the spot, hat bouncing
+			// "look at that screen": steps toward the board and presents it
+			// with a sweep of the umbrella hand
 			() => {
-				if (!quick({ head: 'ecstatic', lean: 0.06, armCrank: 0.9, elbowCrank: 1.2, armUmbrella: -0.9, elbowUmbrella: -0.6 }, 1300)) return;
-				hop(38);
-				hop(30, 420);
-				hatLift.set(30).then(() => hatLift.set(0)).catch(() => {});
+				if (!quick({ head: 'sly', lean: -0.2, armCrank: 1.55, elbowCrank: 0.25, armUmbrella: -0.9, elbowUmbrella: 1.5, hatTilt: -0.3 }, 1900)) return;
+				hop(18);
+			},
+			// "a little ragtime": three hops on the spot, hat bouncing off his head
+			() => {
+				if (!quick({ head: 'ecstatic', lean: 0.08, armCrank: 1.1, elbowCrank: 1.3, armUmbrella: -1.2, elbowUmbrella: -0.7 }, 1700)) return;
+				hop(60);
+				hop(48, 430);
+				hop(40, 860);
+				hatLift.set(55).then(() => hatLift.set(0)).catch(() => {});
 			},
 			// "it might rain": pops the umbrella open overhead, checks the sky
-			() => quick({ head: 'surprised', lean: 0.08, armUmbrella: -2.4, elbowUmbrella: -0.3, umbrellaOpen: true, hatTilt: 0.2 }, 1500),
-			// "I'm bored": a big stretch, both arms up, then settles
-			() => quick({ head: 'worried', lean: -0.04, armCrank: 2.6, elbowCrank: 0.3, armUmbrella: -2.5, elbowUmbrella: 0.2, hatTilt: 0.15 }, 1400),
-			// "psst, you": leans out toward the player with a sly look
-			() => quick({ head: 'sly', lean: 0.16, armCrank: 0.6, elbowCrank: -1.8, armUmbrella: -0.2, elbowUmbrella: 0.3, hatTilt: 0.3 }, 1500),
+			() => {
+				if (!quick({ head: 'surprised', lean: 0.1, armUmbrella: -2.5, elbowUmbrella: -0.3, umbrellaOpen: true, hatTilt: 0.25 }, 1900)) return;
+				hop(22);
+			},
+			// "I'm bored": a big stretch, both arms up, a yawn of the whole body
+			() => quick({ head: 'worried', lean: -0.08, armCrank: 2.8, elbowCrank: 0.25, armUmbrella: -2.7, elbowUmbrella: 0.15, hatTilt: 0.2 }, 1800),
+			// "psst, you": leans right out toward the player with a sly look
+			() => quick({ head: 'sly', lean: 0.24, armCrank: 0.7, elbowCrank: -1.9, armUmbrella: -0.3, elbowUmbrella: 0.35, hatTilt: 0.35 }, 1800),
+			// "watch this": flips his hat high off his head and catches it
+			() => {
+				if (!quick({ head: 'ecstatic', lean: -0.05, armCrank: 2.2, elbowCrank: 0.6, armUmbrella: -0.5, elbowUmbrella: 0.4 }, 1600)) return;
+				hatLift.set(150).then(() => hatLift.set(0)).catch(() => {});
+				hop(26, 520);
+			},
 		];
 		// pass G2: the gala theatre has its own repertoire (cane and hat)
 		const fsActs = [
@@ -560,9 +644,16 @@
 		let i = Math.floor(Math.random() * list.length);
 		if (i === lastAct) i = (i + 1) % list.length;
 		lastAct = i;
-		list[i]();
+		selfAct = true;
+		try {
+			list[i]();
+		} finally {
+			selfAct = false;
+		}
 	};
-	// bet changed by the player: a nod up, a wince down
+	// bet changed by the player (pass H2, judge round 4: "no reaction to a bet
+	// change"): up = rubs his hands and tips the hat ("now we're talking"),
+	// down = a wince and a shrug ("cautious, eh?")
 	let lastBet: number | undefined;
 	$effect(() => {
 		const bet = stateBet.betAmount;
@@ -572,10 +663,30 @@
 				const up = bet > lastBet;
 				sfx(up ? 'pno_bet_up' : 'pno_bet_down');
 				if (up) {
-					if (quick({ head: 'sly', lean: -0.05 }, 700)) hatLift.set(16).then(() => hatLift.set(0)).catch(() => {});
-				} else quick({ head: 'worried', lean: 0.04 }, 700);
+					if (quick({ head: 'sly', lean: -0.12, armCrank: 1.2, elbowCrank: -1.7, armUmbrella: -0.1, elbowUmbrella: -0.4, hatTilt: -0.32 }, 1000)) {
+						hop(24);
+						hatLift.set(34).then(() => hatLift.set(0)).catch(() => {});
+					}
+				} else quick({ head: 'worried', lean: 0.14, armCrank: -0.25, elbowCrank: -0.6, armUmbrella: -0.45, elbowUmbrella: -1.0, hatTilt: 0.2 }, 1000);
 			}
 			lastBet = bet;
+		});
+	});
+	// Double Chance switched on / off
+	let lastAnte: boolean | undefined;
+	$effect(() => {
+		const on = stateBet.activeBetModeKey.toLowerCase() === 'ante';
+		untrack(() => {
+			if (lastAnte !== undefined && on !== lastAnte) {
+				lastInteraction = time;
+				if (on) {
+					if (quick({ head: 'ecstatic', lean: -0.08, armCrank: 2.2, elbowCrank: 0.4, armUmbrella: -2.5, elbowUmbrella: -0.3, umbrellaOpen: true }, 1300)) {
+						hop(55);
+						sfx('sfx_slide_up');
+					}
+				} else if (quick({ head: 'worried', lean: 0.1, armCrank: -0.12, elbowCrank: -0.55, armUmbrella: -0.35, elbowUmbrella: -0.9 }, 1000)) sfx('sfx_slide_down');
+			}
+			lastAnte = on;
 		});
 	});
 	onMount(() => {
@@ -586,15 +697,30 @@
 			const ny = e.clientY / Math.max(1, window.innerHeight);
 			// (negated: rotations show mirrored on the flipped puppet)
 			lookTarget = -(Math.max(-1, Math.min(1, (nx - 0.25) * 2.2)) * 0.11 - (0.5 - ny) * 0.06);
+			// a real move only (a resting hand jitters by a pixel or two)
+			if (Math.hypot(e.clientX - lastPx, e.clientY - lastPy) < 24) return;
+			lastPx = e.clientX;
+			lastPy = e.clientY;
 			if (mood === 'asleep') setMood('idle');
 			else lastActivity = time;
 		};
+		// any click / tap / key of the player counts as activity too
+		const onInput = () => {
+			lastInteraction = time;
+			if (mood === 'asleep') setMood('idle');
+		};
 		window.addEventListener('pointermove', onMove);
+		window.addEventListener('pointerdown', onInput);
+		window.addEventListener('keydown', onInput);
 		return () => {
 			window.removeEventListener('pointermove', onMove);
+			window.removeEventListener('pointerdown', onInput);
+			window.removeEventListener('keydown', onInput);
 			clearTimeout(gagTimer);
 		};
 	});
+	let lastPx = -1e4;
+	let lastPy = -1e4;
 	const HIT = new Rectangle(-200, -900, 400, 900);
 
 	// ---------------------------------------------------------------- legs
@@ -637,6 +763,7 @@
 			wShrug = approach(wShrug, mood === 'shrug' ? 1 : 0, 6, dt);
 			wExcite = approach(wExcite, mood === 'winBig' || mood === 'anticipation' ? 1 : 0, 8, dt);
 			wSleep = approach(wSleep, mood === 'asleep' ? 1 : 0, 1.5, dt);
+			wGala = approach(wGala, context.stateGame.gameType === 'freegame' ? 1 : 0, 2.2, dt);
 			if (mood === 'anticipation') antT += dt;
 			if (cheerT >= 0) cheerT = cheerT + dt > 0.6 ? -1 : cheerT + dt;
 			if (wakeT >= 0) wakeT = wakeT + dt > 0.8 ? -1 : wakeT + dt;
@@ -646,7 +773,7 @@
 			look = approach(look, mood === 'idle' || mood === 'crank' ? lookTarget : 0, 4, dt);
 			if (!still && mood === 'idle' && time > nextIdleAct) {
 				if (time - lastInteraction > 3) idleAct();
-				nextIdleAct = time + 8 + Math.random() * 4;
+				nextIdleAct = time + 7 + Math.random() * 3;
 			}
 			if (tipT >= 0) tipT = tipT + dt > TIP_TOTAL ? -1 : tipT + dt;
 			if (headFade >= 1 && prevHead) prevHead = null;
@@ -1006,6 +1133,19 @@
 		     piece and meet the coat exactly; heads, hat and umbrella are cut from
 		     the same painting / its Gemini edits (tools/assets/build_pip3.py). -->
 		<SkinnedMesh key={rig.meshes.body.key} verts={rig.meshes.body.verts} uvs={rig.meshes.body.uvs} indices={rig.meshes.body.indices} weights={rig.meshes.body.weights} size={[1, 1]} {bones} />
+		<!-- free spins: a white carnation on the lapel (a painted popcorn
+		     kernel, tools/assets/build_pip_gala.py); blooms in with a pop -->
+		<Sprite
+			key="pip3_carnation"
+			anchor={0.5}
+			x={CARNATION.x}
+			y={CARNATION.y}
+			width={CARNATION.size * (0.4 + 0.6 * wGala) * (1 + Math.sin(time * 2.3) * 0.03)}
+			height={CARNATION.size * (0.4 + 0.6 * wGala) * (1 + Math.sin(time * 2.3) * 0.03)}
+			rotation={0.25 + Math.sin(time * 1.7) * 0.06}
+			alpha={wGala}
+			visible={wGala > 0.01}
+		/>
 
 		<!-- umbrella in the right fist (behind it): the closed one hangs and swings,
 		     the open canopy is held up; both stay mounted and cross-fade -->
@@ -1047,6 +1187,20 @@
 				width={HAT.size[0]}
 				height={HAT.size[1]}
 				rotation={hatRot}
+				alpha={1 - wGala}
+				visible={wGala < 0.99}
+			/>
+			<!-- free spins: the same painted hat re-graded as an ivory opera hat -->
+			<Sprite
+				key="pip3_hat_gala"
+				anchor={{ x: HAT.anchor[0], y: HAT.anchor[1] }}
+				x={HAT.at[0] - NECK.x}
+				y={hatY}
+				width={HAT.size[0]}
+				height={HAT.size[1]}
+				rotation={hatRot}
+				alpha={wGala}
+				visible={wGala > 0.01}
 			/>
 		</Container>
 	</Container>

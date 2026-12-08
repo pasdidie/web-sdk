@@ -15,6 +15,8 @@
 	 * frame, menu / sound / sign / balance left, win under the board.
 	 */
 	import { stateUi } from 'state-shared';
+	import { Tween } from 'svelte/motion';
+	import { cubicOut } from 'svelte/easing';
 	import { BLACK } from 'constants-shared/colors';
 	import { MainContainer } from 'components-layout';
 	import { Container, Rectangle } from 'pixi-svelte';
@@ -36,6 +38,12 @@
 	const RX = W - 170;
 
 	const compact = $derived(context.stateLayoutDerived.mainLayoutStandard().scale < 0.34);
+	// pass H2 (judge round 4: the free spins count on this sign was 7-9 px at
+	// 920x433): the sign grows while it shows the count (number >= 14 px)
+	const fsGrow = new Tween(stateUi.freeSpinCounterShow ? 1.45 : 1, { duration: 420, easing: cubicOut });
+	$effect(() => {
+		fsGrow.target = stateUi.freeSpinCounterShow ? 1.45 : 1;
+	});
 	// compact (popout S) positions, main units; ticket y = top of the panel
 	const C = {
 		menu: { x: 110, y: 250, s: 1.15 },
@@ -68,7 +76,7 @@
 	<Container x={C.sound.x} y={C.sound.y} scale={C.sound.s}>
 		{@render props.buttonSoundSwitch({ anchor: 0.5 })}
 	</Container>
-	<Container x={C.sign.x} y={C.sign.y} scale={C.sign.s}>
+	<Container x={C.sign.x} y={C.sign.y} scale={C.sign.s * fsGrow.current}>
 		<BuyBonusSign anchor={0.5} />
 	</Container>
 	<!-- pass G2: caption above the window, value alone in it, crisp (SharpText) -->
@@ -97,7 +105,7 @@
 	<Container x={LX} y={H - 900} scale={BTN}>
 		{@render props.buttonMenu({ anchor: 0.5 })}
 	</Container>
-	<Container x={LX} y={H - 690} scale={0.95} rotation={0}>
+	<Container x={LX} y={H - 690} scale={0.95 * fsGrow.current} rotation={0}>
 		<BuyBonusSign anchor={0.5} />
 	</Container>
 	<Container x={LX} y={H - 480} scale={BTN * 0.9}>

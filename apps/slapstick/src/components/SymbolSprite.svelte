@@ -3,14 +3,15 @@
 	// bit if no other one started in the last IDLE_GAP_MS, so the board never
 	// moves in sync (a reel turns here, two seconds later a ticket flips there).
 	// pass D (judge: "no symbol gesture visible in 5 s of idle"): one bit every
-	// 2 to 3.6 s board-wide
-	let nextGap = 2000;
+	// 2 to 3.6 s board-wide; pass H2 (judge round 4: "symbols nearly still"):
+	// one every 1.5 to 3 s, and the whole symbol hops (see `bump` below)
+	let nextGap = 1500;
 	let lastIdleStart = 0;
 	const claimIdleSlot = () => {
 		const now = performance.now();
 		if (now - lastIdleStart < nextGap) return false;
 		lastIdleStart = now;
-		nextGap = 2000 + Math.random() * 1600;
+		nextGap = 1500 + Math.random() * 1500;
 		if (import.meta.env.DEV) (window as any).__idleBits = ((window as any).__idleBits ?? 0) + 1;
 		return true;
 	};
@@ -87,7 +88,7 @@
 				last = ts;
 				if (gt >= IDLE_LEN) {
 					gt = -1;
-					timer = setTimeout(play, 3500 + Math.random() * 5000);
+					timer = setTimeout(play, 2500 + Math.random() * 3500);
 					return;
 				}
 				frame = requestAnimationFrame(tick);
@@ -103,10 +104,28 @@
 	});
 	// ease the gesture out over its last 0.25 s so it lands on the painting
 	const exit = $derived(gt < 0 ? 0 : 1 - Math.max(0, Math.min(1, (gt - GESTURE_S) / 0.25)));
+	// pass H2: the gesture alone read as "nearly still" at 920x520. The whole
+	// object now does a little jump with it: anticipation squash (0-0.12 s),
+	// stretch up with an overshoot (to 0.4 s), a tilt that swings back and
+	// settles exactly on the painting by the end of the clip.
+	const hop = $derived.by(() => {
+		if (gt < 0) return { y: 0, sx: 1, sy: 1, r: 0 };
+		const t = gt;
+		const squash = t < 0.12 ? Math.sin((t / 0.12) * Math.PI) : 0;
+		const up = t >= 0.12 && t < 0.62 ? Math.sin(((t - 0.12) / 0.5) * Math.PI) : 0;
+		const land = t >= 0.62 && t < 0.82 ? Math.sin(((t - 0.62) / 0.2) * Math.PI) : 0;
+		const env = Math.max(0, 1 - t / IDLE_LEN);
+		return {
+			y: -up * height * 0.07,
+			sx: 1 + squash * 0.06 - up * 0.03 + land * 0.04,
+			sy: 1 - squash * 0.07 + up * 0.06 - land * 0.05,
+			r: Math.sin(t * 9) * 0.07 * env * (t > 0.12 ? 1 : 0),
+		};
+	});
 </script>
 
 {#if gt >= 0 && hasParts}
-	<Container x={props.x} y={props.y}>
+	<Container x={props.x} y={(props.y ?? 0) + hop.y} scale={{ x: hop.sx, y: hop.sy }} rotation={hop.r}>
 		<SymbolParts assetKey={props.symbolInfo.assetKey} {width} {height} t={Math.min(gt, GESTURE_S)} {exit} />
 	</Container>
 {:else}

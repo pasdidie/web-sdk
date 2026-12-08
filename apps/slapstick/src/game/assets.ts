@@ -209,6 +209,9 @@ export default {
 	pip3_arm_L: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig3/pip3_arm_L.png', import.meta.url).href },
 	pip3_arm_R: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig3/pip3_arm_R.png', import.meta.url).href },
 	pip3_hat: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig3/pip3_hat.png', import.meta.url).href },
+	// pass H2: free-spins gala look (tools/assets/build_pip_gala.py)
+	pip3_hat_gala: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig3/pip3_hat_gala.png', import.meta.url).href },
+	pip3_carnation: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig3/pip3_carnation.png', import.meta.url).href },
 	pip3_umbrella: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig3/pip3_umbrella.png', import.meta.url).href },
 	pip3_head_neutral: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig3/pip3_head_neutral.png', import.meta.url).href },
 	pip3_head_sly: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/rig3/pip3_head_sly.png', import.meta.url).href },
