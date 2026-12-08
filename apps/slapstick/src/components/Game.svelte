@@ -49,6 +49,7 @@
 	import MarqueeTicket from './ui/MarqueeTicket.svelte';
 	import PieGag from './PieGag.svelte';
 	import LowBalanceNotice from './LowBalanceNotice.svelte';
+	import ReplayTag from './ReplayTag.svelte';
 	import { Filter } from 'pixi.js';
 
 	const context = getContext();
@@ -79,6 +80,8 @@
 		spinReelKey: 'ui_reel',
 		// button hit zones clipped to each button (glow halos stole neighbours' clicks)
 		tightHitArea: true,
+		// judge round 4: no tiny STOP on the spin button while nothing spins
+		reelsSpinning: () => context.stateGame.board.some((reel) => reel.reelState.motion !== 'stopped'),
 		// ui_console.png is 968x207: stepped end caps ~110px wide each
 		console: { key: 'ui_console', slice: { left: 110, right: 110, top: 30, bottom: 30 } },
 		// bet bar v5: every control a little theatre-marquee piece with its bulbs
@@ -370,6 +373,8 @@
 
 <!-- guideline 14: spin blocked by the balance -> say why -->
 <LowBalanceNotice />
+<!-- judge round 4: a replay is labelled as one -->
+<ReplayTag />
 
 <Modals>
 	{#snippet version()}
