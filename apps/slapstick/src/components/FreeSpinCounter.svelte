@@ -6,59 +6,112 @@
 </script>
 
 <script lang="ts">
+	/**
+	 * pass I (judge round 5: "FREE SPINS 4/8" was a ~90x20 px ticket in the
+	 * bar's corner): the spin count hangs over the top moulding of the screen
+	 * frame on the bar's painted ticket window (ui/v5/ticket.png), about twice
+	 * the Silver Reels RESPINS ticket. It drops in on its wires when the free
+	 * spins start and flips over on its pin at every new spin (the number
+	 * swaps edge-on), with a little swing; the count pops on the new side.
+	 * stateUi.freeSpinCounterShow / Current / Total drive it (the book events
+	 * updateFreeSpin / freeSpinEnd / retrigger already keep them).
+	 */
+	import { onMount, untrack } from 'svelte';
+	import { Container, Sprite, Text } from 'pixi-svelte';
 	import { MainContainer } from 'components-layout';
-	import { FadeContainer } from 'components-pixi';
+	import { stateI18nDerived, stateUi } from 'state-shared';
 
 	import { getContext } from '../game/context';
 	import { SYMBOL_SIZE } from '../game/constants';
-	import { Container, Sprite, Text } from 'pixi-svelte';
-	import { silverText } from '../game/textStyles';
+	import { FRAME_GEOM } from '../game/stateGame.svelte';
+	import { prefersReducedMotion } from '../game/animationConfig';
 
 	const context = getContext();
-	// Small intertitle card just right of the screen frame (frame = board
-	// height x 1.08 / 0.575 tall, 1200/896 ratio -- see BoardFrame.svelte).
-	const panelKey = 'intertitle_frame';
-	const PANEL_RATIO_DESKTOP = 1376 / 768;
-	const panelWidth = $derived(SYMBOL_SIZE * 1.9);
-	const frameHalfWidth = $derived(
-		(((context.stateGameDerived.boardLayout().height * context.stateGameDerived.boardLayout().scale * 1.08) / 0.575) * (1200 / 896)) / 2,
+	const still = prefersReducedMotion();
+
+	// ticket window art 691x237 (bbox 5..686 x 4..232)
+	const portrait = $derived(context.stateLayoutDerived.layoutType() === 'portrait');
+	const TW = $derived(SYMBOL_SIZE * (portrait ? 2.7 : 3.4));
+	const TH = $derived(TW * (237 / 691));
+
+	const board = $derived(context.stateGameDerived.boardLayout());
+	// landscape: centred on the frame's top moulding, a touch above it.
+	// portrait: the SLAPSTICK sign hangs on the frame's top, so the ticket hangs
+	// under the frame instead, over the footlights, left of Pip
+	const frameTop = $derived(board.y - FRAME_GEOM.visibleH * 0.5 * board.scale);
+	const frameBottom = $derived(board.y + FRAME_GEOM.visibleH * 0.5 * board.scale);
+	const x = $derived(portrait ? board.x - SYMBOL_SIZE * 0.55 : board.x);
+	const y = $derived(portrait ? frameBottom + TH * 0.55 : frameTop - TH * 0.08);
+
+	let t = $state(0);
+	let shownAt = $state(-1);
+	let flipAt = $state(-1);
+	let shown = $state(stateUi.freeSpinCounterShow);
+	// the count before the last change (shown until the card is edge-on)
+	let prevCount = $state(stateUi.freeSpinCounterCurrent);
+	let lastN = stateUi.freeSpinCounterCurrent;
+
+	onMount(() => {
+		let last = 0;
+		let frame = requestAnimationFrame(function tick(ts) {
+			t += last ? Math.min((ts - last) / 1000, 0.05) : 0;
+			last = ts;
+			frame = requestAnimationFrame(tick);
+		});
+		return () => cancelAnimationFrame(frame);
+	});
+
+	$effect(() => {
+		const on = stateUi.freeSpinCounterShow;
+		untrack(() => {
+			if (on && !shown) shownAt = t;
+			shown = on;
+		});
+	});
+	$effect(() => {
+		const n = stateUi.freeSpinCounterCurrent;
+		untrack(() => {
+			if (n === lastN) return;
+			prevCount = lastN;
+			lastN = n;
+			if (shown && !still) flipAt = t;
+		});
+	});
+
+	// drop on its wires (s since shown): falls from above, damped bounce
+	const ds = $derived(shownAt < 0 ? 10 : t - shownAt);
+	const drop = $derived(still ? 0 : Math.max(-0.08, Math.exp(-ds * 6) * Math.cos(ds * 13)));
+	// flip on its pin (s since the count moved): 0.36 s, the face swaps edge-on
+	const fs = $derived(flipAt < 0 ? 10 : t - flipAt);
+	const flipU = $derived(Math.min(1, fs / 0.36));
+	const flipScale = $derived(fs >= 0.36 ? 1 : Math.max(0.04, Math.abs(Math.cos(flipU * Math.PI))));
+	const swing = $derived(
+		still ? 0 : 0.05 * Math.exp(-Math.min(ds, fs) * 2.6) * Math.sin(Math.min(ds, fs) * 8) + 0.008 * Math.sin(t * 1.6),
 	);
-	const panelSizes = $derived({
-		width: panelWidth,
-		height: panelWidth / PANEL_RATIO_DESKTOP,
-	});
-	const scale = 1;
-	const position = $derived({
-		// portrait: centred on the frame top (its corner would leave the 800px stage)
-		x:
-			context.stateGameDerived.boardLayout().x +
-			(context.stateLayoutDerived.layoutType() === 'portrait' ? 0 : frameHalfWidth - SYMBOL_SIZE * 0.45),
-		y: context.stateGameDerived.boardLayout().y - context.stateGameDerived.boardLayout().height * 0.5 * context.stateGameDerived.boardLayout().scale,
-	});
-
-	const fontSize = SYMBOL_SIZE * 0.16;
-
-	let show = $state(false);
-	let current = $state(0);
-	let total = $state(0);
-
-	context.eventEmitter.subscribeOnMount({
-		freeSpinCounterShow: () => (show = true),
-		freeSpinCounterHide: () => (show = false),
-		freeSpinCounterUpdate: (emitterEvent) => {
-			if (emitterEvent.current !== undefined) current = emitterEvent.current;
-			if (emitterEvent.total !== undefined) total = emitterEvent.total;
-		},
-	});
+	const pop = $derived(fs > 0.7 ? 1 : fs < 0.18 ? 1 : 1 + 0.18 * Math.exp(-(fs - 0.18) * 7) * Math.sin((fs - 0.18) * 14));
+	const alpha = $derived(shown ? Math.min(1, ds / 0.15) : 0);
+	// the count swaps while the card is edge-on (first half of the flip shows the old one)
+	const shownCount = $derived(fs < 0.18 ? prevCount : stateUi.freeSpinCounterCurrent);
+	const t_ = stateI18nDerived.translate;
 </script>
 
 <MainContainer>
-	<FadeContainer {show} {...position} {scale}>
-		<Container x={panelSizes.width * 0.5} y={panelSizes.height * 0.5}>
-			<Sprite key={panelKey} anchor={0.5} {...panelSizes} />
-			<!-- two centred lines inside the intertitle card's black field -->
-			<Text anchor={0.5} y={-panelSizes.height * 0.13} text="FREE SPINS" style={silverText(fontSize)} />
-			<Text anchor={0.5} y={panelSizes.height * 0.15} text={`${current} / ${total}`} style={silverText(fontSize * 1.35)} />
+	<Container {x} y={y - drop * TH * 3} rotation={swing} visible={shown} {alpha}>
+		<Container scale={{ x: 1, y: flipScale }}>
+			<Sprite key="ui5_ticket" anchor={0.5} width={TW} height={TH} />
+			<Text
+				anchor={0.5}
+				y={-TH * 0.17}
+				text={t_('FREE SPINS')}
+				style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.22, fill: 0xd8d2c4, letterSpacing: 3 }}
+			/>
+			<Container y={TH * 0.13} scale={pop}>
+				<Text
+					anchor={0.5}
+					text={`${shownCount} / ${stateUi.freeSpinCounterTotal}`}
+					style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.36, fill: 0xffffff, letterSpacing: 2 }}
+				/>
+			</Container>
 		</Container>
-	</FadeContainer>
+	</Container>
 </MainContainer>

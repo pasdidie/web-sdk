@@ -25,7 +25,49 @@ export const stateBigWin = $state({
 	// judge round 4: every big-win card of a round gets the next title / Pip
 	// pose variant (0, 1, 2, ...), so repeats never look identical
 	variant: 0,
+	// pass I (judge round 5: Pip and his camera over the GRAND FINALE card,
+	// "PRESS ANYWHERE" on the card's moulding): the free stage for a big-win
+	// card, main-container coordinates (Game.svelte keeps it up to date from
+	// Pip's placement): right of Pip and his camera in landscape, above Pip in
+	// portrait, inside the visible canvas.
+	zone: { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity },
 });
+
+/** pass I: one fixed word per tier (judge round 5: random synonyms read as a broken ladder) */
+export const TIER_TITLES: Record<string, string> = {
+	big: 'BRAVO!',
+	superwin: 'WHAT LUCK!',
+	mega: 'MARVELLOUS!',
+	epic: 'SENSATIONAL!',
+	max: 'THE GRAND FINALE!',
+};
+
+/**
+ * pass I: lay a big-win card (or the free spins end card) out in the free
+ * stage zone. `halfW`/`up`/`down` are the dressed card's extents per unit of
+ * card width; `cap` is the card width it would take with room to spare.
+ * Returns the card width and its centre, plus the caption line just under it.
+ */
+export const fitCard = (
+	cap: number,
+	ext: { halfW: number; up: number; down: number },
+	at: { x: number; y: number },
+	caption = 64,
+) => {
+	const z = stateBigWin.zone;
+	const pad = 10;
+	const zw = z.right - z.left - pad * 2;
+	const zh = z.bottom - z.top - pad * 2 - caption;
+	const w = Math.max(80, Math.min(cap, zw / (ext.halfW * 2), zh / (ext.up + ext.down)));
+	// centre: where it was, pushed inside the zone
+	const lo = z.left + pad + w * ext.halfW;
+	const hi = z.right - pad - w * ext.halfW;
+	const x = lo > hi ? (z.left + z.right) / 2 : Math.min(hi, Math.max(lo, at.x));
+	const top = z.top + pad + w * ext.up;
+	const bottom = z.bottom - pad - caption - w * ext.down;
+	const y = top > bottom ? (top + bottom) / 2 : Math.min(bottom, Math.max(top, at.y));
+	return { width: w, x, y, captionY: y + w * ext.down + 8 };
+};
 
 /** big-win tier aliases in order (Win.svelte TIERS uses the same order) */
 export const BIG_TIERS = ['big', 'superwin', 'mega', 'epic', 'max'] as const;

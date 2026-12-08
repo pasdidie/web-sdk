@@ -93,13 +93,10 @@
 		<Container {...center} y={center.y + (pressed ? 2 : 0)} scale={{ x: (pressed ? 0.96 : hovered && !disabled ? 1.04 : 1) * (1 + pulse.current * 0.06) * breathe, y: (pressed ? 0.96 : hovered && !disabled ? 1.04 : 1) * flipScale * (1 + pulse.current * 0.06) * breathe }}>
 			<MarqueeBulbs item="buyBonus" width={W * 1.06} mode={modeFor(hovered, pressed)} seed={0.55} tint={disabled && !showFs ? 0x9a9a9a : 0xffffff} baseKey={lit ? 'ui5_buyBonusLit' : undefined} />
 			{#if showFs}
-				<Text anchor={0.5} y={-17} text={stateI18nDerived.translate('FREE SPINS')} style={{ align: 'center', ...metalTextStyle(19, { fontWeight: '600' }), letterSpacing: 3 }} />
-				<Text
-					anchor={0.5}
-					y={14}
-					text={`${stateUi.freeSpinCounterCurrent} / ${stateUi.freeSpinCounterTotal}`}
-					style={{ align: 'center', ...metalTextStyle(32, { fontWeight: '700' }), letterSpacing: 2 }}
-				/>
+				<!-- pass I: the count itself hangs over the screen (FreeSpinCounter); the
+				     sign only says which show is playing, no duplicate count -->
+				<Text anchor={0.5} y={-12} text={stateI18nDerived.translate('FREE SPINS')} style={{ align: 'center', ...metalTextStyle(24, { fontWeight: '700' }), letterSpacing: 3 }} />
+				<Text anchor={0.5} y={17} text={stateI18nDerived.translate('NOW SHOWING')} style={{ align: 'center', ...metalTextStyle(15, { fontWeight: '600' }), letterSpacing: 2 }} />
 			{:else if active}
 				<!-- judge round 2: "DISABLE" did not say what it turns off -->
 				<SharpText

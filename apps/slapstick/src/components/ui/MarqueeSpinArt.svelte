@@ -58,7 +58,8 @@
 	<MarqueeBulbs item="spinRing" width={D} {mode} seed={0.4} {tint} />
 	<Sprite anchor={0.5} key="ui5_spinHub" width={D * meta.spin.hubScale * 1.25} height={D * meta.spin.hubScale * 1.25} {tint} />
 	{#if !props.isSpin}
-		<Graphics draw={(g) => g.circle(0, 0, D * meta.spin.hubScale * 0.72).fill({ color: 0x0b0b0a })} />
-		<Text anchor={0.5} text={props.stopLabel} style={metalTextStyle(UI_BASE_FONT_SIZE * 0.34, { fontWeight: '600' })} />
+		<!-- pass I (judge round 5: STOP ~30 px in its dark disc): a bigger disc and label -->
+		<Graphics draw={(g) => g.circle(0, 0, D * meta.spin.hubScale * 1.0).fill({ color: 0x0b0b0a, alpha: 0.94 })} />
+		<Text anchor={0.5} text={props.stopLabel} style={{ ...metalTextStyle(UI_BASE_FONT_SIZE * 0.5, { fontWeight: '700' }), fill: 0xffffff, letterSpacing: 2 }} />
 	{/if}
 </Container>

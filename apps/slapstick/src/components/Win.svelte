@@ -59,7 +59,7 @@
 	import { getContext } from '../game/context';
 	import { shakeCamera } from '../game/camera.svelte';
 	import { prefersReducedMotion } from '../game/animationConfig';
-	import { stateBigWin } from '../game/stateBigWin.svelte';
+	import { stateBigWin, TIER_TITLES, fitCard } from '../game/stateBigWin.svelte';
 	import config from '../game/config';
 
 	const context = getContext();
@@ -68,14 +68,16 @@
 
 	// The big tiers, in order, with the multiple of the bet where each starts
 	// (math src/config/config.py get_win_level "standard": 15 / 30 / 50 / 100 / wincap).
-	const TIERS: { alias: WinLevelAlias; from: number; titles: string[]; music: string }[] = [
-		{ alias: 'big', from: 15, titles: ['BRAVO!', 'ENCORE!', 'HURRAH!'], music: 'bgm_winlevel_big' },
-		{ alias: 'superwin', from: 30, titles: ['WHAT LUCK!', 'LUCKY BREAK!', 'WHAT A HIT!'], music: 'bgm_winlevel_superwin' },
-		{ alias: 'mega', from: 50, titles: ['MARVELLOUS!', 'SPLENDID!', 'MAGNIFICENT!'], music: 'bgm_winlevel_mega' },
-		{ alias: 'epic', from: 100, titles: ['SENSATIONAL!', 'SPECTACULAR!', 'STUPENDOUS!'], music: 'bgm_winlevel_epic' },
-		{ alias: 'max', from: 5000, titles: ['THE GRAND FINALE!'], music: 'bgm_winlevel_max' },
+	// pass I (judge round 5): ONE fixed word per tier, a repeat keeps its word
+	// (Pip's pose and the card's motion vary instead)
+	const TIERS: { alias: WinLevelAlias; from: number; music: string }[] = [
+		{ alias: 'big', from: 15, music: 'bgm_winlevel_big' },
+		{ alias: 'superwin', from: 30, music: 'bgm_winlevel_superwin' },
+		{ alias: 'mega', from: 50, music: 'bgm_winlevel_mega' },
+		{ alias: 'epic', from: 100, music: 'bgm_winlevel_epic' },
+		{ alias: 'max', from: 5000, music: 'bgm_winlevel_max' },
 	];
-	const titleOf = (i: number, v: number) => TIERS[i].titles[v % TIERS[i].titles.length];
+	const titleOf = (i: number) => TIER_TITLES[TIERS[i].alias];
 	// whole count-up per final tier (s)
 	const TOTAL_S: Record<string, number> = { big: 3, superwin: 4.5, mega: 5.5, epic: 6.5, max: 8 };
 	const HOLD_MS = 1600; // final amount on screen before the card leaves on its own
@@ -245,13 +247,25 @@
 	});
 
 	const isBig = $derived(winLevelData?.type === 'big');
-	// the card's inner width (same sizing as WinAnimationSprite): title and amount stay inside
-	const cardInnerW = $derived(
-		Math.min(
-			context.stateGameDerived.boardLayout().height * 2.1,
-			(context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale) * 0.72,
-		) * 0.66,
+	// pass I (judge round 5: Pip and his camera over the card, "PRESS ANYWHERE"
+	// on its moulding): the card is laid out in the free stage zone (right of
+	// Pip in landscape, above him in portrait) and the caption hangs under it.
+	// Dressed extents per unit of card width (WinAnimationSprite: silver frame
+	// grown to the top tier, the curtain proscenium, the marquee crest above).
+	const CARD_EXT = { halfW: 0.72, up: 0.52, down: 0.5 };
+	const nominalW = $derived(context.stateGameDerived.boardLayout().height * 2.1);
+	const card = $derived(
+		fitCard(
+			Math.min(nominalW, (context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale) * 0.72),
+			CARD_EXT,
+			{ x: context.stateGameDerived.boardLayout().x, y: context.stateGameDerived.boardLayout().y },
+			60,
+		),
 	);
+	// the title / amount block is sized for the nominal card: scale it with the card
+	const textScale = $derived(card.width / nominalW);
+	// the card's inner width in that block's units (title and amount stay inside)
+	const cardInnerW = $derived(nominalW * 0.62);
 	const tierData = $derived(tier >= 0 ? TIERS[tier] : undefined);
 </script>
 
@@ -263,15 +277,16 @@
 		<WinCoins emit={!bigDone} levelAlias={tierData?.alias ?? 'big'} />
 
 		<MainContainer>
-			<Container x={context.stateGameDerived.boardLayout().x} y={context.stateGameDerived.boardLayout().y}>
-				<WinAnimation animationMap={winLevelData.animation} {tier} {finale}>
+			<Container x={card.x} y={card.y}>
+				<WinAnimation animationMap={winLevelData.animation} {tier} finale={finale && tier >= TIERS.length - 1} width={card.width}>
+					<Container scale={textScale}>
 					{#key tier}
 						{#if tierData}
 							<PopIn y={-SYMBOL_SIZE * 0.92}>
 								<ResponsiveText
 									anchor={0.5}
-									maxWidth={cardInnerW * (finale ? 0.9 : 1.03)}
-									text={t(titleOf(tier, variant))}
+									maxWidth={cardInnerW * (finale ? 0.9 : 1)}
+									text={t(titleOf(tier))}
 									style={{
 										fontFamily: 'Limelight, serif',
 										fontSize: SYMBOL_SIZE * (0.4 + tier * 0.025),
@@ -299,11 +314,12 @@
 							/>
 						</PopIn>
 					{/if}
+					</Container>
 				</WinAnimation>
 			</Container>
 		</MainContainer>
 
-		<PressToContinue showText={true} onpress={() => (bigDone ? close() : skip())} />
+		<PressToContinue showText={true} at={{ x: card.x, y: card.captionY }} onpress={() => (bigDone ? close() : skip())} />
 		{#if flash.current > 0.01}
 			<CanvasSizeRectangle backgroundColor={0xfffaf0} backgroundAlpha={flash.current} />
 		{/if}

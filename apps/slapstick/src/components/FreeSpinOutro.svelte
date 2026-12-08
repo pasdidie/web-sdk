@@ -4,7 +4,7 @@
 	export type EmitterEventFreeSpinOutro =
 		| { type: 'freeSpinOutroShow' }
 		| { type: 'freeSpinOutroHide' }
-		| { type: 'freeSpinOutroCountUp'; amount: number; winLevelData: WinLevelData };
+		| { type: 'freeSpinOutroCountUp'; amount: number; winLevelData: WinLevelData; belowCost?: boolean };
 </script>
 
 <script lang="ts">
@@ -20,7 +20,8 @@
 	import NumberPopSprite from './NumberPopSprite.svelte';
 	import PressToContinue from './PressToContinue.svelte';
 	import WinCoins from './WinCoins.svelte';
-	import { stateBigWin, bigTierIndex } from '../game/stateBigWin.svelte';
+	import { stateBigWin, bigTierIndex, fitCard, TIER_TITLES } from '../game/stateBigWin.svelte';
+	import { SYMBOL_SIZE, BOARD_DIMENSIONS } from '../game/constants';
 	import { shakeCamera } from '../game/camera.svelte';
 	import { stateI18nDerived } from 'state-shared';
 
@@ -39,12 +40,6 @@
 	// card. When the total reaches the big tiers the end card celebrates it:
 	// the tier's word as the title, the tier music and knock, Pip's tier dance.
 	let tierTitle = $state('');
-	const TIER_WORDS: Record<string, string[]> = {
-		big: ['BRAVO!', 'ENCORE!', 'HURRAH!'],
-		superwin: ['WHAT LUCK!', 'LUCKY BREAK!', 'WHAT A HIT!'],
-		mega: ['MARVELLOUS!', 'SPLENDID!', 'MAGNIFICENT!'],
-		epic: ['SENSATIONAL!', 'SPECTACULAR!', 'STUPENDOUS!'],
-	};
 	const TIER_MUSIC: Record<string, string> = {
 		big: 'bgm_winlevel_big',
 		superwin: 'bgm_winlevel_superwin',
@@ -53,6 +48,20 @@
 	};
 	const t = stateI18nDerived.translate;
 
+	// pass I (judge round 5: the caption on the moulding, the card under Pip):
+	// the end card is laid out in the free stage zone, the caption hangs under it
+	const PANEL_W = SYMBOL_SIZE * BOARD_DIMENSIONS.x * 2 * 0.9;
+	const fit = $derived(
+		fitCard(
+			Math.min(PANEL_W, (context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale) * 0.9),
+			{ halfW: 0.52, up: 0.34, down: 0.31 },
+			{ x: context.stateGameDerived.boardLayout().x, y: context.stateGameDerived.boardLayout().y },
+			60,
+		),
+	);
+	// pass I: a bought round that does not pay back its price is not celebrated
+	let belowCost = $state(false);
+
 	context.eventEmitter.subscribeOnMount({
 		freeSpinOutroShow: () => (show = true),
 		freeSpinOutroHide: async () => (show = false),
@@ -60,12 +69,13 @@
 			amount = emitterEvent.amount;
 			winLevelData = emitterEvent.winLevelData;
 			maxWin = stateBigWin.maxWin;
+			belowCost = !!(emitterEvent as any).belowCost;
 			tierTitle = '';
 			const alias = emitterEvent.winLevelData?.alias as string;
-			if (!maxWin && emitterEvent.winLevelData?.type === 'big' && TIER_WORDS[alias]) {
+			if (!maxWin && emitterEvent.winLevelData?.type === 'big' && TIER_MUSIC[alias] && !belowCost) {
 				const variant = stateBigWin.variant++;
-				const words = TIER_WORDS[alias];
-				tierTitle = words[variant % words.length];
+				// pass I: one fixed word per tier, stable on resume
+				tierTitle = TIER_TITLES[alias];
 				const tier = bigTierIndex(alias);
 				context.eventEmitter.broadcast({ type: 'winTier', alias, tier, variant } as any);
 				context.eventEmitter.broadcast({ type: 'soundMusic', name: TIER_MUSIC[alias] } as any);
@@ -90,20 +100,19 @@
 
 <FadeContainer {show}>
 	{#if winLevelData}
-		{@const isBigWin = winLevelData.type === 'big'}
 		<CanvasSizeRectangle backgroundColor={0x000000} backgroundAlpha={0.5} />
 		<!-- the shower falls BEHIND the card and stops after a moment (judge round 2) -->
 		<WinCoins emit={showering} levelAlias={maxWin ? 'max' : winLevelData?.alias} />
 
-		<FreeSpinAnimation>
+		<FreeSpinAnimation fit={{ x: fit.x, y: fit.y, width: fit.width }}>
 			{#snippet children({ sizes })}
 				<Text
 					anchor={{ x: 0.5, y: 1 }}
 					y={-sizes.width * 0.095}
-					text={maxWin ? t('MAX WIN REACHED') : tierTitle ? t(tierTitle) : isBigWin ? t('FREE SPINS COMPLETE') : t('WIN')}
+					text={maxWin ? t('MAX WIN REACHED') : tierTitle ? t(tierTitle) : t('FREE SPINS COMPLETE')}
 					style={tierTitle
 						? { fontFamily: 'Limelight, serif', fontSize: sizes.width * 0.07, fill: 0xf2eee4, letterSpacing: 4 }
-						: silverText(sizes.width * (maxWin ? 0.05 : isBigWin ? 0.043 : 0.06))}
+						: silverText(sizes.width * (maxWin ? 0.05 : 0.043))}
 				/>
 
 				<NumberPopSprite>
@@ -124,6 +133,6 @@
 			{/snippet}
 		</FreeSpinAnimation>
 
-		<PressToContinue onpress={() => oncomplete()} />
+		<PressToContinue at={{ x: fit.x, y: fit.captionY }} onpress={() => oncomplete()} />
 	{/if}
 </FadeContainer>

@@ -16,6 +16,8 @@
 
 	type Props = {
 		children: Snippet<[{ sizes: Sizes }]>;
+		/** pass I: lay the panel out here (main units: centre and panel width), e.g. clear of Pip */
+		fit?: { x: number; y: number; width: number };
 	};
 
 	const props: Props = $props();
@@ -64,8 +66,9 @@
 
 <MainContainer>
 	<Container
-		x={context.stateGameDerived.boardLayout().x}
-		y={context.stateGameDerived.boardLayout().y}
+		x={props.fit?.x ?? context.stateGameDerived.boardLayout().x}
+		y={props.fit?.y ?? context.stateGameDerived.boardLayout().y}
+		scale={props.fit ? props.fit.width / (PANEL_SIZES.width * 0.9) : 1}
 		pivot={anchorToPivot({ anchor: 0.5, sizes: BACKGROUND_SIZES })}
 	>
 		<Container x={PANEL_SIZES.width * 0.5} y={PANEL_SIZES.height * (0.4 + drop * 1.6) - PANEL_SIZES.height * 0.5} rotation={swing}>

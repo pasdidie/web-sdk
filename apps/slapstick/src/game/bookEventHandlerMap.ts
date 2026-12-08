@@ -35,6 +35,20 @@ const capped = (amount: number) => Math.min(amount, stateBigWin.cap, MAX_WIN_BOO
 const roundTotalBefore = (bookEvents: BookEvent[], index: number) =>
 	((_.findLast(bookEvents, (e) => e.type === 'setTotalWin' && (e as any).index < index) as any)?.amount ?? 0) as number;
 
+// pass I (judge round 5: "BRAVO! $17.00" on a $62 Silver Reels buy, a net
+// loss celebrated): the tiers stay computed on the base bet as the math does,
+// but a round that does not pay back the price of its mode (a buy, Double
+// Chance) is never celebrated: its big wins are presented as a plain win.
+const belowCost = (bookEvents: BookEvent[] | undefined) => {
+	const mode = stateBetDerived.activeBetMode();
+	const cost = !mode || mode.type === 'default' ? 1 : (mode.costMultiplier ?? 1);
+	if (cost <= 1) return false;
+	const finalWin = _.findLast(bookEvents ?? [], (e) => e.type === 'finalWin') as BookEventOfType<'finalWin'> | undefined;
+	const total = finalWin?.amount ?? (Number.isFinite(stateBigWin.cap) ? stateBigWin.cap : undefined);
+	return total !== undefined && total < cost * BOOK_AMOUNT_MULTIPLIER;
+};
+const PLAIN_WIN = winLevelMap[5 as WinLevel];
+
 const winLevelSoundsPlay = ({ winLevelData, music = true }: { winLevelData: WinLevelData; music?: boolean }) => {
 	// big wins take the whole stage (like the free spins intro / outro): the
 	// bar steps aside so "press anywhere" never sits on top of its buttons
@@ -317,18 +331,20 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		stateUi.freeSpinCounterCurrent = bookEvent.amount + 1;
 		stateUi.freeSpinCounterTotal = bookEvent.total;
 	},
-	freeSpinEnd: async (bookEvent: BookEventOfType<'freeSpinEnd'>) => {
+	freeSpinEnd: async (bookEvent: BookEventOfType<'freeSpinEnd'>, { bookEvents }: BookEventContext) => {
 		const winLevelData = winLevelMap[bookEvent.winLevel as WinLevel];
+		const noCheer = winLevelData?.type === 'big' && belowCost(bookEvents);
 
 		await eventEmitter.broadcastAsync({ type: 'uiHide' });
 		eventEmitter.broadcast({ type: 'freeSpinOutroShow' });
-		eventEmitter.broadcast({ type: 'pipMood', mood: 'winBig' });
+		eventEmitter.broadcast({ type: 'pipMood', mood: noCheer ? 'winMedium' : 'winBig' });
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_youwon_panel' });
-		winLevelSoundsPlay({ winLevelData });
+		winLevelSoundsPlay({ winLevelData: noCheer ? PLAIN_WIN : winLevelData });
 		await eventEmitter.broadcastAsync({
 			type: 'freeSpinOutroCountUp',
 			amount: capped(bookEvent.amount),
 			winLevelData,
+			belowCost: noCheer,
 		});
 		winLevelSoundsStop();
 		eventEmitter.broadcast({ type: 'freeSpinOutroHide' });
@@ -368,7 +384,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 	},
 	setWin: async (bookEvent: BookEventOfType<'setWin'>, { bookEvents }: BookEventContext) => {
 		syncCap(bookEvents);
-		const winLevelData = winLevelMap[bookEvent.winLevel as WinLevel];
+		const levelData = winLevelMap[bookEvent.winLevel as WinLevel];
+		const winLevelData = levelData?.type === 'big' && belowCost(bookEvents) ? PLAIN_WIN : levelData;
 		// never more than this spin may add under the round cap
 		const amount = Math.max(0, Math.min(bookEvent.amount, capped(Infinity) - roundTotalBefore(bookEvents, (bookEvent as any).index)));
 		const isBig = winLevelData?.type === 'big';

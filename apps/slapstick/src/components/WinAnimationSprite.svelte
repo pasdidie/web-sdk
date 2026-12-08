@@ -31,6 +31,8 @@
 		tier?: number;
 		/** THE GRAND FINALE (max tier): its own staging, not the tier ladder */
 		finale?: boolean;
+		/** pass I: the card width, laid out by Win.svelte in the free stage zone */
+		width?: number;
 		children: Snippet;
 	};
 
@@ -42,7 +44,7 @@
 	// up to 1.22x at the top tier) ran past the screen edges: cap it to the
 	// canvas width in main-layout units
 	const canvasW = $derived(context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale);
-	const bannerWidth = $derived(Math.min(context.stateGameDerived.boardLayout().height * 2.1, canvasW * 0.72));
+	const bannerWidth = $derived(props.width ?? Math.min(context.stateGameDerived.boardLayout().height * 2.1, canvasW * 0.72));
 	const bannerHeight = $derived(bannerWidth / (1376 / 768));
 	// The card hangs from a point above its top edge, so it swings like a sign on two wires.
 	const pivotY = $derived(-bannerHeight * 0.9);
@@ -153,6 +155,19 @@
 	const curtDrop = $derived(fin < 0 ? 1 : fin < 0.15 ? 1 : Math.max(-0.04, Math.exp(-(fin - 0.15) * 5) * Math.cos((fin - 0.15) * 11)));
 	const curtBreath = $derived(fin < 0 ? 0 : 0.012 * Math.sin(t * 1.4));
 	const finaleScale = $derived(fin < 0 ? 1 : 1.08 + 0.06 * backEase(Math.min(1, fin / 0.5)) - 0.06);
+	// pass I (judge round 5: "the same screen with another word": same silver
+	// frame and SLAPSTICK crest as the other tiers): the finale drops the
+	// ladder's dressing and is framed instead by the gala proscenium of the
+	// free-spins theatre (bg_free_front: swags strung with pearl bulbs on two
+	// pillars, 1376x768, the same painting as the gala backdrop), lowered from
+	// the flies over the card; its bulbs breathe brighter on the beat.
+	const finaleOn = $derived(!!props.finale);
+	const frontW = $derived(cardW * 1.46);
+	const frontS = $derived(frontW / 1376);
+	// the swags' lowest point (art y ~285) hangs just over the card's top edge
+	const frontY = $derived(-cardH / 2 + cardH * 0.03 - (285 - 384) * frontS);
+	const frontDrop = $derived(fin < 0 ? 1 : Math.max(-0.05, Math.exp(-fin * 5.5) * Math.cos(fin * 12)));
+	const frontGlow = $derived(fin < 0 ? 0 : 0.1 + 0.16 * (0.5 + 0.5 * Math.sin(t * 6.2)) * (0.5 + 0.5 * Math.sin(t * 2.3)));
 </script>
 
 <!-- THE GRAND FINALE: spotlight behind the card + the full-height curtain.
@@ -197,7 +212,7 @@
 				width={frameW * (1.35 - 0.35 * frameIn)}
 				height={frameH * (1.35 - 0.35 * frameIn)}
 				alpha={since(1) < 0 ? 0 : Math.min(1, since(1) / 0.12)}
-				visible={since(1) >= 0}
+				visible={since(1) >= 0 && !finaleOn}
 			/>
 			{@render props.children()}
 		</Container>
@@ -206,8 +221,13 @@
 	<Container
 		y={-cardH * 0.5 - signH * 0.62 - signDrop * cardH * 1.4}
 		rotation={since(3) < 0 ? 0 : 0.03 * Math.exp(-since(3) * 2) * Math.sin(since(3) * 6)}
-		visible={since(3) >= 0}
+		visible={since(3) >= 0 && !finaleOn}
 	>
 		<Sprite anchor={0.5} key="marquee_sign" width={signW} height={signH} />
+	</Container>
+	<!-- pass I: the finale's gala proscenium, lowered over the swinging card (always mounted) -->
+	<Container y={frontY - frontDrop * cardH * 2.2} visible={finaleOn}>
+		<Sprite anchor={0.5} key="bg_free_front" width={frontW} height={frontW * (768 / 1376)} />
+		<Sprite anchor={0.5} key="bg_free_front" width={frontW} height={frontW * (768 / 1376)} blendMode="add" alpha={frontGlow} />
 	</Container>
 </Container>

@@ -135,7 +135,7 @@
 	const HAT = rig.hat;
 	// lapel (wearer's left), body painting px (190, 55) in rig units: the body
 	// mesh spans x -154.7..231.9 / y -760.4..11.7 for its 346x691 px drawing
-	const CARNATION = { x: -154.68 + 190 * 1.1172, y: -760.35 + 55 * 1.1172, size: 82 };
+	const CARNATION = { x: -154.68 + 190 * 1.1172, y: -760.35 + 55 * 1.1172, size: 100 };
 	// Umbrella pendulum: how much it hangs towards gravity vs follows the
 	// wrist, spring stiffness and damping (critically damped ~ 2*sqrt(K)).
 	const SWING_GRAVITY = 0.6;

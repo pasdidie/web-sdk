@@ -14,6 +14,8 @@
 		onpress: () => void;
 		/** false: tap / Space still skip, but no caption (small wins end on their own) */
 		showText?: boolean;
+		/** pass I: hang the caption here (main-container coords, top centre), just under a card */
+		at?: { x: number; y: number };
 	};
 
 	const props: Props = $props();
@@ -32,7 +34,19 @@
 	});
 </script>
 
-{#if props.showText ?? true}
+{#if (props.showText ?? true) && props.at}
+<!-- pass I (judge round 5: the caption sat on the card's moulding): under the card -->
+<MainContainer>
+	<Text
+		anchor={{ x: 0.5, y: 0 }}
+		x={props.at.x}
+		y={props.at.y}
+		alpha={pulse}
+		text={stateI18nDerived.translate('PRESS ANYWHERE TO CONTINUE')}
+		style={silverText(40, { stroke: { color: 0x000000, width: 7, join: 'round' }, dropShadow: { color: 0x000000, alpha: 0.95, blur: 10, distance: 0, angle: 0 } })}
+	/>
+</MainContainer>
+{:else if props.showText ?? true}
 <MainContainer alignVertical="bottom">
 	<Text
 		anchor={{ x: 0.5, y: 1 }}
