@@ -89,12 +89,26 @@
 			banner = '';
 			respins = n;
 			active = true;
-			context.eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_freespin' } as any);
-			await show.set(1, { duration: still ? 0 : 320 });
+			// staged entry (anim pass B): the main curtain closes behind Pip,
+			// 3-2-1 leader, the billing card, the Silver Reels screen is set up
+			// behind the cloth and revealed when it opens
+			await context.eventEmitter.broadcastAsync({
+				type: 'transition',
+				countdown: true,
+				title: 'SILVER REELS',
+				sub: `${n} RESPINS · A NEW REEL RESETS THEM`,
+				onClosed: () => {
+					context.eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_freespin' } as any);
+					show.set(1, { duration: 0 });
+				},
+			} as any);
+			context.eventEmitter.broadcast({ type: 'pipMood', mood: 'watch' } as any);
 			await land(coins);
 			await wait(300);
 		},
 		holdRespin: async ({ newCoins, respinsLeft }) => {
+			// Pip leans in and watches every respin
+			context.eventEmitter.broadcast({ type: 'pipMood', mood: 'watch' } as any);
 			// the empty slots warm up like a projector lamp
 			if (!still) {
 				const t0 = performance.now();
@@ -109,6 +123,7 @@
 				});
 			}
 			if (newCoins.length) {
+				context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
 				await land(newCoins, reels.length);
 				bulbFlash = 1;
 				sfx('sfx_fs_respins');

@@ -105,22 +105,25 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		stateGame.winSpotlight = true;
 		await animateSymbols({ positions: bookEvent.positions });
 		stateGame.winSpotlight = false;
-		// show free spin intro
+		// curtain call (anim pass B): the bar steps aside, the main curtain
+		// closes behind Pip, leader countdown 3-2-1 and the billing on a
+		// hanging intertitle card; the gala theatre is set behind the closed
+		// cloth, then the curtain opens on it with the free spins music
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_superfreespin' });
 		await eventEmitter.broadcastAsync({ type: 'uiHide' });
-		// the iris resolves while the screen is black: switch the theatre to
-		// gala night there, so the change is never seen as a cut
-		await eventEmitter.broadcastAsync({ type: 'transition' });
-		stateGame.gameType = 'freegame';
-		eventEmitter.broadcast({ type: 'boardFrameGlowShow' });
-		eventEmitter.broadcast({ type: 'freeSpinIntroShow' });
-		eventEmitter.broadcast({ type: 'soundOnce', name: 'jng_intro_fs' });
-		eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_freespin' });
+		const premiere = stateGame.premiere;
 		await eventEmitter.broadcastAsync({
-			type: 'freeSpinIntroUpdate',
-			totalFreeSpins: bookEvent.totalFs,
+			type: 'transition',
+			countdown: true,
+			title: premiere ? 'PREMIERE' : `${bookEvent.totalFs} FREE SPINS`,
+			sub: premiere ? `${bookEvent.totalFs} FREE SPINS · EVERY WILD STICKS` : 'WILD MULTIPLIERS ×2 ×3 ×5',
+			onClosed: () => {
+				stateGame.gameType = 'freegame';
+				eventEmitter.broadcast({ type: 'boardFrameGlowShow' });
+				eventEmitter.broadcast({ type: 'soundOnce', name: 'jng_intro_fs' });
+				eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_freespin' });
+			},
 		});
-		eventEmitter.broadcast({ type: 'freeSpinIntroHide' });
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 		eventEmitter.broadcast({ type: 'freeSpinCounterShow' });
 		stateUi.freeSpinCounterShow = true;
@@ -189,13 +192,19 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 		eventEmitter.broadcast({ type: 'freeSpinCounterHide' });
 		stateUi.freeSpinCounterShow = false;
-		// back to the base theatre behind the black of the iris (the backdrop,
-		// sticky Wilds and frame glow used to change under the outro panel)
-		await eventEmitter.broadcastAsync({ type: 'transition' });
-		stateGame.gameType = 'basegame';
-		stateGame.stickyWilds = [];
-		stateGame.premiere = false;
-		eventEmitter.broadcast({ type: 'boardFrameGlowHide' });
+		// curtain call back to the base theatre: "THE END" on the card while the
+		// stage is reset behind the closed cloth
+		await eventEmitter.broadcastAsync({
+			type: 'transition',
+			title: 'THE END',
+			onClosed: () => {
+				stateGame.gameType = 'basegame';
+				stateGame.stickyWilds = [];
+				stateGame.premiere = false;
+				eventEmitter.broadcast({ type: 'boardFrameGlowHide' });
+				eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_main' });
+			},
+		});
 		await eventEmitter.broadcastAsync({ type: 'uiShow' });
 		await eventEmitter.broadcastAsync({ type: 'drawerUnfold' });
 		eventEmitter.broadcast({ type: 'drawerButtonHide' });
@@ -238,7 +247,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		stateGameDerived.enhancedBoard.settle(stateGameDerived.boardRaw());
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'anticipation' });
 		await eventEmitter.broadcastAsync({ type: 'holdShow', coins: bookEvent.coins, respins: bookEvent.respins });
-		eventEmitter.broadcast({ type: 'pipMood', mood: 'crank' });
+		eventEmitter.broadcast({ type: 'pipMood', mood: 'watch' });
 	},
 	holdRespin: async (bookEvent: BookEventOfType<'holdRespin'>) => {
 		await eventEmitter.broadcastAsync({ type: 'holdRespin', newCoins: bookEvent.newCoins, respinsLeft: bookEvent.respinsLeft });

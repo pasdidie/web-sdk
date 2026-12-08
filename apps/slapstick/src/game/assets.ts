@@ -121,6 +121,9 @@ export default {
 
 	// stage curtains as cloth layers (tools/assets/build_curtains.py): plate behind, one texture per drape, front overlay
 	bg_theatre_plate: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_theatre_plate.png', import.meta.url).href },
+	// main traveler curtain for scene changes (tools/assets/build_main_curtain.py)
+	curtain_main_L: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/curtain_main_L.png', import.meta.url).href },
+	curtain_main_R: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/curtain_main_R.png', import.meta.url).href },
 	bg_theatre_curtain_0: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_theatre_curtain_0.png', import.meta.url).href },
 	bg_theatre_curtain_1: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_theatre_curtain_1.png', import.meta.url).href },
 	bg_free_plate: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/stage/bg_free_plate.png', import.meta.url).href },

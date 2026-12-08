@@ -8,9 +8,16 @@
 		| 'winBig'
 		| 'freeSpins'
 		| 'shrug'
-		| 'throwPie';
+		| 'throwPie'
+		// v5 acting pass
+		| 'point' // line win: presents the winning line with his arm
+		| 'watch' // Silver Reels: leans in, hand at the chin, eyes on the reels
+		| 'asleep'; // ~30 s without anything happening: hat over the eyes
 
-	export type EmitterEventPip = { type: 'pipMood'; mood: PipMood };
+	export type EmitterEventPip =
+		| { type: 'pipMood'; mood: PipMood }
+		// a quick cheer on top of whatever he is doing (a new silver reel locks)
+		| { type: 'pipCheer' };
 </script>
 
 <script lang="ts">
@@ -44,6 +51,7 @@
 
 	import { getContext } from '../game/context';
 	import { prefersReducedMotion } from '../game/animationConfig';
+	import config from '../game/config';
 
 	type Props = { x: number; y: number; height: number; showCamera?: boolean };
 	const props: Props = $props();
@@ -181,7 +189,9 @@
 	const POSES: Record<PipMood, Pose> = {
 		idle: IDLE,
 		crank: { ...IDLE, lean: -0.08 },
-		anticipation: { ...IDLE, head: 'surprised', lean: -0.06, armCrank: 0.45, elbowCrank: 0.7 },
+		// "will it land?": leans toward the board, worried, a fist at the chin;
+		// a knee tremble grows the longer it lasts (antT in the frame loop)
+		anticipation: { ...IDLE, head: 'worried', lean: -0.13, armCrank: 0.55, elbowCrank: 1.9, armUmbrella: -0.1, elbowUmbrella: 0.35, hatTilt: -0.2 },
 		winSmall: { ...IDLE, head: 'sly', holdMs: TIP_TOTAL * 1000 },
 		// "ta-da": the umbrella hand presents the screen, the other on the hip
 		winMedium: { ...IDLE, head: 'sly', lean: -0.04, armCrank: 1.25, elbowCrank: 0.45, armUmbrella: -0.55, elbowUmbrella: 1.7, holdMs: 1600 },
@@ -194,7 +204,18 @@
 		// away; THROW_RELEASE swaps to the follow-through (PieGag.svelte
 		// launches the pie at the same moment)
 		throwPie: { ...IDLE, head: 'sly', armCrank: 2.8, elbowCrank: 1.1, lean: 0.1, armUmbrella: -0.3, hatTilt: 0.15, holdMs: 0 },
+		// "look at that one!": the board-side arm stretched toward the line
+		// (armCrank is re-aimed per line row in pointAt), umbrella hand on the hip
+		point: { ...IDLE, head: 'sly', lean: -0.07, armCrank: 1.55, elbowCrank: 0.08, armUmbrella: -0.5, elbowUmbrella: 1.75, hatTilt: -0.18 },
+		// Silver Reels: "come on, one more...": leaning in, hand at the chin
+		watch: { ...IDLE, head: 'surprised', lean: -0.12, armCrank: 0.5, elbowCrank: 2.1, armUmbrella: -0.12, elbowUmbrella: 0.25, hatTilt: -0.15 },
+		// dozing on his feet: chin down, hat slid over the eyes, arms limp
+		asleep: { ...IDLE, head: 'neutral', lean: 0.05, armCrank: 0.02, elbowCrank: 0.05, armUmbrella: -0.02, elbowUmbrella: 0.05, hatLift: -30, hatTilt: 0.12 },
 	};
+	// free spins: Pip is dressed for the gala, the open umbrella rests on his
+	// shoulder like a parasol (his base stance for the whole round)
+	const IDLE_FS: Pose = { ...IDLE, head: 'sly', armUmbrella: -1.95, elbowUmbrella: -0.55, umbrellaOpen: true, lean: -0.02 };
+	const idlePose = () => (context.stateGame.gameType === 'freegame' ? IDLE_FS : IDLE);
 	const THROW_RELEASE_MS = 380;
 	// the throwing (camera-side) arm swings down toward the screen
 	const FOLLOW_THROUGH: Pose = { ...IDLE, head: 'ecstatic', armCrank: 1.35, elbowCrank: 0.2, lean: -0.12, armUmbrella: -0.4, hatTilt: -0.3, umbrellaOpen: false, holdMs: 900 };
@@ -245,7 +266,11 @@
 	};
 
 	const setMood = (next: PipMood) => {
-		const pose = POSES[next];
+		const pose = next === 'idle' ? idlePose() : POSES[next];
+		if (mood === 'asleep' && next !== 'asleep') wake();
+		if (next !== 'idle' && next !== 'asleep') lastActivity = time;
+		if (next !== 'winBig') bigTier = 0;
+		if (next === 'anticipation' && mood !== 'anticipation') antT = 0;
 		mood = next;
 		setHead(pose.head);
 		openAmount.set(pose.umbrellaOpen ? 1 : 0, still ? { instant: true } : undefined);
@@ -269,7 +294,7 @@
 				elbowUmbrella.set(FOLLOW_THROUGH.elbowUmbrella);
 				hatTilt.set(FOLLOW_THROUGH.hatTilt);
 				// the throw jolts the hat: it hops off the head and lands back
-				hatLift.set(28).then(() => hatLift.set(0));
+				hatLift.set(28).then(() => hatLift.set(0)).catch(() => {});
 				revertTimer = setTimeout(() => setMood('idle'), FOLLOW_THROUGH.holdMs);
 			}, THROW_RELEASE_MS * (stateBet.isTurbo ? 0.6 : 1)); // same release as PieGag
 			return;
@@ -279,6 +304,69 @@
 
 	context.eventEmitter.subscribeOnMount({
 		pipMood: ({ mood: next }) => setMood(next),
+		pipCheer: () => cheer(),
+		// big win tiers escalate the dance (winLevelMap aliases)
+		winUpdate: (e: any) => {
+			const tier = ({ big: 1, superwin: 2, mega: 3, epic: 4, max: 5 } as Record<string, number>)[e?.winLevelData?.alias] ?? 0;
+			if (tier) {
+				if (mood !== 'winBig') setMood('winBig');
+				bigTier = tier;
+			}
+		},
+	});
+
+	// ---------------------------------------------------------------- v5 acting
+	let lastActivity = 0; // seconds (time) of the last thing that happened
+	let antT = 0; // seconds into the current anticipation
+	let bigTier = $state(0); // 1 big .. 5 max: hop speed / height, umbrella spin, hat toss
+	let cheerT = $state(-1); // seconds into a quick cheer
+	let wakeT = $state(-1); // seconds into the startled wake-up
+	// asleep weight, eased (breathing deepens, chin drops)
+	let wSleep = $state(0);
+	const wake = () => {
+		lastActivity = time;
+		if (still) return;
+		wakeT = 0;
+		jolt.set(-48).then(() => jolt.set(0)).catch(() => {});
+		hatLift.set(70).then(() => hatLift.set(0)).catch(() => {});
+		setHead('surprised');
+		sfx('sfx_honk');
+	};
+	const cheer = () => {
+		lastActivity = time;
+		if (still) return;
+		cheerT = 0;
+		jolt.set(-34).then(() => jolt.set(0)).catch(() => {});
+		const back = head;
+		setHead('ecstatic');
+		setTimeout(() => head === 'ecstatic' && setHead(back), 650);
+	};
+	// line win: aim the board-side arm at the line's average row (top row ->
+	// arm raised, bottom row -> lower), the diagonals point at the middle
+	const pointAt = (lineIndex: number) => {
+		const rows = ((config as any).paylines?.[lineIndex] ?? (config as any).paylines?.[String(lineIndex)] ?? [1, 1, 1]) as number[];
+		const avg = rows.reduce((a, b) => a + b, 0) / rows.length; // 0 top .. 2 bottom
+		const go = () => {
+			if (mood !== 'idle' && mood !== 'winSmall' && mood !== 'point') return;
+			setMood('point');
+			armCrank.set(1.95 - avg * 0.38);
+			elbowCrank.set(0.08 + (avg - 1) * 0.12);
+		};
+		// a hat tip uses the same arm: let it finish first
+		if (tipT >= 0 && tipT < TIP_TOTAL) setTimeout(go, (TIP_TOTAL - tipT) * 1000);
+		else go();
+	};
+	$effect(() => {
+		const data = context.stateGame.winLineData;
+		untrack(() => {
+			if (data) pointAt(data.lineIndex);
+			else if (mood === 'point') setMood('idle');
+		});
+	});
+	// scene change (free spins in / out): settle into that scene's stance
+	$effect(() => {
+		context.stateGame.gameType;
+		untrack(() => mood === 'idle' && setMood('idle'));
 	});
 
 	// ---------------------------------------------------------------- the player plays with Pip
@@ -302,7 +390,7 @@
 	const quick = (pose: Partial<Pose>, holdMs: number) => {
 		// a short pose that only plays while Pip has nothing else to do
 		if (mood !== 'idle') return false;
-		const p = { ...IDLE, ...pose };
+		const p = { ...idlePose(), ...pose };
 		setHead(p.head);
 		lean.set(p.lean);
 		armCrank.set(p.armCrank);
@@ -320,8 +408,8 @@
 		() => {
 			if (!quick({ head: 'surprised', lean: -0.08, armCrank: 0.5, elbowCrank: -0.9, armUmbrella: -0.6, elbowUmbrella: -0.5 }, 900)) return;
 			sfx('sfx_honk');
-			jolt.set(-55).then(() => jolt.set(0));
-			hatLift.set(60).then(() => hatLift.set(0));
+			jolt.set(-55).then(() => jolt.set(0)).catch(() => {});
+			hatLift.set(60).then(() => hatLift.set(0)).catch(() => {});
 		},
 		// polite hat tip to the player
 		() => {
@@ -343,6 +431,10 @@
 	const poke = () => {
 		const now = performance.now();
 		lastInteraction = time;
+		if (mood === 'asleep') {
+			setMood('idle');
+			return;
+		}
 		if (now - lastPoke < 700 || mood !== 'idle' || still) return;
 		lastPoke = now;
 		GAGS[pokeIndex++ % GAGS.length]();
@@ -369,7 +461,7 @@
 				const up = bet > lastBet;
 				sfx(up ? 'pno_bet_up' : 'pno_bet_down');
 				if (up) {
-					if (quick({ head: 'sly', lean: -0.05 }, 700)) hatLift.set(16).then(() => hatLift.set(0));
+					if (quick({ head: 'sly', lean: -0.05 }, 700)) hatLift.set(16).then(() => hatLift.set(0)).catch(() => {});
 				} else quick({ head: 'worried', lean: 0.04 }, 700);
 			}
 			lastBet = bet;
@@ -383,6 +475,8 @@
 			const ny = e.clientY / Math.max(1, window.innerHeight);
 			// (negated: rotations show mirrored on the flipped puppet)
 			lookTarget = -(Math.max(-1, Math.min(1, (nx - 0.25) * 2.2)) * 0.11 - (0.5 - ny) * 0.06);
+			if (mood === 'asleep') setMood('idle');
+			else lastActivity = time;
 		};
 		window.addEventListener('pointermove', onMove);
 		return () => {
@@ -431,6 +525,12 @@
 			wCrank = approach(wCrank, mood === 'crank' ? 1 : 0, 6, dt);
 			wShrug = approach(wShrug, mood === 'shrug' ? 1 : 0, 6, dt);
 			wExcite = approach(wExcite, mood === 'winBig' || mood === 'anticipation' ? 1 : 0, 8, dt);
+			wSleep = approach(wSleep, mood === 'asleep' ? 1 : 0, 1.5, dt);
+			if (mood === 'anticipation') antT += dt;
+			if (cheerT >= 0) cheerT = cheerT + dt > 0.6 ? -1 : cheerT + dt;
+			if (wakeT >= 0) wakeT = wakeT + dt > 0.8 ? -1 : wakeT + dt;
+			// nothing happening for 30 s in the base game: he nods off
+			if (!still && mood === 'idle' && context.stateGame.gameType === 'basegame' && time - Math.max(lastActivity, lastInteraction) > 30) setMood('asleep');
 			if (headFade < 1) headFade = Math.min(1, headFade + dt / 0.16);
 			look = approach(look, mood === 'idle' || mood === 'crank' ? lookTarget : 0, 4, dt);
 			if (!still && mood === 'idle' && time > nextIdleAct) {
@@ -523,10 +623,18 @@
 	// Continuous motion layered on top of the eased pose. Each mood loop is
 	// computed all the time and mixed by its eased weight.
 	const breathe = $derived(Math.sin(time * 2.1) * 0.012);
-	const hopBig = $derived(Math.abs(Math.sin(time * 9)));
+	// big win tiers: faster and higher hops as the tier climbs
+	const hopRate = $derived(9 + Math.max(0, bigTier - 1) * 0.9);
+	const hopBig = $derived(Math.abs(Math.sin(time * hopRate)));
 	const hopMed = $derived(Math.max(0, Math.sin(time * 6)));
 	const wCalm = $derived(Math.max(0, 1 - wBig - wMed));
-	const bob = $derived(-hopBig * 45 * wBig - hopMed * 30 * wMed + Math.sin(time * 2.1) * 3 * wCalm + jolt.current);
+	// asleep: slow deep breaths (chest rises, hat bobs) instead of the idle sway
+	const sleepBreath = $derived(Math.sin(time * 1.25) * wSleep);
+	const bob = $derived(
+		-hopBig * (45 + Math.max(0, bigTier - 1) * 9) * wBig - hopMed * 30 * wMed + Math.sin(time * 2.1) * 3 * wCalm * (1 - wSleep) + sleepBreath * 7 + jolt.current,
+	);
+	// anticipation: a knee tremble that grows over ~1.5 s (reads at 390 px)
+	const tremble = $derived(mood === 'anticipation' && !still ? Math.sin(time * 41) * 0.022 * Math.min(1, antT / 1.5) : 0);
 	// Squash on each landing of a hop (bob back near 0), stretch at take-off.
 	const squashOf = (phase: number) => Math.max(0, 0.25 - phase) * 0.32 - phase * 0.03;
 	const squashRaw = $derived(squashOf(hopBig) * wBig + squashOf(hopMed) * wMed);
@@ -543,18 +651,21 @@
 	// airborne: feet leave the floor with the body, splay out on big hops
 	const air = $derived(Math.max(0, Math.min(1, -bob / 12)));
 	// whole-body rotation (pose lean + sway + a little of the pointer look)
-	const bodyRot = $derived(lean.current + sway + look * 0.3 + weight.current * 0.012);
-	const headTilt = $derived(Math.sin(time * 0.9) * 0.04 + 0.12 * wShrug + look);
+	const bodyRot = $derived(lean.current + sway + look * 0.3 * (1 - wSleep) + weight.current * 0.012 + tremble + sleepBreath * 0.012);
+	// asleep: the chin drops onto the chest and lifts a little on each breath
+	const headTilt = $derived(Math.sin(time * 0.9) * 0.04 * (1 - wSleep) + 0.12 * wShrug + look * (1 - wSleep) + wSleep * (0.2 + sleepBreath * 0.05) - tremble * 1.5);
 	const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 	// Hat tip timeline: reach (hand travels to the brim), lift and put back
 	// (hat and hand move together), release (hand goes back to its pose).
 	const tipW = $derived(tipT < 0 ? 0 : Math.min(smooth(tipT / TIP_REACH), 1 - smooth((tipT - TIP_LIFT_END) / (TIP_TOTAL - TIP_LIFT_END))));
 	const tipLift = $derived(tipT > TIP_REACH && tipT < TIP_LIFT_END ? Math.sin((Math.PI * (tipT - TIP_REACH)) / (TIP_LIFT_END - TIP_REACH)) : 0);
 	// on a big win the hat hops off the head a beat after each jump and lands back
-	const hatHop = $derived(Math.max(0, Math.sin(time * 9 - 0.9)) * 22 * wBig);
+	// epic / max: the hat is tossed high (and spins) on every hop
+	const hatHop = $derived(Math.max(0, Math.sin(time * hopRate - 0.9)) * (22 + Math.max(0, bigTier - 3) * 45) * wBig);
+	const hatSpin = $derived(bigTier >= 4 ? Math.max(0, Math.sin(time * hopRate - 0.9)) * 0.5 * wBig * Math.sign(Math.sin(time * hopRate * 0.5)) : 0);
 	const HAT_BASE_Y = HAT.at[1] - NECK.y;
 	const hatY = $derived(HAT_BASE_Y - hatLift.current - TIP_LIFT * tipLift - hatHop);
-	const hatRot = $derived(hatTilt.current - 0.35 * tipLift);
+	const hatRot = $derived(hatTilt.current - 0.35 * tipLift + hatSpin);
 
 	type Vec = { x: number; y: number };
 	type ArmAngles = { a1: number; a2: number };
@@ -788,7 +899,7 @@
 				anchor={UMBRELLA_OPEN_HANDLE}
 				scale={0.55 * Math.max(0, 0.35 + 0.65 * openAmount.current)}
 				alpha={openA}
-				rotation={-umbFrameRot - bodyRot + sway + 0.15 + Math.sin(time * 4.5) * 0.08 * openA}
+				rotation={-umbFrameRot - bodyRot + sway + 0.15 + Math.sin(time * 4.5) * 0.08 * openA + (bigTier >= 3 ? Math.sin(time * 5.2) * 0.35 * wBig : 0)}
 				visible={openA > 0.01}
 			/>
 			<Sprite

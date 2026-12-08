@@ -22,6 +22,7 @@
 	import type { LayoutUiProps } from 'components-ui-pixi/src/types';
 
 	import BuyBonusSign from './BuyBonusSign.svelte';
+	import FsHide from './FsHide.svelte';
 
 	const props: LayoutUiProps = $props();
 	const context = getContext();
@@ -85,12 +86,12 @@
 	<Container x={C.bet.x} y={C.bet.y} scale={C.bet.s}>
 		{@render props.amountBet({ stacked: true })}
 	</Container>
-	<Container x={C.dec.x} y={C.dec.y} scale={C.dec.s}>
+	<FsHide x={C.dec.x} y={C.dec.y} scale={C.dec.s}>
 		{@render props.buttonDecrease({ anchor: 0.5 })}
-	</Container>
-	<Container x={C.inc.x} y={C.inc.y} scale={C.inc.s}>
+	</FsHide>
+	<FsHide x={C.inc.x} y={C.inc.y} scale={C.inc.s}>
 		{@render props.buttonIncrease({ anchor: 0.5 })}
-	</Container>
+	</FsHide>
 
 	<Container x={C.win.x} y={C.win.y} scale={C.win.s}>
 		{@render props.amountWin({ stacked: true })}
@@ -123,12 +124,12 @@
 	<Container x={RX} y={H - 230 - (135 * LABEL * 0.9) / 2} scale={LABEL * 0.9}>
 		{@render props.amountBet({ stacked: true })}
 	</Container>
-	<Container x={RX - 80} y={H - 100} scale={BTN * 0.75}>
+	<FsHide x={RX - 80} y={H - 100} scale={BTN * 0.75}>
 		{@render props.buttonDecrease({ anchor: 0.5 })}
-	</Container>
-	<Container x={RX + 80} y={H - 100} scale={BTN * 0.75}>
+	</FsHide>
+	<FsHide x={RX + 80} y={H - 100} scale={BTN * 0.75}>
 		{@render props.buttonIncrease({ anchor: 0.5 })}
-	</Container>
+	</FsHide>
 
 	<!-- the win, bottom centre -->
 	<Container x={W / 2} y={H - 135} scale={0.75}>

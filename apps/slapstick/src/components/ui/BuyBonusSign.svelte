@@ -7,10 +7,15 @@
 	 * (no text in the art). Same logic as
 	 * components-ui-pixi ButtonBuyBonus: opens the Bonus screen, or switches
 	 * Double Chance off when it is on; disabled while a round plays.
+	 * Free spins (anim pass B): the sign flips over on its hinge and shows the
+	 * spins left in lights (bulbs on a fast chase, a pulse on every new spin),
+	 * then flips back to BUY BONUS when the round ends.
 	 */
 	import { Container, Text } from 'pixi-svelte';
 	import { Button, type ButtonProps } from 'components-pixi';
-	import { stateModal, stateBet, stateBetDerived } from 'state-shared';
+	import { stateModal, stateBet, stateBetDerived, stateUi, stateI18nDerived } from 'state-shared';
+	import { Tween } from 'svelte/motion';
+	import { cubicInOut } from 'svelte/easing';
 	import { getContext } from 'components-ui-pixi/src/context';
 	import { i18nDerived } from 'components-ui-pixi/src/i18n/i18nDerived';
 	import { metalTextStyle } from 'components-ui-pixi/src/metalTextStyle';
@@ -23,7 +28,23 @@
 	const W = 250;
 	const H = 92;
 	const sizes = { width: W, height: H };
-	const disabled = $derived(!stateXstateDerived.isIdle());
+	const fs = $derived(stateUi.freeSpinCounterShow);
+	const disabled = $derived(!stateXstateDerived.isIdle() || fs);
+	// flip: 0 = BUY BONUS face, 1 = FREE SPINS face; the face swaps at the edge-on point
+	const flip = new Tween(stateUi.freeSpinCounterShow ? 1 : 0, { duration: 560, easing: cubicInOut });
+	$effect(() => {
+		flip.set(fs ? 1 : 0);
+	});
+	const showFs = $derived(flip.current > 0.5);
+	const flipScale = $derived(Math.max(0.02, Math.abs(Math.cos(flip.current * Math.PI))));
+	// a little pop each time the spin count moves on
+	const pulse = new Tween(0, { duration: 380 });
+	let lastSpin = -1;
+	$effect(() => {
+		const n = stateUi.freeSpinCounterCurrent;
+		if (lastSpin >= 0 && n !== lastSpin) pulse.set(1, { duration: 0 }).then(() => pulse.set(0));
+		lastSpin = n;
+	});
 	const active = $derived(stateBetDerived.activeBetMode()?.type === 'activate');
 
 	const onpress = () => {
@@ -33,6 +54,7 @@
 	};
 
 	const modeFor = (hovered: boolean, pressed: boolean): BulbMode => {
+		if (showFs) return 'fast';
 		if (disabled) return 'off';
 		if (pressed) return 'press';
 		if (active) return 'fast';
@@ -43,15 +65,25 @@
 
 <Button {...props} {sizes} {disabled} {onpress}>
 	{#snippet children({ center, hovered, pressed })}
-		<Container {...center} y={center.y + (pressed ? 2 : 0)} scale={pressed ? 0.96 : hovered && !disabled ? 1.04 : 1}>
-			<MarqueeBulbs item="buyBonus" width={W * 1.06} mode={modeFor(hovered, pressed)} seed={0.55} tint={disabled ? 0x9a9a9a : 0xffffff} />
-			<Text
-				anchor={0.5}
-				y={0}
-				alpha={disabled ? 0.55 : 1}
-				text={active ? i18nDerived.disable() : i18nDerived.buyBonus()}
-				style={{ align: 'center', ...metalTextStyle(28, { fontWeight: '600' }), letterSpacing: 3 }}
-			/>
+		<Container {...center} y={center.y + (pressed ? 2 : 0)} scale={{ x: (pressed ? 0.96 : hovered && !disabled ? 1.04 : 1) * (1 + pulse.current * 0.06), y: (pressed ? 0.96 : hovered && !disabled ? 1.04 : 1) * flipScale * (1 + pulse.current * 0.06) }}>
+			<MarqueeBulbs item="buyBonus" width={W * 1.06} mode={modeFor(hovered, pressed)} seed={0.55} tint={disabled && !showFs ? 0x9a9a9a : 0xffffff} />
+			{#if showFs}
+				<Text anchor={0.5} y={-17} text={stateI18nDerived.translate('FREE SPINS')} style={{ align: 'center', ...metalTextStyle(19, { fontWeight: '600' }), letterSpacing: 3 }} />
+				<Text
+					anchor={0.5}
+					y={14}
+					text={`${stateUi.freeSpinCounterCurrent} / ${stateUi.freeSpinCounterTotal}`}
+					style={{ align: 'center', ...metalTextStyle(32, { fontWeight: '700' }), letterSpacing: 2 }}
+				/>
+			{:else}
+				<Text
+					anchor={0.5}
+					y={0}
+					alpha={disabled ? 0.55 : 1}
+					text={active ? i18nDerived.disable() : i18nDerived.buyBonus()}
+					style={{ align: 'center', ...metalTextStyle(28, { fontWeight: '600' }), letterSpacing: 3 }}
+				/>
+			{/if}
 		</Container>
 	{/snippet}
 </Button>

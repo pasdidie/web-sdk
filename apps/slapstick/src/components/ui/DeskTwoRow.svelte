@@ -19,6 +19,7 @@
 	import type { LayoutUiProps } from 'components-ui-pixi/src/types';
 
 	import BuyBonusSign from './BuyBonusSign.svelte';
+	import FsHide from './FsHide.svelte';
 
 	type Props = { ui: LayoutUiProps; W: number; K: number };
 	const props: Props = $props();
@@ -78,15 +79,15 @@
 	<Container x={X(468)} y={labelTop(yB, LABEL)} scale={LABEL}>
 		{@render props.ui.amountBalance({ stacked: true })}
 	</Container>
-	<Container x={X(655)} y={yB} scale={BTN * 0.85}>
+	<FsHide x={X(655)} y={yB} scale={BTN * 0.85}>
 		{@render props.ui.buttonDecrease({ anchor: 0.5 })}
-	</Container>
+	</FsHide>
 	<Container x={X(808)} y={labelTop(yB, LABEL * 0.9)} scale={LABEL * 0.9}>
 		{@render props.ui.amountBet({ stacked: true })}
 	</Container>
-	<Container x={X(975)} y={yB} scale={BTN * 0.85}>
+	<FsHide x={X(975)} y={yB} scale={BTN * 0.85}>
 		{@render props.ui.buttonIncrease({ anchor: 0.5 })}
-	</Container>
+	</FsHide>
 </MainContainer>
 
 {#if stateUi.menuOpen}

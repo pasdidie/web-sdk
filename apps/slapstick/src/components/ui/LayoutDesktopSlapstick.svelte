@@ -21,6 +21,7 @@
 	import type { LayoutUiProps } from 'components-ui-pixi/src/types';
 
 	import BuyBonusSign from './BuyBonusSign.svelte';
+	import FsHide from './FsHide.svelte';
 	import ConsoleMarquee from './ConsoleMarquee.svelte';
 
 	const props: LayoutUiProps = $props();
@@ -74,15 +75,15 @@
 		<!-- right wing: − bet + · win (the win plaque used to float above the spin
 		     button and covered the bottom row once the board sat on the screen;
 		     sound stays in the menu column) -->
-		<Container x={1214} y={MID} scale={BTN}>
+		<FsHide x={1214} y={MID} scale={BTN}>
 			{@render props.buttonDecrease({ anchor: 0.5 })}
-		</Container>
+		</FsHide>
 		<Container x={1380} y={LABEL_Y} scale={LABEL}>
 			{@render props.amountBet({ stacked: true })}
 		</Container>
-		<Container x={1546} y={MID} scale={BTN}>
+		<FsHide x={1546} y={MID} scale={BTN}>
 			{@render props.buttonIncrease({ anchor: 0.5 })}
-		</Container>
+		</FsHide>
 		<Container x={1716} y={LABEL_Y} scale={LABEL}>
 			{@render props.amountWin({ stacked: true })}
 		</Container>
