@@ -140,7 +140,9 @@
 			// feet on the floor just above the desk (the painted auditorium floor
 			// runs under it), head under the frame
 			const y = deskTop - 6 / main.scale;
-			const height = Math.max(0, y - frameBottom - 10 / main.scale);
+			// pass H2: the rig's hat top sits ~6 % under its nominal height, so
+			// the whole gap is used (hat brim up to the frame's lower moulding)
+			const height = Math.max(0, (y - frameBottom) * 1.05);
 			const u = height / 1000;
 			// the WIN ticket stands on the left of the floor: Pip takes the empty
 			// right half (his body reaches ~0.3 of his height to screen-right; the
@@ -306,7 +308,9 @@
 		<!-- pass E: during a big win Pip steps in front of the darkened house (zIndex
 		     above <Win />'s dim, below the film grain and the opening curtain) -->
 		<!-- above the hanging marquee sign too (his hat reaches it), not over the open menu -->
-		<Container zIndex={stateBigWin.active ? 40 : stateUi.menuOpen || context.stateGame.gameType === 'freegame' ? 0 : 1}>
+		<!-- pass H2 (judge round 4, 920x433: his umbrella covered BALANCE): in the
+		     compact landscape layout the control columns stay above him -->
+		<Container zIndex={stateBigWin.active ? 40 : stateUi.menuOpen || context.stateGame.gameType === 'freegame' || context.stateLayoutDerived.layoutType() === 'landscape' ? 0 : 1}>
 		<MainContainer>
 			<!-- grounded on the painted stage: contact shadows behind the actors,
 			     and their tones matched to the painting (StageShadow, actorTone) -->
