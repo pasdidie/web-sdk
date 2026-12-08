@@ -120,14 +120,14 @@
 			// visible only inside the lit cone, brighter near its axis and the port
 			const inBeam = Math.max(0, 1 - Math.abs(m.v) ** 2) * (1 - 0.5 * m.u);
 			const tw = 0.6 + 0.4 * Math.sin(time * 3 + m.ph);
-			g.circle(x, y, m.s).fill({ color: 0xfff6e0, alpha: 0.55 * inBeam * tw * flicker });
+			g.circle(x, y, m.s).fill({ color: 0xfff6e0, alpha: 0.4 * inBeam * tw * flicker });
 		}
 	};
 </script>
 
 <Container x={props.from.x} y={props.from.y} rotation={angle}>
-	<BaseSprite texture={beamTexture} anchor={{ x: 0, y: 0.5 }} width={length} height={props.spread} alpha={Math.min(1, flicker * 1.15)} blendMode="add" />
+	<BaseSprite texture={beamTexture} anchor={{ x: 0, y: 0.5 }} width={length} height={props.spread} alpha={Math.min(0.6, flicker * 0.62)} blendMode="add" />
 	<Graphics draw={(g) => drawDust(g)} blendMode="add" />
 </Container>
 <!-- the booth port glowing in the corner -->
-<BaseSprite texture={halo} anchor={0.5} x={props.from.x} y={props.from.y} width={props.spread * 0.55} height={props.spread * 0.55} alpha={0.35 * flicker} blendMode="add" />
+<BaseSprite texture={halo} anchor={0.5} x={props.from.x} y={props.from.y} width={props.spread * 0.55} height={props.spread * 0.55} alpha={0.2 * flicker} blendMode="add" />

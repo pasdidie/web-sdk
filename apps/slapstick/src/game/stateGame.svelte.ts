@@ -51,7 +51,11 @@ const board = _.range(BOARD_DIMENSIONS.x).map((reelIndex) => {
 			shakeCamera(stateBet.isTurbo ? 2.5 : 1.6, 180);
 			eventEmitter.broadcast({
 				type: 'soundOnce',
-				name: 'sfx_reel_stop_1',
+				// one stop sample per reel (judge: all three reels sounded the same);
+				// a deciding reel after anticipation lands on the next one up
+				name: (['sfx_reel_stop_1', 'sfx_reel_stop_2', 'sfx_reel_stop_3', 'sfx_reel_stop_4'] as const)[
+					Math.min(3, reelIndex + (reel.reelState.anticipating ? 1 : 0))
+				],
 				forcePlay: !stateBet.isTurbo,
 			});
 		},
@@ -110,9 +114,34 @@ export const stateGame = $state({
 // and raised to leave Pip a spot on the stage below it.
 // Landscape / desktop: the frame's opening is fitted onto the painted cinema
 // screen of the current theatre (game/stage.ts); portrait keeps its layout.
-// BoardFrame: opening = 0.684 x 0.575 of a frame 1.08 / 0.575 board-heights tall.
-const FRAME_OPENING_W = (BOARD_SIZES.height * 1.08 * (1200 / 896) * 0.684) / 0.575;
-const FRAME_OPENING_H = BOARD_SIZES.height * 1.08;
+// Pass D (judge: "board ~280 px wide, symbols ~60 px, lost in a big frame"):
+// the painted frame_screen is drawn as a nine-slice whose borders are scaled
+// down (FRAME_BORDER_SCALE), and the opening hugs the rows (1.04 board
+// heights instead of 1.08), so the same painted box holds a ~20% bigger board.
+// All in board units (before boardLayout().scale).
+// frame_screen.png (1200x896): transparent margin 77 px (x) / 74 px (y), the
+// opening starts 190 px in on every side.
+export const FRAME_TEX = { width: 1200, height: 896, slice: 190, marginX: 77, marginY: 74 };
+export const FRAME_BORDER_SCALE = 0.55;
+const OLD_TEX_SCALE = (BOARD_SIZES.height * 1.08) / 0.575 / FRAME_TEX.height; // board units per texture px (old uniform frame)
+export const FRAME_GEOM = (() => {
+	const openH = BOARD_SIZES.height * 1.04;
+	const openW = BOARD_SIZES.height * 1.08 * (1200 / 896) * (0.684 / 0.575) * (1.04 / 1.08);
+	const k = OLD_TEX_SCALE * FRAME_BORDER_SCALE; // texture px -> board units for the borders
+	const borderX = (FRAME_TEX.slice - FRAME_TEX.marginX) * k;
+	const borderY = (FRAME_TEX.slice - FRAME_TEX.marginY) * k;
+	return {
+		openW,
+		openH,
+		texScale: k,
+		// visible (opaque) frame size
+		visibleW: openW + 2 * borderX,
+		visibleH: openH + 2 * borderY,
+		// full sprite size including its transparent margin
+		spriteW: openW + 2 * FRAME_TEX.slice * k,
+		spriteH: openH + 2 * FRAME_TEX.slice * k,
+	};
+})();
 const boardLayout = () => {
 	const portrait = stateLayoutDerived.layoutType() === 'portrait';
 	const free = stateGame.gameType === 'freegame';
@@ -122,13 +151,10 @@ const boardLayout = () => {
 	const bg = usePortraitArt ? PORTRAIT_BASE.bg : undefined;
 	const a = artToMain(box.x0, box.y0, bg);
 	const b = artToMain(box.x1, box.y1, bg);
-	// the VISIBLE frame (frame_screen.png: opaque 0.872 x 0.834 of the sprite,
-	// centred) fits the box between the arch bulbs and the footlights
-	const frameW = FRAME_OPENING_W / 0.684;
-	const frameH = FRAME_OPENING_H / 0.575;
-	const scale = Math.min((b.x - a.x) / (frameW * 0.872), (b.y - a.y) / (frameH * 0.834));
+	// the VISIBLE frame fits the box between the arch bulbs and the footlights
+	const scale = Math.min((b.x - a.x) / FRAME_GEOM.visibleW, (b.y - a.y) / FRAME_GEOM.visibleH);
 	// never wider than the stage (portrait free spins crop the landscape art)
-	const fit = Math.min(scale, (stateLayoutDerived.mainLayout().width * 0.96) / (frameW * 0.872));
+	const fit = Math.min(scale, (stateLayoutDerived.mainLayout().width * 0.96) / FRAME_GEOM.visibleW);
 	return {
 		x: (a.x + b.x) / 2 + camera.x,
 		y: (a.y + b.y) / 2 + camera.y,

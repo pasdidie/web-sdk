@@ -15,24 +15,22 @@
 	import { Tween } from 'svelte/motion';
 	import { sineInOut } from 'svelte/easing';
 	import { GlowFilter } from 'pixi-filters';
-	import { Rectangle, Sprite } from 'pixi-svelte';
+	import { Rectangle } from 'pixi-svelte';
 
 	import { getContext } from '../game/context';
 	import { BOARD_DIMENSIONS, REEL_PITCH } from '../game/constants';
 	import { getSymbolX } from '../game/utils';
 	import BoardFilmStrip from './BoardFilmStrip.svelte';
+	import FrameNineSlice from './FrameNineSlice.svelte';
+	import { FRAME_GEOM, FRAME_TEX } from '../game/stateGame.svelte';
 
 	const context = getContext();
 	const board = $derived(context.stateGameDerived.boardLayout());
 
-	// frame_screen.png: 1200x896, transparent opening = 68.4% x 57.5% of it
-	// (measured on the alpha). The frame is scaled uniformly so its opening
-	// is just taller than the 3 rows; the screen is wider than the square
-	// board, like a real cinema screen.
-	const FRAME_RATIO = 1200 / 896;
-	const OPENING = { width: 0.684, height: 0.575 };
-	const frameHeight = $derived((board.height * board.scale * 1.08) / OPENING.height);
-	const frameWidth = $derived(frameHeight * FRAME_RATIO);
+	// frame_screen.png drawn as a nine-slice with thinner painted borders
+	// (pass D, FRAME_GEOM in stateGame): a bigger opening in the same box.
+	const openW = $derived(FRAME_GEOM.openW * board.scale);
+	const openH = $derived(FRAME_GEOM.openH * board.scale);
 
 	// One film strip per reel (reel_strip.png: three frames = the three rows),
 	// separated by darker gaps, so the 3x3 reads as a grid.
@@ -57,8 +55,8 @@
 	anchor={0.5}
 	x={board.x}
 	y={board.y}
-	width={frameWidth * OPENING.width + 4}
-	height={frameHeight * OPENING.height + 4}
+	width={openW + 4}
+	height={openH + 4}
 	backgroundColor={0x070707}
 	alpha={0.95}
 />
@@ -70,9 +68,18 @@
 		x={columnX}
 		y={board.y}
 		width={REEL_PITCH * 0.94 * board.scale}
-		height={board.height * 1.06 * board.scale}
+		height={board.height * 1.02 * board.scale}
 		tint={0x8a8781}
 	/>
 {/each}
 
-<Sprite key="frame_screen" anchor={0.5} x={board.x} y={board.y} width={frameWidth} height={frameHeight} filters={[glow]} />
+<FrameNineSlice
+	key="frame_screen"
+	x={board.x}
+	y={board.y}
+	width={FRAME_GEOM.spriteW * board.scale}
+	height={FRAME_GEOM.spriteH * board.scale}
+	texScale={FRAME_GEOM.texScale * board.scale}
+	slice={FRAME_TEX.slice}
+	filters={[glow]}
+/>

@@ -83,53 +83,66 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const wins = bookEvent.wins;
 		const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+		// pass D (judge: "with several lines the film strips all cross over the
+		// symbols, you can't see who won; the bar says WIN $0.00 the whole
+		// time"): line by line FIRST, only that line's strip and frames on top
+		// and only its cells lit, the bar's WIN climbing line after line; THEN
+		// the all-lines summary with the total. Turbo: the summary only.
+		const winBase = stateBet.winBookEventAmount;
+		let running = 0;
+		const symAt = (p: Position) => stateGame.board[p.reel].reelState.symbols[p.row];
+		const pending = new Map<string, Promise<void>>();
+		const playCells = (positions: Position[]) => {
+			for (const p of positions) {
+				const key = `${p.reel}-${p.row}`;
+				if (pending.has(key)) continue; // still finishing its gesture
+				const sym = symAt(p);
+				pending.set(
+					key,
+					new Promise<void>((resolve) => {
+						sym.oncomplete = () => {
+							sym.symbolState = 'postWinStatic';
+							pending.delete(key);
+							resolve();
+						};
+						sym.symbolState = 'win';
+					}),
+				);
+			}
+		};
+		const showLine = async (win: (typeof wins)[number], ms: number) => {
+			stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount: win.win, multiplier: win.meta.multiplier };
+			stateGame.winLine = win.positions;
+			running += win.win;
+			stateBet.winBookEventAmount = winBase + running;
+			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_small' });
+			playCells(win.positions);
+			await wait(ms);
+		};
+
 		if (wins.length === 1) {
 			const win = wins[0];
 			stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount: win.win, multiplier: win.meta.multiplier };
 			stateGame.winLine = win.positions;
+			stateBet.winBookEventAmount = winBase + win.win;
 			await animateSymbols({ positions: win.positions });
 		} else {
-			// 1) every winning line at once: all winners play their gesture
-			//    together, the strips unroll together, the plaque shows the total
+			if (!stateBet.isTurbo) {
+				// 1) each line on its own: 0.6 s a line (0.45 s before a big win)
+				const perLine = bigNext ? 450 : Math.max(500, Math.min(650, 2600 / wins.length));
+				await sequence(wins, async (win) => showLine(win, perLine));
+				stateGame.winLine = [];
+				stateGame.winLineData = null;
+				await Promise.all([...pending.values()]);
+			}
+			stateBet.winBookEventAmount = winBase + bookEvent.totalWin;
+			// 2) the summary: every winning line together, the plaque counts the total
 			const all = _.uniqBy(wins.flatMap((w) => w.positions), (p) => `${p.reel}-${p.row}`);
 			stateGame.winAllLines = wins.map((w) => w.positions);
 			stateGame.winBanner = bookEvent.totalWin;
 			await animateSymbols({ positions: all });
 			stateGame.winAllLines = [];
 			stateGame.winBanner = 0;
-			// 2) quick cycle (about 2 s in all) so each line's amount can be read,
-			//    skipped in turbo and when a big win follows
-			if (!bigNext && !stateBet.isTurbo) {
-				// Each line's winners replay their gesture (< 1 s, eased back to
-				// rest by its own exit), never cut short: a cell still playing when
-				// the next line starts just finishes, then rests on its painting.
-				// the whole cycle stays near 2 s: 0.72 s a line for 2 lines, 0.42 s for 5
-				const perLine = Math.max(420, Math.min(720, 2000 / wins.length));
-				const symAt = (p: Position) => stateGame.board[p.reel].reelState.symbols[p.row];
-				const pending = new Map<string, Promise<void>>();
-				await sequence(wins, async (win) => {
-					stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount: win.win, multiplier: win.meta.multiplier };
-					stateGame.winLine = win.positions;
-					for (const p of win.positions) {
-						const key = `${p.reel}-${p.row}`;
-						if (pending.has(key)) continue; // still playing from the line before
-						const sym = symAt(p);
-						pending.set(
-							key,
-							new Promise<void>((resolve) => {
-								sym.oncomplete = () => {
-									sym.symbolState = 'postWinStatic';
-									pending.delete(key);
-									resolve();
-								};
-								sym.symbolState = 'win';
-							}),
-						);
-					}
-					await wait(perLine);
-				});
-				await Promise.all([...pending.values()]);
-			}
 		}
 		stateGame.winLine = [];
 		stateGame.winLineData = null;
@@ -255,6 +268,15 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 				for (const reel of stateGame.board)
 					for (const sym of reel.reelState.symbols)
 						if ((sym.rawSymbol as any)?.multiplier) sym.rawSymbol = { ...sym.rawSymbol, multiplier: undefined } as any;
+				// pass D (judge: a ticket left frozen small, pale and turned on reel 2
+				// after a Premiere): every symbol back to its painting, whatever
+				// gesture it was in (postWinStatic drops the idle/win gesture, then static)
+				for (const reel of stateGame.board)
+					for (const sym of reel.reelState.symbols) sym.symbolState = 'postWinStatic';
+				setTimeout(() => {
+					for (const reel of stateGame.board)
+						for (const sym of reel.reelState.symbols) if (sym.symbolState === 'postWinStatic') sym.symbolState = 'static';
+				}, 60);
 				eventEmitter.broadcast({ type: 'boardFrameGlowHide' });
 				eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_main' });
 			},

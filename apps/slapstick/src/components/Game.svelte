@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { FRAME_GEOM } from '../game/stateGame.svelte';
 	import { onMount } from 'svelte';
 
 	import { EnablePixiExtension } from 'components-pixi';
@@ -118,7 +119,7 @@
 			// feet on the painted floor, stage-left; no camera (no room)
 			const at = artToMain(PORTRAIT_BASE.pipX, PORTRAIT_BASE.floorY, PORTRAIT_BASE.bg);
 			// downstage on the auditorium floor, below the frame, never reaching into it (guideline 25)
-			const frameBottom = board.y + ((board.height * 1.08) / 0.575) * 0.5 * board.scale * 0.834;
+			const frameBottom = board.y + FRAME_GEOM.visibleH * 0.5 * board.scale;
 			const height = Math.min(PORTRAIT_BASE.pipHeight * at.k, at.y - frameBottom - 14);
 			// pass C: the open umbrella (free spins parasol, big-win twirl) reaches
 			// ~0.45 of his height to screen-left (grip ~205 rig units out + half the
@@ -144,7 +145,7 @@
 		const shift = phoneLandscape ? 0 : Math.max(0, visibleLeft + 12 - (at.x - 130 * u));
 		const x = at.x + shift;
 		// visible half-width of the frame art (its sprite has a transparent margin)
-		const frameHalf = ((board.height * 1.08) / 0.575) * (1200 / 896) * 0.5 * board.scale * 0.95;
+		const frameHalf = FRAME_GEOM.visibleW * 0.5 * board.scale;
 		const cameraRight = x + (PIP_CAMERA.x + 180) * u;
 		const showCamera = !phoneLandscape && cameraRight < board.x - frameHalf + 6;
 		return { x, y: at.y, height, showCamera };

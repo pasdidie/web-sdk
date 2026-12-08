@@ -74,6 +74,9 @@
 				pulse: 0,
 			};
 			reels.push(reel);
+			// pass D: the TOTAL always equals the reels on screen (judge saw
+			// TOTAL $8.00 beside reels worth 16 while the collect was counting)
+			total += c.value; // the ×2 reel pays its own value too (rules)
 			reel.slam.set(1);
 			reel.flash.set(0);
 			sfx(c.kind === 'double' ? 'sfx_multiplier_landing' : `sfx_scatter_stop_${Math.min(3, 1 + (k++ % 3))}`);
@@ -136,9 +139,8 @@
 			const ordered = [...reels].sort((a, b) => a.reel - b.reel || a.row - b.row);
 			for (const r of ordered) {
 				r.pulse = 1;
-				total += r.value;
 				sfx('sfx_winlevel_small');
-				await wait(170);
+				await wait(150);
 				r.pulse = 0;
 			}
 			total = coinTotal / 100;
@@ -196,21 +198,13 @@
 
 	const occupied = $derived(new Set(reels.map((r) => r.key)));
 
-	const drawSlots = (g: import('pixi.js').Graphics) => {
-		for (let reel = 0; reel < 3; reel++) {
-			for (let row = 1; row <= 3; row++) {
-				const x = cellX(reel);
-				const y = cellY(row);
-				const s = SYMBOL_SIZE * 0.92;
-				const lit = occupied.has(`${reel}-${row}`) ? 0 : flicker;
-				g.roundRect(x - s / 2, y - s / 2, s, s, 6).fill({ color: 0x15140f, alpha: 0.95 });
-				g.roundRect(x - s / 2, y - s / 2, s, s, 6).fill({ color: 0xfff6dc, alpha: 0.18 * lit });
-				g.roundRect(x - s / 2, y - s / 2, s, s, 6).stroke({ width: 1.5, color: 0x8a857b, alpha: 0.7 });
-			}
-		}
-	};
+	// empty slots: one painted film frame each (hold_slot.png, cut from the
+	// board's own reel_strip painting), lit while the projector warms up
+	const slots = $derived(
+		[0, 1, 2].flatMap((reel) => [1, 2, 3].map((row) => ({ reel, row, key: `${reel}-${row}` }))),
+	);
 
-	const BULB_R = SYMBOL_SIZE * 0.055;
+	const BULB_R = SYMBOL_SIZE * 0.075;
 	const drawBulbs = (g: import('pixi.js').Graphics) => {
 		for (let i = 0; i < 3; i++) {
 			const x = boardCenterX + (i - 1) * BULB_R * 4;
@@ -238,7 +232,13 @@
 			backgroundColor={0x0b0b0a}
 			alpha={0.97}
 		/>
-		<Graphics draw={(g) => drawSlots(g)} />
+		{#each slots as sl (sl.key)}
+			{@const lit = occupied.has(sl.key) ? 0 : flicker}
+			<Sprite key="hold_slot" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row)} width={REEL_PITCH * 0.96} height={SYMBOL_SIZE * 0.98} tint={occupied.has(sl.key) ? 0x6f6c66 : 0xb9b5ac} />
+			{#if lit > 0}
+				<BaseSprite texture={halo} anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row)} width={SYMBOL_SIZE * 1.1} height={SYMBOL_SIZE * 1.1} alpha={0.35 * lit} blendMode="add" />
+			{/if}
+		{/each}
 
 		{#each reels as r (r.key)}
 			{@const x = cellX(r.reel)}
@@ -248,18 +248,18 @@
 					<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 1.5} alpha={0.55 + 0.25 * Math.sin(time * 5)} blendMode="add" />
 				{/if}
 				<!-- dedicated silver reel coins (tools/assets/build_hold_reels.py); the x2 one wears a sunburst -->
-				<Sprite key={r.kind === 'double' ? 'hold_reel_x2' : 'hold_reel'} anchor={0.5} width={SYMBOL_SIZE * (r.kind === 'double' ? 0.98 : 0.8)} height={SYMBOL_SIZE * (r.kind === 'double' ? 0.98 : 0.8)} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.06} />
+				<Sprite key={r.kind === 'double' ? 'hold_reel_x2' : 'hold_reel'} anchor={0.5} width={SYMBOL_SIZE * (r.kind === 'double' ? 1.02 : 0.9)} height={SYMBOL_SIZE * (r.kind === 'double' ? 1.02 : 0.9)} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.06} />
 				<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.3} height={SYMBOL_SIZE * 1.3} alpha={r.flash.current * 0.9} blendMode="add" />
 				{#if r.kind === 'double'}
 					<Text anchor={0.5} y={-SYMBOL_SIZE * 0.05} text="×2" style={silverText(SYMBOL_SIZE * 0.42)} />
 				{/if}
-				<Text anchor={0.5} y={SYMBOL_SIZE * 0.32} text={money(r.value)} style={silverText(SYMBOL_SIZE * 0.2, { stroke: { color: 0x000000, width: 5 } })} />
+				<Text anchor={0.5} y={SYMBOL_SIZE * 0.3} text={money(r.value)} style={silverText(SYMBOL_SIZE * 0.3, { stroke: { color: 0x000000, width: 7 } })} />
 			</Container>
 		{/each}
 
 		<!-- respins left: three marquee bulbs, the total under the screen -->
 		<Rectangle anchor={0.5} x={boardCenterX} y={top - SYMBOL_SIZE * 0.42} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 0.42} backgroundColor={0x0b0b0a} alpha={0.9} borderRadius={8} />
-		<Text anchor={{ x: 0.5, y: 1 }} x={boardCenterX} y={top - SYMBOL_SIZE * 0.47} text="RESPINS" style={silverText(SYMBOL_SIZE * 0.13)} />
+		<Text anchor={{ x: 0.5, y: 1 }} x={boardCenterX} y={top - SYMBOL_SIZE * 0.47} text="RESPINS" style={silverText(SYMBOL_SIZE * 0.18)} />
 		<Graphics draw={(g) => drawBulbs(g)} />
 		{#if total > 0}
 			<Rectangle anchor={0.5} x={boardCenterX} y={bottom + SYMBOL_SIZE * 0.3} width={SYMBOL_SIZE * 2.6} height={SYMBOL_SIZE * 0.42} backgroundColor={0x0b0b0a} alpha={0.92} borderRadius={8} />

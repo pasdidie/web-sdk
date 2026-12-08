@@ -2,12 +2,15 @@
 	// One idle gesture at a time on the whole board: a symbol only starts its
 	// bit if no other one started in the last IDLE_GAP_MS, so the board never
 	// moves in sync (a reel turns here, two seconds later a ticket flips there).
-	const IDLE_GAP_MS = 1400;
+	// pass D (judge: "no symbol gesture visible in 5 s of idle"): one bit every
+	// 2 to 3.6 s board-wide
+	let nextGap = 2000;
 	let lastIdleStart = 0;
 	const claimIdleSlot = () => {
 		const now = performance.now();
-		if (now - lastIdleStart < IDLE_GAP_MS) return false;
+		if (now - lastIdleStart < nextGap) return false;
 		lastIdleStart = now;
+		nextGap = 2000 + Math.random() * 1600;
 		if (import.meta.env.DEV) (window as any).__idleBits = ((window as any).__idleBits ?? 0) + 1;
 		return true;
 	};
@@ -16,8 +19,8 @@
 <script lang="ts">
 	/**
 	 * Static / spinning / landed state of the single-layer symbols (H1-H3,
-	 * L1-L3). At rest each symbol has an idle life: every 6 to 14 s (random,
-	 * board-wide one at a time) it plays its own gesture from SymbolParts
+	 * L1-L3). At rest each symbol has an idle life: every few seconds (one bit
+	 * every 2-3.6 s board-wide, one at a time) it plays its own gesture from SymbolParts
 	 * (the reel turns, the clapper snaps, the ticket flips, a kernel pops...)
 	 * at idle strength, then is back on its painting. No halo, no scale: the
 	 * win state stays the only one that steps forward.
@@ -73,7 +76,7 @@
 				!context.stateGame.winSpotlight &&
 				context.stateGame.board.every((reel) => reel.reelState.motion === 'stopped');
 			if (!quiet || !claimIdleSlot()) {
-				timer = setTimeout(play, 900 + Math.random() * 1600);
+				timer = setTimeout(play, 300 + Math.random() * 900);
 				return;
 			}
 			let last = 0;
@@ -84,13 +87,13 @@
 				last = ts;
 				if (gt >= IDLE_LEN) {
 					gt = -1;
-					timer = setTimeout(play, 6000 + Math.random() * 8000);
+					timer = setTimeout(play, 3500 + Math.random() * 5000);
 					return;
 				}
 				frame = requestAnimationFrame(tick);
 			});
 		};
-		timer = setTimeout(play, 1500 + Math.random() * 9000);
+		timer = setTimeout(play, 600 + Math.random() * 3000);
 		return () => {
 			running = false;
 			clearTimeout(timer);

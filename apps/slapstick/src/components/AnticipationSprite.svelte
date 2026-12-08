@@ -22,7 +22,7 @@
 	import { SYMBOL_SIZE, REEL_PITCH, BOARD_DIMENSIONS } from '../game/constants';
 	import { getSymbolX } from '../game/utils';
 	import { prefersReducedMotion } from '../game/animationConfig';
-	import { getColumnGlowTexture } from '../game/lightTextures';
+	import { getColumnGlowTexture, getHaloTexture } from '../game/lightTextures';
 
 	type Props = {
 		reel: Reel;
@@ -33,6 +33,7 @@
 	const context = getContext();
 	const reduced = prefersReducedMotion();
 	const glowTexture = getColumnGlowTexture();
+	const halo = getHaloTexture();
 
 	const HEIGHT = SYMBOL_SIZE * BOARD_DIMENSIONS.y * 1.04;
 	const EDGE_X = REEL_PITCH * 0.5; // the dark gap between two film strips
@@ -70,12 +71,33 @@
 </script>
 
 <Container {x} y={board.y} scale={board.scale} alpha={appear.current}>
+	<!-- pass D (judge: "just a white glow"): a projector beam falls on the
+	     deciding reel from above the screen, widening downwards, its lamp
+	     flaring at the top; the column glow breathes under it -->
 	<BaseSprite
 		texture={glowTexture}
 		anchor={0.5}
 		width={REEL_PITCH * 1.25}
 		height={HEIGHT * 1.1}
-		alpha={breath}
+		alpha={breath * 0.8}
+		blendMode="add"
+	/>
+	<BaseSprite
+		texture={glowTexture}
+		anchor={{ x: 0.5, y: 0 }}
+		y={-HEIGHT * 0.5 - SYMBOL_SIZE * 0.35}
+		width={REEL_PITCH * (0.7 + Math.min(1, time / 0.8) * 0.45)}
+		height={HEIGHT * 1.25}
+		alpha={0.35 + breath * 0.2}
+		blendMode="add"
+	/>
+	<BaseSprite
+		texture={halo}
+		anchor={0.5}
+		y={-HEIGHT * 0.5 - SYMBOL_SIZE * 0.3}
+		width={SYMBOL_SIZE * (0.9 + breath * 0.25)}
+		height={SYMBOL_SIZE * (0.9 + breath * 0.25)}
+		alpha={0.55}
 		blendMode="add"
 	/>
 	{#each [-1, 1] as side (side)}

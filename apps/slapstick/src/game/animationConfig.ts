@@ -65,7 +65,7 @@ export const ANIMATION_CONFIG = {
 		bounceOvershootRatio: 0.08, // ~8% overshoot then settle
 		bounceDurationMs: 175, // midpoint of the 150-200ms spec range
 		anticipationExtraMsPerReel: 800,
-		spinBlur: 14, // vertical BlurFilter strength while a reel spins
+		spinBlur: 4, // light extra smear at full speed: the strip itself is pre-blurred (pass D)
 		blurInMs: 160,
 		blurOutMs: 90,
 		landSquash: 0.07, // peak squash of a column as it lands (fraction of its height)

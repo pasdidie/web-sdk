@@ -66,7 +66,7 @@ export const SPIN_OPTIONS_DEFAULT = {
 	...SPIN_OPTIONS_SHARED,
 	reelPreSpinSpeed: 3,
 	reelSpinSpeed: 4.4,
-	reelBounceSizeMulti: 0.16,
+	reelBounceSizeMulti: 0.24,
 };
 
 export const SPIN_OPTIONS_FAST = {
@@ -124,7 +124,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: h1Static,
 		static: h1Static,
-		spin: h1Static,
+		spin: { type: 'sprite', assetKey: 'sym_H1_blur', sizeRatios: SYMBOL_ART_RATIOS },
 		land: h1Static,
 	},
 	H2: {
@@ -136,7 +136,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: h2Static,
 		static: h2Static,
-		spin: h2Static,
+		spin: { type: 'sprite', assetKey: 'sym_H2_blur', sizeRatios: SYMBOL_ART_RATIOS },
 		land: h2Static,
 	},
 	H3: {
@@ -148,7 +148,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: h3Static,
 		static: h3Static,
-		spin: h3Static,
+		spin: { type: 'sprite', assetKey: 'sym_H3_blur', sizeRatios: SYMBOL_ART_RATIOS },
 		land: h3Static,
 	},
 	L1: {
@@ -160,7 +160,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: l1Static,
 		static: l1Static,
-		spin: l1Static,
+		spin: { type: 'sprite', assetKey: 'sym_L1_blur', sizeRatios: SYMBOL_ART_RATIOS },
 		land: l1Static,
 	},
 	L2: {
@@ -172,7 +172,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: l2Static,
 		static: l2Static,
-		spin: l2Static,
+		spin: { type: 'sprite', assetKey: 'sym_L2_blur', sizeRatios: SYMBOL_ART_RATIOS },
 		land: l2Static,
 	},
 	L3: {
@@ -184,7 +184,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: l3Static,
 		static: l3Static,
-		spin: l3Static,
+		spin: { type: 'sprite', assetKey: 'sym_L3_blur', sizeRatios: SYMBOL_ART_RATIOS },
 		land: l3Static,
 	},
 	W: {
@@ -204,13 +204,7 @@ export const SYMBOL_INFO_MAP = {
 			mode: 'idle',
 			sizeRatios: wSizeRatios,
 		},
-		spin: {
-			type: 'sprite-aura',
-			bodyKey: 'sym_W_body',
-			motion: 'hat',
-			mode: 'idle',
-			sizeRatios: wSizeRatios,
-		},
+		spin: { type: 'sprite', assetKey: 'sym_W_body_blur', sizeRatios: wSizeRatios },
 		win: {
 			type: 'sprite-aura',
 			bodyKey: 'sym_W_body',
@@ -242,13 +236,7 @@ export const SYMBOL_INFO_MAP = {
 			mode: 'idle',
 			sizeRatios: sSizeRatios,
 		},
-		spin: {
-			type: 'sprite-aura',
-			bodyKey: 'sym_S_body',
-			motion: 'projector',
-			mode: 'idle',
-			sizeRatios: sSizeRatios,
-		},
+		spin: { type: 'sprite', assetKey: 'sym_S_body_blur', sizeRatios: sSizeRatios },
 		win: {
 			type: 'sprite-aura',
 			bodyKey: 'sym_S_body',

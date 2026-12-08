@@ -59,6 +59,7 @@ export default {
 	// Silver Reels hold & win coins (tools/assets/build_hold_reels.py)
 	hold_reel: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/hold/hold_reel.png', import.meta.url).href },
 	hold_reel_x2: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/hold/hold_reel_x2.png', import.meta.url).href },
+	hold_slot: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/hold/hold_slot.png', import.meta.url).href },
 	// win shower: cinema particles (reel token, ticket, star, film can), tools/assets/build_particles.py
 	coins: {
 		type: 'spriteSheet',
@@ -72,6 +73,15 @@ export default {
 
 	// Slapstick art: Gemini renders processed by tools/assets (keyed + film-toned),
 	// exported by tools/assets/export_to_web.py. pip_* = Monsieur Pip puppet pieces.
+	// pass D: pre-blurred spin frames (tools/assets/build_spin_blur.py)
+	sym_H1_blur: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/blur/sym_H1_blur.png', import.meta.url).href },
+	sym_H2_blur: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/blur/sym_H2_blur.png', import.meta.url).href },
+	sym_H3_blur: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/blur/sym_H3_blur.png', import.meta.url).href },
+	sym_L1_blur: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/blur/sym_L1_blur.png', import.meta.url).href },
+	sym_L2_blur: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/blur/sym_L2_blur.png', import.meta.url).href },
+	sym_L3_blur: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/blur/sym_L3_blur.png', import.meta.url).href },
+	sym_W_body_blur: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/blur/sym_W_body_blur.png', import.meta.url).href },
+	sym_S_body_blur: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/blur/sym_S_body_blur.png', import.meta.url).href },
 	sym_H1: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_H1.png', import.meta.url).href },
 	sym_H2: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_H2.png', import.meta.url).href },
 	sym_H3: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_H3.png', import.meta.url).href },

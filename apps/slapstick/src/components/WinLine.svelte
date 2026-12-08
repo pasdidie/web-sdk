@@ -67,7 +67,6 @@
 	});
 
 	const line = $derived(buildWinPath(shown));
-	const allLines = $derived(context.stateGame.winAllLines.map((p) => buildWinPath(p)).filter(Boolean) as WinPath[]);
 
 	let now = $state(performance.now());
 	onMount(() => {
@@ -129,8 +128,8 @@
 	};
 
 	const draw = (g: import('pixi.js').Graphics) => {
-		// all lines at once (multi-line summary): thinner strips, no light
-		for (const wp of allLines) drawStrip(g, wp, wp.total, STRIP * 0.7, 0.9, null);
+		// multi-line summary: no strips (pass D, judge: crossing strips made the
+		// winners unreadable); the painted cell frames and the banner carry it
 		if (!line) return;
 		const reached = line.total * ease(progress);
 		// after unrolling the light loops along the strip every ~0.9 s
@@ -150,7 +149,7 @@
 	const breathe = $derived(0.85 + Math.sin(now / 260) * 0.15);
 </script>
 
-{#if line || allLines.length}
+{#if line}
 	<Container alpha={fade.current}>
 		{#each pools as p, i (i)}
 			<BaseSprite

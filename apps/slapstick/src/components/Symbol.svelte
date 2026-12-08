@@ -67,7 +67,7 @@
 	/>
 {/if}
 
-{#if SPECIAL_LABELS[props.rawSymbol.name] && !((props.rawSymbol.multiplier ?? 0) > 1)}
+{#if SPECIAL_LABELS[props.rawSymbol.name] && props.state !== 'spin' && !((props.rawSymbol.multiplier ?? 0) > 1)}
 	<!-- WILD / SCATTER written in code on a blank Gemini ribbon (no text baked
 	     into the art, so it stays translatable); sym_ribbon.png is ~4:1 -->
 	<Container x={props.x} y={(props.y ?? 0) + SYMBOL_SIZE * 0.4}>
