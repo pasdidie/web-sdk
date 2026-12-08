@@ -35,7 +35,11 @@
 	const context = getContext();
 
 	// Silent-film intertitle card (1376x768) framing the amount, wider than the 3x3 board.
-	const bannerWidth = $derived(context.stateGameDerived.boardLayout().height * 2.1);
+	// G1: in portrait the dressed card (silver frame ~1.12x the banner, grown
+	// up to 1.22x at the top tier) ran past the screen edges: cap it to the
+	// canvas width in main-layout units
+	const canvasW = $derived(context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale);
+	const bannerWidth = $derived(Math.min(context.stateGameDerived.boardLayout().height * 2.1, canvasW * 0.72));
 	const bannerHeight = $derived(bannerWidth / (1376 / 768));
 	// The card hangs from a point above its top edge, so it swings like a sign on two wires.
 	const pivotY = $derived(-bannerHeight * 0.9);

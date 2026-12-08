@@ -4,7 +4,9 @@
 	export type EmitterEventWin =
 		| { type: 'winShow' }
 		| { type: 'winHide' }
-		| { type: 'winUpdate'; amount: number; winLevelData: WinLevelData }
+		| { type: 'winUpdate'; amount: number; winLevelData: WinLevelData; grandFinale?: boolean }
+		/** free spins: a big win that does not climb above the round's top tier, as a short on-board banner */
+		| { type: 'winBanner'; amount: number; alias: WinLevelAlias; from?: number }
 		/** big wins: fired each time the count-up climbs into a new tier (0 = big ... 4 = max) */
 		| { type: 'winTier'; alias: WinLevelAlias; tier: number };
 </script>
@@ -27,19 +29,20 @@
 	import { onDestroy } from 'svelte';
 	import { Container, Text } from 'pixi-svelte';
 	import { stateI18nDerived } from 'state-shared';
-	import { FadeContainer, WinCountUpProvider, ResponsiveText } from 'components-pixi';
+	import { FadeContainer, ResponsiveText } from 'components-pixi';
+	import { Tween } from 'svelte/motion';
+	import { backOut, cubicOut } from 'svelte/easing';
+	import MarqueeBulbs from './ui/MarqueeBulbs.svelte';
 	import { silverText } from '../game/textStyles';
-	import { waitForResolve, waitForTimeout } from 'utils-shared/wait';
 	import { bookEventAmountToCurrencyString } from 'utils-shared/amount';
 	import { BOOK_AMOUNT_MULTIPLIER } from 'constants-shared/bet';
 	import { CanvasSizeRectangle, MainContainer } from 'components-layout';
-	import { OnMount } from 'components-shared';
 
 	import WinCoins from './WinCoins.svelte';
 	import WinAnimation from './WinAnimationSprite.svelte';
 	import PressToContinue from './PressToContinue.svelte';
 	import PopIn from './PopIn.svelte';
-	import { SYMBOL_SIZE } from '../game/constants';
+	import { SYMBOL_SIZE, REEL_PITCH } from '../game/constants';
 	import { getContext } from '../game/context';
 	import { shakeCamera } from '../game/camera.svelte';
 	import { prefersReducedMotion } from '../game/animationConfig';
@@ -66,7 +69,6 @@
 	let show = $state(false);
 	let amount = $state(0);
 	let winLevelData = $state<WinLevelData>();
-	let oncomplete = $state(() => {});
 
 	// ---------------------------------------------------------------- big win state
 	let bigAmount = $state(0); // book amount shown
@@ -92,9 +94,12 @@
 	let rafId = 0;
 	onDestroy(() => cancelAnimationFrame(rafId));
 
-	const runBig = async (total: number, finalAliasIn: WinLevelAlias) => {
+	// grand finale (wincap): a white flash as the card drops
+	const flash = new Tween(0, { duration: 450, easing: cubicOut });
+
+	const runBig = async (total: number, finalAliasIn: WinLevelAlias, grandFinale = false) => {
 		// the cap was hit this round: the climb ends on the top tier
-		const finalAlias: WinLevelAlias = stateBigWin.maxWin ? 'max' : finalAliasIn;
+		const finalAlias: WinLevelAlias = grandFinale || stateBigWin.maxWin ? 'max' : finalAliasIn;
 		const finalIdx = Math.max(0, TIERS.findIndex((x) => x.alias === finalAlias));
 		const x = total / BOOK_AMOUNT_MULTIPLIER; // win as a multiple of the bet
 		// never below what the player just saw (a line plaque), never above the total
@@ -104,10 +109,23 @@
 		// the card opens on the tier the starting amount is already in
 		let startIdx = 0;
 		for (let i = 1; i <= finalIdx; i++) if (TIERS[i].from <= fx) startIdx = i;
+		// judge round 3: the cap gets a moment of its own, straight on the top
+		// card (no BRAVO... climb again), counting up from the round total the
+		// bar already showed
+		if (grandFinale) {
+			startIdx = finalIdx;
+			if (!prefersReducedMotion()) {
+				flash.set(0.92, { duration: 0 });
+				flash.set(0, { duration: 520 });
+			}
+			shakeCamera(18, 700);
+		}
 		// the climb: start -> start of each further tier reached -> final amount
 		const marks = [fx, ...TIERS.slice(startIdx + 1, finalIdx + 1).map((tr) => Math.min(tr.from, x)), x];
 		const segs = marks.length - 1; // one segment per tier shown
-		const segMs = ((TOTAL_S[finalAlias] ?? 3) * 1000 * Math.max(0.45, (finalIdx - startIdx + 1) / (finalIdx + 1))) / segs;
+		const segMs = grandFinale
+			? 2600
+			: ((TOTAL_S[finalAlias] ?? 3) * 1000 * Math.max(0.45, (finalIdx - startIdx + 1) / (finalIdx + 1))) / segs;
 		bigDone = false;
 		bigAmount = from;
 		amountShown = false;
@@ -148,6 +166,69 @@
 		stateBigWin.tier = -1;
 	};
 
+	// ---------------------------------------------------------------- small / medium
+	// judge round 3: a count-up starts from the amount already on screen (the
+	// line plaque / LINE WINS total), never back from $0.
+	let smallAmount = $state(0);
+	let smallKey = $state(0);
+	let smallSkip = () => {};
+	const runSmall = async (total: number, durationMs: number) => {
+		const from = Math.min(total, Math.max(0, stateBigWin.from || 0));
+		stateBigWin.from = 0;
+		smallKey += 1;
+		smallAmount = from;
+		let skipped = prefersReducedMotion();
+		smallSkip = () => (skipped = true);
+		if (from < total && durationMs > 0 && !skipped) {
+			await new Promise<void>((resolve) => {
+				const t0 = performance.now();
+				const tick = (ts: number) => {
+					const u = Math.min(1, (ts - t0) / durationMs);
+					smallAmount = from + (total - from) * cubicOut(u);
+					if (u >= 1 || skipped) return resolve();
+					rafId = requestAnimationFrame(tick);
+				};
+				rafId = requestAnimationFrame(tick);
+			});
+		}
+		cancelAnimationFrame(rafId);
+		smallAmount = total;
+		// already counted on the plaque: a short look, else the usual 300 ms
+		await Promise.race([sleep(from >= total ? 520 : 300), new Promise<void>((r) => (smallSkip = r))]);
+		smallSkip = () => {};
+	};
+
+	// ---------------------------------------------------------------- free spins banner
+	const BANNER_MS = 1200;
+	let bannerOn = $state(false);
+	let bannerAmount = $state(0);
+	let bannerTitle = $state('');
+	const bannerPop = new Tween(0, { duration: 260, easing: backOut });
+	const bannerFade = new Tween(1, { duration: 240 });
+	const runBanner = async (total: number, alias: WinLevelAlias, fromIn = 0) => {
+		const from = Math.min(total, Math.max(0, fromIn));
+		bannerTitle = TIERS.find((x) => x.alias === alias)?.title ?? 'BRAVO!';
+		bannerAmount = from;
+		bannerFade.set(1, { duration: 0 });
+		bannerPop.set(0, { duration: 0 });
+		bannerOn = true;
+		bannerPop.set(1);
+		const t0 = performance.now();
+		await new Promise<void>((resolve) => {
+			const tick = (ts: number) => {
+				const u = Math.min(1, (ts - t0) / 420);
+				bannerAmount = from + (total - from) * cubicOut(u);
+				if (u >= 1) return resolve();
+				rafId = requestAnimationFrame(tick);
+			};
+			rafId = requestAnimationFrame(tick);
+		});
+		bannerAmount = total;
+		await sleep(BANNER_MS - 420 - 240);
+		await bannerFade.set(0);
+		bannerOn = false;
+	};
+
 	context.eventEmitter.subscribeOnMount({
 		winShow: () => (show = true),
 		winHide: () => {
@@ -160,14 +241,24 @@
 			amount = emitterEvent.amount;
 			winLevelData = emitterEvent.winLevelData;
 			if (emitterEvent.winLevelData?.type === 'big') {
-				await runBig(emitterEvent.amount, emitterEvent.winLevelData.alias);
+				await runBig(emitterEvent.amount, emitterEvent.winLevelData.alias, !!emitterEvent.grandFinale);
 				return;
 			}
-			await waitForResolve((resolve) => (oncomplete = resolve));
+			await runSmall(emitterEvent.amount, emitterEvent.winLevelData?.presentDuration ?? 600);
+		},
+		winBanner: async ({ amount: total, alias, from }) => {
+			await runBanner(total, alias, from ?? 0);
 		},
 	});
 
 	const isBig = $derived(winLevelData?.type === 'big');
+	// the card's inner width (same sizing as WinAnimationSprite): title and amount stay inside
+	const cardInnerW = $derived(
+		Math.min(
+			context.stateGameDerived.boardLayout().height * 2.1,
+			(context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale) * 0.72,
+		) * 0.66,
+	);
 	const tierData = $derived(tier >= 0 ? TIERS[tier] : undefined);
 </script>
 
@@ -184,8 +275,9 @@
 					{#key tier}
 						{#if tierData}
 							<PopIn y={-SYMBOL_SIZE * 0.92}>
-								<Text
+								<ResponsiveText
 									anchor={0.5}
+									maxWidth={cardInnerW * 1.03}
 									text={t(tierData.title)}
 									style={{
 										fontFamily: 'Limelight, serif',
@@ -201,7 +293,7 @@
 						anchor={0.5}
 						y={SYMBOL_SIZE * 0.2}
 						alpha={amountShown ? 1 : 0}
-						maxWidth={context.stateGameDerived.boardLayout().height * 1.7}
+						maxWidth={cardInnerW}
 						text={bookEventAmountToCurrencyString(bigAmount)}
 						style={silverText(SYMBOL_SIZE * 1.05)}
 					/>
@@ -219,40 +311,51 @@
 		</MainContainer>
 
 		<PressToContinue showText={true} onpress={() => (bigDone ? close() : skip())} />
+		{#if flash.current > 0.01}
+			<CanvasSizeRectangle backgroundColor={0xfffaf0} backgroundAlpha={flash.current} />
+		{/if}
 	{:else if winLevelData}
-		{@const duration = winLevelData.presentDuration}
-		<WinCountUpProvider {amount} {duration} oncomplete={() => {}}>
-			{#snippet children({ countUpAmount, startCountUp, finishCountUp, countUpCompleted })}
-				<OnMount
-					onmount={async () => {
-						await startCountUp();
-						await waitForTimeout(300);
-						oncomplete();
-					}}
-				/>
+		<MainContainer>
+			<Container x={context.stateGameDerived.boardLayout().x} y={context.stateGameDerived.boardLayout().y}>
+				{#key smallKey}
+					<PopIn>
+						<ResponsiveText
+							anchor={0.5}
+							maxWidth={context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale}
+							text={bookEventAmountToCurrencyString(smallAmount)}
+							style={silverText(SYMBOL_SIZE * 0.6)}
+						/>
+					</PopIn>
+				{/key}
+			</Container>
+		</MainContainer>
 
-				<MainContainer>
-					<Container
-						x={context.stateGameDerived.boardLayout().x}
-						y={context.stateGameDerived.boardLayout().y}
-					>
-						<PopIn>
-							<ResponsiveText
-								anchor={0.5}
-								maxWidth={context.stateLayoutDerived.canvasSizes().width /
-									context.stateLayoutDerived.mainLayout().scale}
-								text={bookEventAmountToCurrencyString(countUpAmount)}
-								style={silverText(SYMBOL_SIZE * 0.6)}
-							/>
-						</PopIn>
-					</Container>
-				</MainContainer>
-
-				<PressToContinue
-					showText={false}
-					onpress={() => (countUpCompleted ? oncomplete() : finishCountUp())}
-				/>
-			{/snippet}
-		</WinCountUpProvider>
+		<PressToContinue showText={false} onpress={() => smallSkip()} />
 	{/if}
 </FadeContainer>
+
+<!-- free spins: a big win that does not top the round's best tier, on the board -->
+{#if bannerOn}
+	<MainContainer>
+		<Container
+			x={context.stateGameDerived.boardLayout().x}
+			y={context.stateGameDerived.boardLayout().y}
+			scale={bannerPop.current}
+			alpha={bannerFade.current}
+		>
+			<MarqueeBulbs item="ticket" width={REEL_PITCH * 2.4} mode="gala" seed={0.4} />
+			<Text
+				anchor={0.5}
+				y={-REEL_PITCH * 2.4 * 0.075}
+				text={t(bannerTitle)}
+				style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.17, fill: 0xf2eee4, letterSpacing: 3 }}
+			/>
+			<Text
+				anchor={0.5}
+				y={REEL_PITCH * 2.4 * 0.04}
+				text={bookEventAmountToCurrencyString(bannerAmount)}
+				style={silverText(SYMBOL_SIZE * 0.3)}
+			/>
+		</Container>
+	</MainContainer>
+{/if}

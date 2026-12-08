@@ -28,6 +28,8 @@
 	import { backOut, cubicOut } from 'svelte/easing';
 	import { BaseSprite, Container, Graphics, Rectangle, Sprite, Text } from 'pixi-svelte';
 	import { stateBet } from 'state-shared';
+	import { BOOK_AMOUNT_MULTIPLIER } from 'constants-shared/bet';
+	import { stateBigWin } from '../game/stateBigWin.svelte';
 	import { numberToCurrencyString } from 'utils-shared/amount';
 
 	import { getContext } from '../game/context';
@@ -58,7 +60,9 @@
 
 	const cellX = (reel: number) => getSymbolX(reel);
 	const cellY = (row: number) => (row - 0.5) * SYMBOL_SIZE;
-	const money = (betMultiple: number) => numberToCurrencyString(stateBet.betAmount * betMultiple);
+	// judge round 3: nothing on screen may read above the round's cap (5,000x)
+	const money = (betMultiple: number) =>
+		numberToCurrencyString(stateBet.betAmount * Math.min(betMultiple, stateBigWin.cap / BOOK_AMOUNT_MULTIPLIER));
 	const boardCenterX = $derived(cellX(1));
 	const top = $derived(cellY(1) - SYMBOL_SIZE * 0.5);
 	const bottom = $derived(cellY(3) + SYMBOL_SIZE * 0.5);

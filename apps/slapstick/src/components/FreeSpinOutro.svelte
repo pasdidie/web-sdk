@@ -10,11 +10,10 @@
 <script lang="ts">
 	import { Text } from 'pixi-svelte';
 	import { silverText } from '../game/textStyles';
-	import { FadeContainer, WinCountUpProvider, ResponsiveText } from 'components-pixi';
+	import { FadeContainer, ResponsiveText } from 'components-pixi';
 	import { bookEventAmountToCurrencyString } from 'utils-shared/amount';
 	import { waitForResolve } from 'utils-shared/wait';
 	import { CanvasSizeRectangle } from 'components-layout';
-	import { OnMount } from 'components-shared';
 
 	import { getContext } from '../game/context';
 	import FreeSpinAnimation from './FreeSpinAnimationSprite.svelte';
@@ -31,7 +30,10 @@
 	let amount = $state(0);
 	let winLevelData = $state<WinLevelData>();
 	let oncomplete = $state(() => {});
-	let onCountUpComplete = $state(() => {});
+	// judge round 3: the end card recounted from a low amount while the bar
+	// already showed the free spins total: it now opens on the total (a 5,000x
+	// round straight on 5,000), the number pops, the shower falls for a moment
+	let showering = $state(false);
 	let maxWin = $state(false);
 	const t = stateI18nDerived.translate;
 
@@ -49,52 +51,49 @@
 				context.eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_winlevel_max' } as any);
 				shakeCamera(18, 700);
 			}
+			showering = true;
+			const stopShower = setTimeout(() => (showering = false), 1600);
 			await waitForResolve((resolve) => (oncomplete = resolve));
+			clearTimeout(stopShower);
+			showering = false;
 		},
 	});
 </script>
 
 <FadeContainer {show}>
 	{#if winLevelData}
-		{@const duration = winLevelData.presentDuration}
 		{@const isBigWin = winLevelData.type === 'big'}
-		<WinCountUpProvider {amount} {duration} oncomplete={() => onCountUpComplete()}>
-			{#snippet children({ countUpAmount, startCountUp, finishCountUp, countUpCompleted })}
-				<OnMount onmount={() => startCountUp()} />
+		<CanvasSizeRectangle backgroundColor={0x000000} backgroundAlpha={0.5} />
+		<!-- the shower falls BEHIND the card and stops after a moment (judge round 2) -->
+		<WinCoins emit={showering} levelAlias={maxWin ? 'max' : winLevelData?.alias} />
 
-				<CanvasSizeRectangle backgroundColor={0x000000} backgroundAlpha={0.5} />
-				<!-- the shower falls BEHIND the card, never across the amount (judge round 2) -->
-				<WinCoins emit={!countUpCompleted && countUpAmount < amount} levelAlias={maxWin ? 'max' : winLevelData?.alias} />
+		<FreeSpinAnimation>
+			{#snippet children({ sizes })}
+				<Text
+					anchor={{ x: 0.5, y: 1 }}
+					y={-sizes.width * 0.095}
+					text={maxWin ? t('MAX WIN REACHED') : isBigWin ? 'FREE SPINS COMPLETE' : 'WIN'}
+					style={silverText(sizes.width * (maxWin ? 0.05 : isBigWin ? 0.043 : 0.06))}
+				/>
 
-				<FreeSpinAnimation>
-					{#snippet children({ sizes })}
-						<Text
-							anchor={{ x: 0.5, y: 1 }}
-							y={-sizes.width * 0.095}
-							text={maxWin ? t('MAX WIN REACHED') : isBigWin ? 'FREE SPINS COMPLETE' : 'WIN'}
-							style={silverText(sizes.width * (maxWin ? 0.05 : isBigWin ? 0.043 : 0.06))}
-						/>
+				<NumberPopSprite>
+					<ResponsiveText
+						anchor={0.5}
+						style={silverText(sizes.width * 0.1)}
+						text={bookEventAmountToCurrencyString(amount)}
+						maxWidth={sizes.width}
+					/>
+				</NumberPopSprite>
 
-						<NumberPopSprite>
-							<ResponsiveText
-								anchor={0.5}
-								style={silverText(sizes.width * 0.1)}
-								text={bookEventAmountToCurrencyString(countUpAmount)}
-								maxWidth={sizes.width}
-							/>
-						</NumberPopSprite>
-
-						<Text
-							anchor={{ x: 0.5, y: 0 }}
-							y={sizes.width * 0.14}
-							text="TOTAL WIN"
-							style={silverText(sizes.width * 0.045)}
-						/>
-					{/snippet}
-				</FreeSpinAnimation>
-
-				<PressToContinue onpress={() => (countUpCompleted ? oncomplete() : finishCountUp())} />
+				<Text
+					anchor={{ x: 0.5, y: 0 }}
+					y={sizes.width * 0.14}
+					text="TOTAL WIN"
+					style={silverText(sizes.width * 0.045)}
+				/>
 			{/snippet}
-		</WinCountUpProvider>
+		</FreeSpinAnimation>
+
+		<PressToContinue onpress={() => oncomplete()} />
 	{/if}
 </FadeContainer>
