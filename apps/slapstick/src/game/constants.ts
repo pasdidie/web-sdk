@@ -50,19 +50,23 @@ export const INITIAL_SYMBOL_STATE: SymbolState = 'static';
 
 const SPECIAL_SYMBOL_SIZE = 1;
 
+// Spin feel (anim pass A, 2026-12): ~1.2 s from press to the last stop on a
+// plain spin. Short wind-up (backIn pre-spin), fast strip, reels start 90 ms
+// apart and land ~200 ms apart (padding 1 x 3 symbols per reel), each with a
+// small overshoot (0.16 symbol) that springs back.
 const SPIN_OPTIONS_SHARED = {
-	reelBounceBackSpeed: 0.15,
-	reelSpinSpeedBeforeBounce: 4,
-	reelPaddingMultiplierNormal: 1.2,
-	reelPaddingMultiplierAnticipated: 10,
-	reelSpinDelay: 145,
+	reelBounceBackSpeed: 0.16,
+	reelSpinSpeedBeforeBounce: 3.2,
+	reelPaddingMultiplierNormal: 1,
+	reelPaddingMultiplierAnticipated: 8,
+	reelSpinDelay: 90,
 };
 
 export const SPIN_OPTIONS_DEFAULT = {
 	...SPIN_OPTIONS_SHARED,
-	reelPreSpinSpeed: 2,
-	reelSpinSpeed: 3,
-	reelBounceSizeMulti: 0.3,
+	reelPreSpinSpeed: 3,
+	reelSpinSpeed: 4.4,
+	reelBounceSizeMulti: 0.16,
 };
 
 export const SPIN_OPTIONS_FAST = {

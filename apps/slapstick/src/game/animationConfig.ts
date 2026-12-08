@@ -15,7 +15,7 @@ export const ANIMATION_CONFIG = {
 	},
 	symbolWin: {
 		scaleFrom: 1,
-		scaleTo: 1.12,
+		scaleTo: 1.17,
 		loopDurationMs: 600,
 		glowColor: 0xf2eee4,
 		glowOuterStrength: 2.2,
@@ -41,7 +41,7 @@ export const ANIMATION_CONFIG = {
 		sweepWidthRatio: 0.35, // sweep highlight width as a fraction of symbol width
 	},
 	symbolDim: {
-		opacity: 0.4,
+		opacity: 0.35,
 		durationMs: 150,
 	},
 	symbolIdleAura: {

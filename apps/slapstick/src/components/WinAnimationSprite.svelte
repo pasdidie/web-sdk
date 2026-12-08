@@ -18,12 +18,16 @@
 	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
 	import { Container, Sprite } from 'pixi-svelte';
+	import { Tween } from 'svelte/motion';
+	import { backOut } from 'svelte/easing';
 
 	import { getContext } from '../game/context';
 	import { prefersReducedMotion } from '../game/animationConfig';
 
 	type Props = {
 		animationMap: unknown;
+		/** big-win tier shown (0 = big); each step up turns the card on its wires */
+		tier?: number;
 		children: Snippet;
 	};
 
@@ -56,10 +60,29 @@
 	const swing = $derived(0.16 * Math.exp(-t * 2.6) * Math.sin(t * 7.5) + 0.012 * Math.sin(t * 1.7));
 	// A short jolt in scale when the wires go taut.
 	const taut = $derived(1 + 0.05 * Math.exp(-t * 10) * Math.sin(t * 30));
+
+	// Tier up: the card turns once on its wires (narrows to its edge and opens
+	// again, 0.3 s), gets a fresh swing kick and a jolt, and hangs a little
+	// bigger for each tier reached.
+	let tierAt = $state(-1);
+	let prevTier = props.tier ?? 0;
+	$effect(() => {
+		const tr = props.tier ?? 0;
+		if (tr > prevTier) tierAt = t;
+		prevTier = tr;
+	});
+	const ft = $derived(tierAt < 0 ? 10 : t - tierAt);
+	const turn = $derived(ft >= 0.3 ? 1 : 0.12 + 0.88 * Math.abs(Math.cos((ft / 0.3) * Math.PI)));
+	const kick = $derived(ft > 3 ? 0 : 0.09 * Math.exp(-ft * 3.2) * Math.sin(ft * 9));
+	const jolt = $derived(ft > 1 ? 0 : 0.07 * Math.exp(-ft * 9) * Math.sin(ft * 28));
+	const grow = new Tween(1, { duration: 420, easing: backOut });
+	$effect(() => {
+		grow.set(1 + Math.max(0, props.tier ?? 0) * 0.055);
+	});
 </script>
 
-<Container y={pivotY + dropY} rotation={swing}>
-	<Container y={-pivotY} scale={taut}>
+<Container y={pivotY + dropY} rotation={swing + kick}>
+	<Container y={-pivotY} scale={{ x: (taut + jolt) * grow.current * turn, y: (taut + jolt) * grow.current }}>
 		<Sprite anchor={0.5} key="banner_frame" width={bannerWidth} height={bannerHeight} />
 		{@render props.children()}
 	</Container>

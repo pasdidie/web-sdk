@@ -27,7 +27,7 @@
 	import { buildWinPath, type WinPath } from '../game/winPath';
 
 	const context = getContext();
-	const DRAW_MS = ANIMATION_CONFIG.winLine.drawMs + 120; // unroll time
+	const DRAW_MS = ANIMATION_CONFIG.winLine.drawMs; // unroll time
 	const FADE_MS = 160;
 	const halo = getHaloTexture();
 

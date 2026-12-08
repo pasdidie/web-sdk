@@ -25,7 +25,7 @@
 	import { buildWinPath, cellPoint } from '../game/winPath';
 
 	const context = getContext();
-	const DRAW_MS = ANIMATION_CONFIG.winLine.drawMs + 120;
+	const DRAW_MS = ANIMATION_CONFIG.winLine.drawMs;
 	const reduced = prefersReducedMotion();
 
 	let now = $state(performance.now());
@@ -65,7 +65,7 @@
 	const count = new Tween(0, { duration: 450, easing: cubicOut });
 	$effect(() => {
 		const amount = data?.amount ?? 0;
-		if (endAge >= 0) count.set(amount, { duration: reduced ? 0 : 450 });
+		if (endAge >= 0) count.set(amount, { duration: reduced ? 0 : 280 });
 		else count.set(0, { duration: 0 });
 	});
 

@@ -1,18 +1,47 @@
+<script lang="ts" module>
+	// One idle gesture at a time on the whole board: a symbol only starts its
+	// bit if no other one started in the last IDLE_GAP_MS, so the board never
+	// moves in sync (a reel turns here, two seconds later a ticket flips there).
+	const IDLE_GAP_MS = 1400;
+	let lastIdleStart = 0;
+	const claimIdleSlot = () => {
+		const now = performance.now();
+		if (now - lastIdleStart < IDLE_GAP_MS) return false;
+		lastIdleStart = now;
+		if (import.meta.env.DEV) (window as any).__idleBits = ((window as any).__idleBits ?? 0) + 1;
+		return true;
+	};
+</script>
+
 <script lang="ts">
-	import { Sprite, type SpriteProps } from 'pixi-svelte';
+	/**
+	 * Static / spinning / landed state of the single-layer symbols (H1-H3,
+	 * L1-L3). At rest each symbol has an idle life: every 6 to 14 s (random,
+	 * board-wide one at a time) it plays its own gesture from SymbolParts
+	 * (the reel turns, the clapper snaps, the ticket flips, a kernel pops...)
+	 * at idle strength, then is back on its painting. No halo, no scale: the
+	 * win state stays the only one that steps forward.
+	 */
+	import { onMount } from 'svelte';
+	import { Container, Sprite } from 'pixi-svelte';
 
 	import { getSymbolInfo } from '../game/utils';
 	import { SYMBOL_SIZE } from '../game/constants';
-	import { onMount } from 'svelte';
+	import { prefersReducedMotion } from '../game/animationConfig';
+	import { getContext } from '../game/context';
+	import SymbolParts, { PART_SYMBOLS, GESTURE_S } from './SymbolParts.svelte';
 
 	type Props = {
 		x?: number;
 		y?: number;
 		symbolInfo: ReturnType<typeof getSymbolInfo>;
+		/** true only in the resting 'static' state: allows the idle bits */
+		idle?: boolean;
 		oncomplete?: () => void;
 	};
 
 	const props: Props = $props();
+	const context = getContext();
 
 	onMount(() => {
 		props.oncomplete?.();
@@ -22,13 +51,61 @@
 		props.symbolInfo;
 		props.oncomplete?.();
 	});
+
+	const width = $derived(SYMBOL_SIZE * props.symbolInfo.sizeRatios.width);
+	const height = $derived(SYMBOL_SIZE * props.symbolInfo.sizeRatios.height);
+	const hasParts = $derived(PART_SYMBOLS.has(props.symbolInfo.assetKey));
+
+	// idle gesture clock: -1 = resting on the painting
+	let gt = $state(-1);
+	const IDLE_LEN = GESTURE_S + 0.25;
+	$effect(() => {
+		if (!props.idle || !hasParts || prefersReducedMotion()) {
+			gt = -1;
+			return;
+		}
+		let running = true;
+		let timer: ReturnType<typeof setTimeout>;
+		let frame = 0;
+		const play = () => {
+			if (!running) return;
+			const quiet =
+				!context.stateGame.winSpotlight &&
+				context.stateGame.board.every((reel) => reel.reelState.motion === 'stopped');
+			if (!quiet || !claimIdleSlot()) {
+				timer = setTimeout(play, 900 + Math.random() * 1600);
+				return;
+			}
+			let last = 0;
+			gt = 0;
+			frame = requestAnimationFrame(function tick(ts) {
+				if (!running) return;
+				gt += last ? Math.min((ts - last) / 1000, 0.05) : 0;
+				last = ts;
+				if (gt >= IDLE_LEN) {
+					gt = -1;
+					timer = setTimeout(play, 6000 + Math.random() * 8000);
+					return;
+				}
+				frame = requestAnimationFrame(tick);
+			});
+		};
+		timer = setTimeout(play, 1500 + Math.random() * 9000);
+		return () => {
+			running = false;
+			clearTimeout(timer);
+			cancelAnimationFrame(frame);
+			gt = -1;
+		};
+	});
+	// ease the gesture out over its last 0.25 s so it lands on the painting
+	const exit = $derived(gt < 0 ? 0 : 1 - Math.max(0, Math.min(1, (gt - GESTURE_S) / 0.25)));
 </script>
 
-<Sprite
-	x={props.x}
-	y={props.y}
-	anchor={0.5}
-	key={props.symbolInfo.assetKey}
-	width={SYMBOL_SIZE * props.symbolInfo.sizeRatios.width}
-	height={SYMBOL_SIZE * props.symbolInfo.sizeRatios.height}
-/>
+{#if gt >= 0 && hasParts}
+	<Container x={props.x} y={props.y}>
+		<SymbolParts assetKey={props.symbolInfo.assetKey} {width} {height} t={Math.min(gt, GESTURE_S)} {exit} />
+	</Container>
+{:else}
+	<Sprite x={props.x} y={props.y} anchor={0.5} key={props.symbolInfo.assetKey} {width} {height} />
+{/if}

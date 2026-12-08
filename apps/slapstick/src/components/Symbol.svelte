@@ -28,7 +28,7 @@
 </script>
 
 {#if symbolInfo.type === 'sprite'}
-	<SymbolSprite {symbolInfo} x={props.x} y={props.y} oncomplete={props.oncomplete} />
+	<SymbolSprite {symbolInfo} x={props.x} y={props.y} idle={props.state === 'static'} oncomplete={props.oncomplete} />
 {:else if symbolInfo.type === 'sprite-win'}
 	<SymbolWinSprite
 		x={props.x}

@@ -13,14 +13,15 @@ import type { BookEvent, BookEventOfType, BookEventContext } from './typesBookEv
 import type { Position } from './types';
 import config from './config';
 
-const winLevelSoundsPlay = ({ winLevelData }: { winLevelData: WinLevelData }) => {
+const winLevelSoundsPlay = ({ winLevelData, music = true }: { winLevelData: WinLevelData; music?: boolean }) => {
 	// big wins take the whole stage (like the free spins intro / outro): the
 	// bar steps aside so "press anywhere" never sits on top of its buttons
 	if (winLevelData?.type === 'big') eventEmitter.broadcastAsync({ type: 'uiHide' });
 	if (winLevelData?.sound?.sfx) {
 		eventEmitter.broadcast({ type: 'soundOnce', name: winLevelData.sound.sfx });
 	}
-	if (winLevelData?.sound?.bgm) {
+	// big-win screen: Win.svelte switches the music tier by tier (music: false)
+	if (music && winLevelData?.sound?.bgm) {
 		eventEmitter.broadcast({ type: 'soundMusic', name: winLevelData.sound.bgm });
 	}
 	if (winLevelData?.type === 'big') {
@@ -69,24 +70,67 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const lost = bookEvent.gameType === 'basegame' && finalWin?.amount === 0;
 		eventEmitter.broadcast({ type: 'pipMood', mood: lost && Math.random() < 1 / 6 ? 'shrug' : 'idle' });
 	},
-	winInfo: async (bookEvent: BookEventOfType<'winInfo'>) => {
+	winInfo: async (bookEvent: BookEventOfType<'winInfo'>, { bookEvents }: BookEventContext) => {
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_small' });
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'winSmall' });
 		stateGame.winSpotlight = true;
-		// several lines: all of them flash together with the spin's line total
-		// on an intertitle plaque, then each line plays on its own
-		if (bookEvent.wins.length > 1) {
-			stateGame.winAllLines = bookEvent.wins.map((w) => w.positions);
-			stateGame.winBanner = bookEvent.totalWin;
-			await new Promise((r) => setTimeout(r, stateBet.isTurbo ? 450 : 900));
-			stateGame.winAllLines = [];
-			stateGame.winBanner = 0;
-		}
-		await sequence(bookEvent.wins, async (win) => {
+		// Is a big-win screen coming right after this? Then no line cycling:
+		// the lines show once, together, and the big win takes over.
+		const nextSetWin = bookEvents.find(
+			(e) => e.type === 'setWin' && (e as any).index > (bookEvent as any).index,
+		) as BookEventOfType<'setWin'> | undefined;
+		const bigNext = (winLevelMap[nextSetWin?.winLevel as WinLevel]?.type ?? '') === 'big';
+		const wins = bookEvent.wins;
+		const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+		if (wins.length === 1) {
+			const win = wins[0];
 			stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount: win.win, multiplier: win.meta.multiplier };
 			stateGame.winLine = win.positions;
 			await animateSymbols({ positions: win.positions });
-		});
+		} else {
+			// 1) every winning line at once: all winners play their gesture
+			//    together, the strips unroll together, the plaque shows the total
+			const all = _.uniqBy(wins.flatMap((w) => w.positions), (p) => `${p.reel}-${p.row}`);
+			stateGame.winAllLines = wins.map((w) => w.positions);
+			stateGame.winBanner = bookEvent.totalWin;
+			await animateSymbols({ positions: all });
+			stateGame.winAllLines = [];
+			stateGame.winBanner = 0;
+			// 2) quick cycle (about 2 s in all) so each line's amount can be read,
+			//    skipped in turbo and when a big win follows
+			if (!bigNext && !stateBet.isTurbo) {
+				// Each line's winners replay their gesture (< 1 s, eased back to
+				// rest by its own exit), never cut short: a cell still playing when
+				// the next line starts just finishes, then rests on its painting.
+				// the whole cycle stays near 2 s: 0.72 s a line for 2 lines, 0.42 s for 5
+				const perLine = Math.max(420, Math.min(720, 2000 / wins.length));
+				const symAt = (p: Position) => stateGame.board[p.reel].reelState.symbols[p.row];
+				const pending = new Map<string, Promise<void>>();
+				await sequence(wins, async (win) => {
+					stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount: win.win, multiplier: win.meta.multiplier };
+					stateGame.winLine = win.positions;
+					for (const p of win.positions) {
+						const key = `${p.reel}-${p.row}`;
+						if (pending.has(key)) continue; // still playing from the line before
+						const sym = symAt(p);
+						pending.set(
+							key,
+							new Promise<void>((resolve) => {
+								sym.oncomplete = () => {
+									sym.symbolState = 'postWinStatic';
+									pending.delete(key);
+									resolve();
+								};
+								sym.symbolState = 'win';
+							}),
+						);
+					}
+					await wait(perLine);
+				});
+				await Promise.all([...pending.values()]);
+			}
+		}
 		stateGame.winLine = [];
 		stateGame.winLineData = null;
 		stateGame.winSpotlight = false;
@@ -201,6 +245,11 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 				stateGame.gameType = 'basegame';
 				stateGame.stickyWilds = [];
 				stateGame.premiere = false;
+				// the last free spin's board stays on screen: its Wilds lose their
+				// free-spin multiplier plaques (x2 / x3 / x5 do not exist in the base game)
+				for (const reel of stateGame.board)
+					for (const sym of reel.reelState.symbols)
+						if ((sym.rawSymbol as any)?.multiplier) sym.rawSymbol = { ...sym.rawSymbol, multiplier: undefined } as any;
 				eventEmitter.broadcast({ type: 'boardFrameGlowHide' });
 				eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_main' });
 			},
@@ -213,10 +262,9 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const winLevelData = winLevelMap[bookEvent.winLevel as WinLevel];
 
 		eventEmitter.broadcast({ type: 'winShow' });
-		if (winLevelData?.type === 'big') shakeCamera(12, 800);
 		if (winLevelData?.type === 'big') eventEmitter.broadcast({ type: 'pipMood', mood: 'winBig' });
 		else if (winLevelData?.type === 'medium') eventEmitter.broadcast({ type: 'pipMood', mood: 'winMedium' });
-		winLevelSoundsPlay({ winLevelData });
+		winLevelSoundsPlay({ winLevelData, music: winLevelData?.type !== 'big' });
 		await eventEmitter.broadcastAsync({
 			type: 'winUpdate',
 			amount: bookEvent.amount,

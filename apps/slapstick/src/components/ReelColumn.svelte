@@ -1,20 +1,20 @@
 <script lang="ts">
 	/**
-	 * One reel of the board. While it spins, the film strip smears vertically
-	 * (BlurFilter, eased in/out, so symbols read as a moving strip rather than
-	 * sliding stills); when it stops, the column takes a short damped squash
-	 * around its centre, on top of the SDK's bounce-back, so each reel lands
-	 * with some weight.
+	 * One reel of the board. The strip smears vertically in proportion to its
+	 * real speed (BlurFilter driven by the measured velocity of the reel, so
+	 * the wind-up, the full-speed run and the brake all blur by the right
+	 * amount, including the pre-spin before the RGS answers, which used to
+	 * slide sharp stills). When it stops, the column takes a short damped
+	 * squash around its centre on top of the SDK's bounce-back, so each reel
+	 * lands with some weight.
 	 */
 	import type { Snippet } from 'svelte';
-	import { onDestroy } from 'svelte';
-	import { Tween } from 'svelte/motion';
-	import { cubicOut } from 'svelte/easing';
+	import { onDestroy, onMount } from 'svelte';
 	import { BlurFilter } from 'pixi.js';
 	import { Container } from 'pixi-svelte';
 
 	import type { Reel } from '../game/stateGame.svelte';
-	import { BOARD_SIZES } from '../game/constants';
+	import { BOARD_SIZES, SYMBOL_SIZE } from '../game/constants';
 	import { getSymbolX } from '../game/utils';
 	import { ANIMATION_CONFIG, prefersReducedMotion } from '../game/animationConfig';
 
@@ -22,21 +22,45 @@
 
 	const props: Props = $props();
 	const cfg = ANIMATION_CONFIG.reels;
+	const reduced = prefersReducedMotion();
 
 	const blur = new BlurFilter({ strengthX: 0, strengthY: 0, quality: 3 });
 	onDestroy(() => blur.destroy());
 
-	const spinning = $derived(props.reel.reelState.motion === 'spinning');
-	const blurStrength = new Tween(0, { easing: cubicOut });
-	$effect(() => {
-		const target = spinning && !prefersReducedMotion() ? cfg.spinBlur : 0;
-		blurStrength.set(target, { duration: spinning ? cfg.blurInMs : cfg.blurOutMs });
+	// Reel speed (board px per ms), measured on the first symbol's y. The SDK
+	// re-bases the symbol list when it adds padding, which shows up as a jump
+	// of a symbol or more in a single frame: those frames keep the last speed.
+	let speed = $state(0);
+	onMount(() => {
+		if (reduced) return;
+		let lastY: number | null = null;
+		let lastT = 0;
+		let frame = requestAnimationFrame(function tick(ts) {
+			const sym = props.reel.reelState.symbols[0];
+			const y = sym ? sym.symbolY() : 0;
+			if (lastY !== null && ts > lastT) {
+				const dy = y - lastY;
+				const dt = ts - lastT;
+				if (Math.abs(dy) < SYMBOL_SIZE * 0.9) {
+					const v = Math.abs(dy) / dt;
+					// fast attack, softer release: the smear fades as the reel brakes
+					speed += (v - speed) * (v > speed ? 0.6 : 0.3);
+				}
+			}
+			if (props.reel.reelState.motion === 'stopped' && speed < 0.05) speed = 0;
+			lastY = y;
+			lastT = ts;
+			frame = requestAnimationFrame(tick);
+		});
+		return () => cancelAnimationFrame(frame);
 	});
+
+	// ~4.4 px/ms at full speed -> cfg.spinBlur
+	const blurStrength = $derived(reduced ? 0 : Math.min(cfg.spinBlur, (speed / 4.4) * cfg.spinBlur));
 	$effect(() => {
-		blur.strengthY = blurStrength.current;
+		blur.strengthY = blurStrength;
 	});
-	const blurOn = $derived(blurStrength.current > 0.2);
-	const filters = $derived(blurOn ? [blur] : []);
+	const filters = $derived(blurStrength > 0.4 ? [blur] : []);
 
 	// Landing squash: damped oscillation, triggered on the spinning/bouncing -> stopped edge.
 	let landT = $state(-1);
@@ -44,7 +68,7 @@
 	let frame = 0;
 	$effect(() => {
 		const motion = props.reel.reelState.motion;
-		if (motion === 'stopped' && prevMotion !== 'stopped' && !prefersReducedMotion()) {
+		if (motion === 'stopped' && prevMotion !== 'stopped' && !reduced) {
 			cancelAnimationFrame(frame);
 			const start = performance.now();
 			const tick = (ts: number) => {

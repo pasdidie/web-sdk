@@ -19,9 +19,16 @@
 
 	// Spotlight: while a win is shown, every symbol not in it fades down.
 	const dimmed = $derived(context.stateGame.winSpotlight && props.reelSymbol.symbolState !== 'win');
+	// Scatter suspense: while a reel is still spinning for the deciding
+	// Scatter, the reels already stopped step back ~30% (their Scatters stay lit)
+	const suspense = $derived(
+		context.stateGame.board.some((reel) => reel.reelState.anticipating) &&
+			context.stateGame.board[props.reelIndex]?.reelState.motion === 'stopped' &&
+			props.reelSymbol.rawSymbol.name !== 'S',
+	);
 	const alpha = new Tween(1, { duration: ANIMATION_CONFIG.symbolDim.durationMs * 2, easing: cubicOut });
 	$effect(() => {
-		alpha.set(dimmed ? ANIMATION_CONFIG.symbolDim.opacity : 1);
+		alpha.set(dimmed ? ANIMATION_CONFIG.symbolDim.opacity : suspense ? 0.62 : 1);
 	});
 
 	const symbolInfo = $derived(

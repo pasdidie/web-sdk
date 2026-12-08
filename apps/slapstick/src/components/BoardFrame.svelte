@@ -20,6 +20,7 @@
 	import { getContext } from '../game/context';
 	import { BOARD_DIMENSIONS, REEL_PITCH } from '../game/constants';
 	import { getSymbolX } from '../game/utils';
+	import BoardFilmStrip from './BoardFilmStrip.svelte';
 
 	const context = getContext();
 	const board = $derived(context.stateGameDerived.boardLayout());
@@ -62,10 +63,10 @@
 	alpha={0.95}
 />
 
-{#each columns as columnX}
-	<Sprite
-		key="reel_strip"
-		anchor={0.5}
+{#each columns as columnX, reelIndex}
+	<!-- the film runs with its reel while it spins (BoardFilmStrip) -->
+	<BoardFilmStrip
+		{reelIndex}
 		x={columnX}
 		y={board.y}
 		width={REEL_PITCH * 0.94 * board.scale}
