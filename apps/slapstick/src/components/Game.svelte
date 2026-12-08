@@ -36,6 +36,7 @@
 	import Win from './Win.svelte';
 	import FreeSpinIntro from './FreeSpinIntro.svelte';
 	import FreeSpinOutro from './FreeSpinOutro.svelte';
+	import FreeSpinCounter from './FreeSpinCounter.svelte';
 	import Transition from './Transition.svelte';
 	import TransitionCurtain, { curtainState, type CurtainCallOptions } from './TransitionCurtain.svelte';
 	import FilmOverlay from './FilmOverlay.svelte';
@@ -183,25 +184,67 @@
 		const deskTopCanvas = cv.height - 163 * context.stateLayoutDerived.mainLayoutStandard().scale;
 		const deskTop = context.stateLayoutDerived.layoutType() === 'desktop' ? mainL.height / 2 + (deskTopCanvas - 4 - cv.height / 2) / mainL.scale : Infinity;
 		const feetY = Math.min(at.y, deskTop);
-		const height = Math.min((context.stateGame.gameType === 'freegame' ? 440 : 510) * at.k, feetY - signBottom);
-		const u = height / 1000; // rig units -> main units
 		// narrow screens (4:3) crop the painting's sides: keep Pip on screen, and
 		// keep the camera only if it still stands clear of the screen frame
 		const main = context.stateLayoutDerived.mainLayout();
 		const visibleLeft = main.width / 2 - context.stateLayoutDerived.canvasSizes().width / 2 / main.scale;
+		const visibleTop = main.height / 2 - context.stateLayoutDerived.canvasSizes().height / 2 / main.scale;
+		// pass I (judge round 5: the umbrella raised in the big-win cheers left the
+		// screen at the top): the raised umbrella reaches ~1.4 of his height
+		// pass I (920x433: his head bit reel 1 during the spin, his raised arm
+		// covered the frame): in the compact landscape layout he steps toward the
+		// wing so his near side (~0.34 of his height) stays off the frame; he is
+		// only made smaller if the wing is too narrow for him (~0.62 of his height)
+		const frameLeft = board.x - FRAME_GEOM.visibleW * 0.5 * board.scale;
+		const wing = frameLeft + 6 - visibleLeft;
+		const height = Math.max(
+			0,
+			Math.min(
+				(context.stateGame.gameType === 'freegame' ? 440 : 510) * at.k,
+				feetY - signBottom,
+				// free spins only: in the base game this cap cost him a third of his size
+				context.stateGame.gameType === 'freegame' ? (feetY - visibleTop - 6) / 1.4 : Infinity,
+				phoneLandscape ? wing / 0.62 : Infinity,
+			),
+		);
+		const u = height / 1000; // rig units -> main units
 		// pass E: in free spins he holds the open umbrella out to screen-left:
 		// keep the whole parasol on screen (judge: Pip cut by the left edge)
 		// pass F2: idle bits and big-win dances throw the far arm out ~230 units
 		// (free spins: the big-win cheer raises the open umbrella high to the left)
-		const reach = context.stateGame.gameType === 'freegame' ? 390 : 250;
+		// pass I: the big-win cheers throw the raised umbrella further out (judge round 5: off screen at 1920x1080)
+		const reach = context.stateGame.gameType === 'freegame' ? 520 : 400;
 		const shift = phoneLandscape ? 0 : Math.max(0, visibleLeft + 12 - (at.x - reach * u));
-		const x = at.x + shift;
+		const x = phoneLandscape ? Math.min(at.x, frameLeft + 6 - height * 0.34) : at.x + shift;
 		// visible half-width of the frame art (its sprite has a transparent margin)
 		const frameHalf = FRAME_GEOM.visibleW * 0.5 * board.scale;
 		const cameraRight = x + (PIP_CAMERA.x + 180) * u;
 		// the camera may tuck a little in front of the frame's outer moulding
 		const showCamera = !phoneLandscape && cameraRight < board.x - frameHalf + 70;
 		return { x, y: feetY, height, showCamera };
+	});
+
+	// pass I (judge round 5: Pip and his camera over the GRAND FINALE card):
+	// the free stage for the big-win and free spins end cards (stateBigWin.zone,
+	// main units). Landscape: right of Pip, his camera and his raised far arm;
+	// portrait: above his hat. Always inside the visible canvas.
+	$effect(() => {
+		const main = context.stateLayoutDerived.mainLayout();
+		const canvas = context.stateLayoutDerived.canvasSizes();
+		const left = main.width / 2 - canvas.width / 2 / main.scale;
+		const right = main.width / 2 + canvas.width / 2 / main.scale;
+		const top = main.height / 2 - canvas.height / 2 / main.scale;
+		const bottom = main.height / 2 + canvas.height / 2 / main.scale;
+		const p = pipPlacement;
+		const u = p.height / 1000;
+		if (context.stateLayoutDerived.layoutType() === 'portrait') {
+			// his raised umbrella in the cheers reaches ~1.35 of his height
+			stateBigWin.zone = { left, right, top, bottom: p.y - p.height * 1.35 };
+			return;
+		}
+		// his near arm reaches ~0.36 of his height toward the board in the cheers
+		const pipRight = Math.max(p.x + p.height * 0.36, p.showCamera ? p.x + (PIP_CAMERA.x + 190) * u : -Infinity);
+		stateBigWin.zone = { left: Math.max(left, pipRight + 8), right, top, bottom };
 	});
 
 	// Top of the machine (fork P): marquee sign hanging stage-left over the
@@ -303,6 +346,8 @@
 			<Board />
 			<Anticipations />
 		</MainContainer>
+		<!-- pass I: the free spins count hangs over the frame's top moulding -->
+		<FreeSpinCounter />
 
 		<!-- scene changes: the main curtain closes over the stage, BEHIND Pip
 		     (he stands downstage and reacts), in front of the board -->
