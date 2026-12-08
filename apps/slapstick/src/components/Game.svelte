@@ -124,18 +124,31 @@
 	const pipPlacement = $derived.by(() => {
 		const board = context.stateGameDerived.boardLayout();
 		if (context.stateLayoutDerived.layoutType() === 'portrait') {
-			// feet on the painted floor, stage-left; no camera (no room)
-			const at = artToMain(PORTRAIT_BASE.pipX, PORTRAIT_BASE.floorY, PORTRAIT_BASE.bg);
-			// downstage on the auditorium floor, below the frame, never reaching into it (guideline 25)
-			const frameBottom = board.y + FRAME_GEOM.visibleH * 0.5 * board.scale;
-			const height = Math.min(PORTRAIT_BASE.pipHeight * at.k, at.y - frameBottom - 14);
-			// pass C: the open umbrella (free spins parasol, big-win twirl) reaches
-			// ~0.45 of his height to screen-left (grip ~205 rig units out + half the
-			// 385-unit canopy, tilted): keep it inside the visible canvas on phones
+			// pass F2 (judge round 2: on a 390 px phone Pip was 28 % of the height,
+			// lost on an empty floor): he fills the whole floor between the
+			// bottom of the frame and the top of the bet desk, feet just above the
+			// desk, never overlapping either (the desk is ~0.44 canvas widths tall,
+			// stage.ts PORTRAIT_LIFT note).
 			const main = context.stateLayoutDerived.mainLayout();
-			const visibleLeft = main.width / 2 - context.stateLayoutDerived.canvasSizes().width / 2 / main.scale;
-			const x = Math.max(at.x, visibleLeft + height * 0.46 + 8);
-			return { x, y: at.y, height, showCamera: false };
+			const canvas = context.stateLayoutDerived.canvasSizes();
+			const toMainY = (cy: number) => main.height / 2 + (cy - canvas.height / 2) / main.scale;
+			const visibleLeft = main.width / 2 - canvas.width / 2 / main.scale;
+			const visibleW = canvas.width / main.scale;
+			const frameBottom = board.y + FRAME_GEOM.visibleH * 0.5 * board.scale;
+			const deskTop = toMainY(canvas.height - canvas.width * 0.44);
+			// feet on the floor just above the desk (the painted auditorium floor
+			// runs under it), head under the frame
+			const y = deskTop - 6 / main.scale;
+			const height = Math.max(0, y - frameBottom - 10 / main.scale);
+			const u = height / 1000;
+			// the WIN ticket stands on the left of the floor: Pip takes the empty
+			// right half (his body reaches ~0.3 of his height to screen-right; the
+			// far arm and umbrella swing to screen-left at chest height, over the
+			// ticket's level only briefly)
+			const x = visibleLeft + visibleW - height * 0.3 - 8 / main.scale;
+			// his camera stands to his screen-right: only if it stays on screen
+			const showCamera = x + (PIP_CAMERA.x + 180) * u < visibleLeft + visibleW - 4;
+			return { x, y, height, showCamera };
 		}
 		// Feet on the painted stage floor, stage-left; his camera stands to his
 		// screen-right, between him and the cinema screen (game/stage.ts)
@@ -147,7 +160,20 @@
 		// pass E (judge: Pip ~48 % of the height, rangé au bord): 1.34x, about
 		// two thirds of the stage height, the actor of the scene
 		// free spins: the gala floor is lower, he stays clear of the bar
-		const height = (context.stateGame.gameType === 'freegame' ? 440 : 510) * at.k;
+		// pass F2 (judge round 2: the hat overlapped the SLAPSTICK sign): never
+		// taller than the room under the hanging marquee sign
+		const sign = topDecor.marquee;
+		const signBottom = sign ? sign.y + (sign.width * 523) / 1432 + 6 * at.k : -Infinity;
+		// pass F2 (judge round 2: in free spins his legs covered the bar's
+		// "FREE SPINS n/8" sign): feet never below the top of the desktop desk
+		// (LayoutDesktopSlapstick: 135 + 18 + 10 standard units above the
+		// canvas bottom, bottom-aligned)
+		const cv = context.stateLayoutDerived.canvasSizes();
+		const mainL = context.stateLayoutDerived.mainLayout();
+		const deskTopCanvas = cv.height - 163 * context.stateLayoutDerived.mainLayoutStandard().scale;
+		const deskTop = context.stateLayoutDerived.layoutType() === 'desktop' ? mainL.height / 2 + (deskTopCanvas - 4 - cv.height / 2) / mainL.scale : Infinity;
+		const feetY = Math.min(at.y, deskTop);
+		const height = Math.min((context.stateGame.gameType === 'freegame' ? 440 : 510) * at.k, feetY - signBottom);
 		const u = height / 1000; // rig units -> main units
 		// narrow screens (4:3) crop the painting's sides: keep Pip on screen, and
 		// keep the camera only if it still stands clear of the screen frame
@@ -155,7 +181,9 @@
 		const visibleLeft = main.width / 2 - context.stateLayoutDerived.canvasSizes().width / 2 / main.scale;
 		// pass E: in free spins he holds the open umbrella out to screen-left:
 		// keep the whole parasol on screen (judge: Pip cut by the left edge)
-		const reach = context.stateGame.gameType === 'freegame' ? 300 : 130;
+		// pass F2: idle bits and big-win dances throw the far arm out ~230 units
+		// (free spins: the big-win cheer raises the open umbrella high to the left)
+		const reach = context.stateGame.gameType === 'freegame' ? 390 : 250;
 		const shift = phoneLandscape ? 0 : Math.max(0, visibleLeft + 12 - (at.x - reach * u));
 		const x = at.x + shift;
 		// visible half-width of the frame art (its sprite has a transparent margin)
@@ -163,7 +191,7 @@
 		const cameraRight = x + (PIP_CAMERA.x + 180) * u;
 		// the camera may tuck a little in front of the frame's outer moulding
 		const showCamera = !phoneLandscape && cameraRight < board.x - frameHalf + 70;
-		return { x, y: at.y, height, showCamera };
+		return { x, y: feetY, height, showCamera };
 	});
 
 	// Top of the machine (fork P): marquee sign hanging stage-left over the
