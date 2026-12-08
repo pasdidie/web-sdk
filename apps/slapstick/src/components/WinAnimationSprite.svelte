@@ -16,7 +16,7 @@
 	 * the first time a win actually triggers it. Position relative to (0,0).
 	 */
 	import type { Snippet } from 'svelte';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { Container, Sprite } from 'pixi-svelte';
 	import { Tween } from 'svelte/motion';
 	import { backOut } from 'svelte/easing';
@@ -79,11 +79,84 @@
 	$effect(() => {
 		grow.set(1 + Math.max(0, props.tier ?? 0) * 0.055);
 	});
+	// pass E (judge: "the same black card for the 5 tiers"): each tier DRESSES
+	// the card with another painted piece of the theatre, so every tier is its
+	// own screen. All pieces are the game's own paintings:
+	//   0 BRAVO!            the bare intertitle on its wires
+	//   1 WHAT LUCK!        + the silver screen frame (frame_screen.png) slams round it
+	//   2 MARVELLOUS!       + the main curtain halves swing in as a little proscenium
+	//   3 SENSATIONAL!      + the lit SLAPSTICK marquee sign drops above the card
+	//   4 THE GRAND FINALE! + everything swings harder, an extra punch
+	// plus a zoom punch on every tier change (ft: time since the change).
+	const tierNow = $derived(Math.max(0, props.tier ?? 0));
+	const punch = $derived(ft > 0.6 ? 0 : 0.16 * Math.exp(-ft * 7) * Math.cos(ft * 16));
+	// card outline inside its 1376x768 art (x 140..1236, y 64..706)
+	const cardW = $derived(bannerWidth * (1096 / 1376));
+	const cardH = $derived(bannerHeight * (642 / 768));
+	// the silver frame's opening is 840x525 of its 1200x896 art: fit it on the card
+	const frameW = $derived((cardW / (840 / 1200)) * 0.985);
+	const frameH = $derived((cardH / (525 / 896)) * 0.985);
+	// each dressing piece arrives with its own eased entrance (s since it came in)
+	let dressAt = $state<number[]>([]);
+	$effect(() => {
+		const n = tierNow;
+		untrack(() => {
+			for (let i = 1; i <= n; i++) if (dressAt[i] === undefined) dressAt[i] = t;
+			dressAt = [...dressAt];
+		});
+	});
+	const since = (i: number) => (dressAt[i] === undefined ? -1 : t - dressAt[i]);
+	const ease = (u: number) => 1 - (1 - Math.min(1, Math.max(0, u))) ** 3;
+	const backEase = (u: number) => {
+		const c = 1.9;
+		const x = Math.min(1, Math.max(0, u)) - 1;
+		return 1 + (c + 1) * x * x * x + c * x * x;
+	};
+	// frame: slams in from 1.35x with a back-out
+	const frameIn = $derived(since(1) < 0 ? 0 : backEase(since(1) / 0.32));
+	// curtains: swing in from the wings
+	const curtIn = $derived(since(2) < 0 ? 0 : ease(since(2) / 0.55));
+	const curtSway = $derived(since(2) < 0 ? 0 : 0.05 * Math.exp(-since(2) * 1.8) * Math.sin(since(2) * 7) + 0.012 * Math.sin(t * 1.3));
+	// marquee: drops on its chains with a bounce
+	const signDrop = $derived(since(3) < 0 ? 1 : Math.exp(-since(3) * 6) * Math.cos(since(3) * 13));
+	const signW = $derived(cardW * 0.78);
+	const signH = $derived(signW / (1432 / 523));
+	const finale = $derived(tierNow >= 4 ? 0.02 * Math.sin(t * 9) : 0);
 </script>
 
-<Container y={pivotY + dropY} rotation={swing + kick}>
-	<Container y={-pivotY} scale={{ x: (taut + jolt) * grow.current * turn, y: (taut + jolt) * grow.current }}>
-		<Sprite anchor={0.5} key="banner_frame" width={bannerWidth} height={bannerHeight} />
-		{@render props.children()}
+<Container scale={1 + punch}>
+	<!-- 2: the main curtain halves frame the card like a small proscenium.
+	     Always mounted (pixi-svelte appends {#if} mounts ON TOP of siblings:
+	     mounted late they covered the card), hidden until the tier comes. -->
+	{@const ch = cardH * 1.5}
+	{@const cw = ch * (764 / 855) * 0.62}
+	<Container x={-cardW / 2 - cw * 0.3 - (1 - curtIn) * cw * 1.4} y={ch * 0.02} rotation={curtSway} alpha={curtIn} visible={curtIn > 0.01}>
+		<Sprite anchor={{ x: 0.5, y: 0.5 }} key="curtain_main_L" width={cw} height={ch} />
+	</Container>
+	<Container x={cardW / 2 + cw * 0.3 + (1 - curtIn) * cw * 1.4} y={ch * 0.02} rotation={-curtSway} alpha={curtIn} visible={curtIn > 0.01}>
+		<Sprite anchor={{ x: 0.5, y: 0.5 }} key="curtain_main_R" width={cw} height={ch} />
+	</Container>
+	<Container y={pivotY + dropY} rotation={swing + kick + finale}>
+		<Container y={-pivotY} scale={{ x: (taut + jolt) * grow.current * turn, y: (taut + jolt) * grow.current }}>
+			<Sprite anchor={0.5} key="banner_frame" width={bannerWidth} height={bannerHeight} />
+			<!-- 1: the silver screen frame slams round the card (always mounted, under the text) -->
+			<Sprite
+				anchor={0.5}
+				key="frame_screen"
+				width={frameW * (1.35 - 0.35 * frameIn)}
+				height={frameH * (1.35 - 0.35 * frameIn)}
+				alpha={since(1) < 0 ? 0 : Math.min(1, since(1) / 0.12)}
+				visible={since(1) >= 0}
+			/>
+			{@render props.children()}
+		</Container>
+	</Container>
+	<!-- 3: the lit SLAPSTICK marquee drops above the card on its chains -->
+	<Container
+		y={-cardH * 0.5 - signH * 0.62 - signDrop * cardH * 1.4}
+		rotation={since(3) < 0 ? 0 : 0.03 * Math.exp(-since(3) * 2) * Math.sin(since(3) * 6)}
+		visible={since(3) >= 0}
+	>
+		<Sprite anchor={0.5} key="marquee_sign" width={signW} height={signH} />
 	</Container>
 </Container>

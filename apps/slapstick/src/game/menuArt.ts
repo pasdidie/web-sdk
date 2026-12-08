@@ -6,6 +6,8 @@
 export const panelArt = {
 	// nine-slice Art Deco silver frame, black lacquer inside
 	frame: new URL('../../assets/sprites/slapstick/menu/panel_frame.png', import.meta.url).href,
+	// pass E: the bar's painted marquee ticket (silver rim, bulbs) as the BUY button
+	button: new URL('../../assets/sprites/slapstick/ui/v5/ticket.png', import.meta.url).href,
 };
 
 export const bonusArt: Record<string, string> = {

@@ -34,6 +34,14 @@ type UiSkin = {
 	spinArt?: Component<SpinArtProps>;
 	// UiLabel: a game component drawing the readout panel instead of labelKey
 	labelArt?: Component<{ width: number; height: number }>;
+	// UiFadeContainer: fade time of the bar on uiHide / uiShow (default: instant),
+	// and layouts where the bar stays up on uiHide (a game whose backdrop has
+	// nothing painted under its bar on that layout)
+	uiFadeMs?: number;
+	uiHideKeep?: ('desktop' | 'portrait' | 'landscape' | 'tablet')[];
+	// UiLabel (stacked): text size multipliers and offsets for a game whose
+	// readout windows want bigger, readable values (opt-in; default 1 / 1)
+	labelText?: { label: number; value: number; labelY?: number; valueY?: number };
 	// UIDefault: a game's own layout component per layout type (opt-in)
 	layouts?: Partial<Record<'desktop' | 'portrait' | 'landscape' | 'tablet', Component<LayoutUiProps>>>;
 };

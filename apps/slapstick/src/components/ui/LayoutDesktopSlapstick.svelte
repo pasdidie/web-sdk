@@ -31,8 +31,8 @@
 	const H = DESKTOP_BASE_SIZE; // 135
 	const MID = H * 0.5;
 	const BTN = 0.62; // round buttons (150 px art -> 93 px)
-	const LABEL = 0.5; // ticket windows (stacked labels, 216 px wide)
-	const LABEL_Y = MID - 34; // stacked label top so the ticket sits centred in the desk
+	const LABEL = 0.6; // ticket windows (stacked labels); pass E: 0.5 -> 0.6, readable values
+	const LABEL_Y = MID - 38; // stacked label top so the ticket sits centred in the desk
 </script>
 
 <Container x={20}>
@@ -53,7 +53,7 @@
 		<Container x={176} y={MID} scale={BTN}>
 			{@render props.buttonMenu({ anchor: 0.5 })}
 		</Container>
-		<Container x={369} y={MID}>
+		<Container x={369} y={MID} scale={1.1}>
 			<BuyBonusSign anchor={0.5} />
 		</Container>
 		<Container x={624} y={LABEL_Y} scale={LABEL}>

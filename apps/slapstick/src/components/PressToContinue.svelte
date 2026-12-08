@@ -2,6 +2,7 @@
 	import { MainContainer, OnPressFullScreen } from 'components-layout';
 	import { OnHotkey } from 'components-shared';
 	import { Text } from 'pixi-svelte';
+	import { stateI18nDerived } from 'state-shared';
 	import { onMount } from 'svelte';
 
 	import { prefersReducedMotion } from '../game/animationConfig';
@@ -24,7 +25,7 @@
 	onMount(() => {
 		if (prefersReducedMotion()) return;
 		let frame = requestAnimationFrame(function tick(ts) {
-			pulse = 0.75 + Math.sin(ts / 450) * 0.25;
+			pulse = 0.82 + Math.sin(ts / 450) * 0.18;
 			frame = requestAnimationFrame(tick);
 		});
 		return () => cancelAnimationFrame(frame);
@@ -38,8 +39,8 @@
 		x={context.stateLayoutDerived.mainLayout().width * 0.5}
 		y={context.stateLayoutDerived.mainLayout().height - 40}
 		alpha={pulse}
-		text="PRESS ANYWHERE TO CONTINUE"
-		style={silverText(42)}
+		text={stateI18nDerived.translate('PRESS ANYWHERE TO CONTINUE')}
+		style={silverText(44, { stroke: { color: 0x000000, width: 7, join: 'round' }, dropShadow: { color: 0x000000, alpha: 0.95, blur: 10, distance: 0, angle: 0 } })}
 	/>
 </MainContainer>
 {/if}

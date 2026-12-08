@@ -9,14 +9,21 @@
 	import { Tween } from 'svelte/motion';
 	import { backOut, cubicIn } from 'svelte/easing';
 	import { Container } from 'pixi-svelte';
-	import { stateUi } from 'state-shared';
+	import { stateUi, stateBetDerived } from 'state-shared';
+	import { getContext } from 'components-ui-pixi/src/context';
 
 	type Props = { x?: number; y?: number; scale?: number; children: Snippet };
 	const props: Props = $props();
 
-	const shown = new Tween(stateUi.freeSpinCounterShow ? 0 : 1, { duration: 320 });
+	const { stateXstateDerived } = getContext();
+	// pass E: hidden during ANY feature, triggered or bought (a bought round
+	// plays without the free-spin counter in Silver Reels)
+	const inFeature = $derived(
+		stateUi.freeSpinCounterShow || (!stateXstateDerived.isIdle() && stateBetDerived.activeBetMode()?.type === 'buy'),
+	);
+	const shown = new Tween(inFeature ? 0 : 1, { duration: 320 });
 	$effect(() => {
-		const fs = stateUi.freeSpinCounterShow;
+		const fs = inFeature;
 		shown.set(fs ? 0 : 1, { duration: fs ? 260 : 420, easing: fs ? cubicIn : backOut });
 	});
 	const s = $derived(props.scale ?? 1);

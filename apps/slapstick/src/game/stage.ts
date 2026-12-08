@@ -51,7 +51,7 @@ export const PORTRAIT_BASE = {
 	stageFloorY: 975,
 	pipX: 168,
 	// Pip's height in art px (shrinks if it would reach the frame)
-	pipHeight: 420,
+	pipHeight: 560,
 	// pass D: a little wider, the frame may reach the inner edge of the pillars
 	frameBox: { x0: 114, y0: 392, x1: 654, y1: 990 },
 };

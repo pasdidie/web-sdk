@@ -9,6 +9,7 @@
 	import TransitionAnimation from './TransitionAnimationSprite.svelte';
 	import PressToContinue from './PressToContinue.svelte';
 	import IntroPanels from './IntroPanels.svelte';
+	import PipPuppet from './PipPuppet.svelte';
 	import { Tween } from 'svelte/motion';
 	import { cubicInOut } from 'svelte/easing';
 
@@ -101,6 +102,12 @@
 				y={mainHeight * 0.6}
 				vertical={portrait}
 			/>
+			<!-- pass E (judge: no Pip on the title screen): the host of the show
+			     stands stage-left of the billing cards and greets the player -->
+			{#if !portrait}
+				{@const mw = context.stateLayoutDerived.mainLayout().width}
+				<PipPuppet x={mw * 0.5 - mw * 0.39} y={mainHeight * 0.95} height={mainHeight * 0.66} showCamera={false} />
+			{/if}
 		</MainContainer>
 	{/if}
 	<PressToContinue

@@ -135,7 +135,7 @@
 		{#if open}
 			<OnHotkey hotkey="Escape" onpress={close} />
 			<div class="fit" use:fitToViewport>
-			<section class="panel" style="--frame: url({panelArt.frame})" in:scale={{ start: 0.94, duration: 260, easing: cubicOut }}>
+			<section class="panel" style="--frame: url({panelArt.frame}); --btn: url({panelArt.button}); --n: {Math.max(1, buys.length)}" in:scale={{ start: 0.94, duration: 260, easing: cubicOut }}>
 				<button class="x" aria-label="close" onclick={close}>×</button>
 
 				<header>
@@ -201,7 +201,7 @@
 		{#if confirming && selected}
 			<OnHotkey hotkey="Escape" onpress={back} />
 			<div class="fit" use:fitToViewport>
-			<section class="panel confirm" style="--frame: url({panelArt.frame})" in:scale={{ start: 0.94, duration: 220, easing: cubicOut }}>
+			<section class="panel confirm" style="--frame: url({panelArt.frame}); --btn: url({panelArt.button})" in:scale={{ start: 0.94, duration: 220, easing: cubicOut }}>
 				<header>
 					<span class="rule"></span>
 					<h2>{selected.text.title}</h2>
@@ -232,7 +232,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+		font-family: 'Limelight', serif; /* pass E: the game's Art Deco face, no generic serif */
 		color: #f2eee4;
 		touch-action: manipulation;
 		padding: 10px;
@@ -333,8 +333,9 @@
 	/* ---------------------------------------------------------- tiles (posters) */
 	.tiles {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-		gap: 16px;
+		/* pass E: all the posters on one row (auto-fit left a hole in a 2x2) */
+		grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+		gap: 14px;
 	}
 	.tile {
 		display: flex;
@@ -412,9 +413,10 @@
 	.body p {
 		margin: 0;
 		min-height: 2.6em;
-		font-size: 14px;
-		line-height: 1.3;
-		color: #b4ad9f;
+		font-size: 15px;
+		line-height: 1.35;
+		letter-spacing: 0.03em;
+		color: #d8d2c4;
 	}
 	.price {
 		margin-top: 2px;
@@ -424,12 +426,17 @@
 	}
 	.buy {
 		margin-top: 4px;
-		height: 50px;
-		border: 0;
-		border-radius: 3px;
-		background: linear-gradient(180deg, #fffdf6, #d6d1c6 45%, #8d887d);
-		box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 #57534b, 0 0 0 1px #000;
-		color: #0b0b0a;
+		height: 52px;
+		/* pass E: the bar's painted marquee ticket, not a CSS gradient */
+		border-style: solid;
+		border-width: 14px 20px;
+		border-image: var(--btn) 52 60 fill / 14px 20px stretch;
+		background: none;
+		box-shadow: none;
+		color: #fffdf6;
+		text-shadow: 0 0 10px rgba(255, 246, 220, 0.55);
+		padding: 0;
+		line-height: 1;
 		font-family: 'Limelight', serif;
 		font-size: 20px;
 		letter-spacing: 0.16em;
@@ -442,9 +449,9 @@
 		transform: translateY(1px);
 	}
 	.buy:disabled {
-		background: #262522;
-		box-shadow: inset 0 0 0 1px rgba(242, 238, 228, 0.15);
-		color: #7d776c;
+		filter: brightness(0.55) grayscale(1);
+		text-shadow: none;
+		color: #9a958a;
 		font-size: 13px;
 		letter-spacing: 0.08em;
 	}

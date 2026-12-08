@@ -59,7 +59,7 @@
 		if (pressed) return 'press';
 		if (active) return 'fast';
 		if (hovered) return 'hover';
-		return 'idle';
+		return 'gala'; // pass E: the one bright, lit piece of the bar
 	};
 </script>
 
@@ -81,7 +81,7 @@
 					y={0}
 					alpha={disabled ? 0.55 : 1}
 					text={active ? i18nDerived.disable() : i18nDerived.buyBonus()}
-					style={{ align: 'center', ...metalTextStyle(28, { fontWeight: '600' }), letterSpacing: 3 }}
+					style={{ align: 'center', ...metalTextStyle(32, { fontWeight: '600' }), fill: 0xffffff, letterSpacing: 3, dropShadow: { color: 0xfff6dc, alpha: 0.55, blur: 8, distance: 0, angle: 0 } }}
 				/>
 			{/if}
 		</Container>

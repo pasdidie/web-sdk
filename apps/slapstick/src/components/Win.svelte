@@ -43,6 +43,7 @@
 	import { getContext } from '../game/context';
 	import { shakeCamera } from '../game/camera.svelte';
 	import { prefersReducedMotion } from '../game/animationConfig';
+	import { stateBigWin } from '../game/stateBigWin.svelte';
 
 	const context = getContext();
 	const t = stateI18nDerived.translate;
@@ -77,6 +78,7 @@
 
 	const enterTier = (i: number) => {
 		tier = i;
+		stateBigWin.tier = i;
 		const tr = TIERS[i];
 		context.eventEmitter.broadcast({ type: 'winTier', alias: tr.alias, tier: i });
 		context.eventEmitter.broadcast({ type: 'soundMusic', name: tr.music as any });
@@ -96,6 +98,7 @@
 		const segMs = ((TOTAL_S[finalAlias] ?? 3) * 1000) / segs;
 		bigDone = false;
 		bigAmount = 0;
+		stateBigWin.active = true;
 		let skipped = false;
 		skip = () => (skipped = true);
 		enterTier(0);
@@ -124,6 +127,8 @@
 		await Promise.race([sleep(HOLD_MS), new Promise<void>((r) => (close = r))]);
 		close = () => {};
 		skip = () => {};
+		stateBigWin.active = false;
+		stateBigWin.tier = -1;
 	};
 
 	context.eventEmitter.subscribeOnMount({
@@ -131,6 +136,8 @@
 		winHide: () => {
 			show = false;
 			tier = -1;
+			stateBigWin.active = false;
+			stateBigWin.tier = -1;
 		},
 		winUpdate: async (emitterEvent) => {
 			amount = emitterEvent.amount;
@@ -213,8 +220,6 @@
 						</PopIn>
 					</Container>
 				</MainContainer>
-
-				<WinCoins emit={!countUpCompleted} levelAlias={winLevelData?.alias} />
 
 				<PressToContinue
 					showText={false}
