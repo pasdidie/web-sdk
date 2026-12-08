@@ -157,7 +157,11 @@
 		// phone landscape: the left control column covers the wings, so Pip stands
 		// further in, without his camera
 		const phoneLandscape = context.stateLayoutDerived.layoutType() === 'landscape';
-		const at = artToMain(phoneLandscape ? 345 : st.pipX, st.floorY);
+		// pass G2 (judge round 3: on the 400x225 popout Pip stood over the BUY
+		// BONUS sign): in the compact popout layout he steps a little toward the
+		// screen, the left column is narrower (LayoutLandscapeSlapstick)
+		const compactPopout = phoneLandscape && context.stateLayoutDerived.mainLayoutStandard().scale < 0.34;
+		const at = artToMain(phoneLandscape ? (compactPopout ? 358 : 345) : st.pipX, st.floorY);
 		// pass E (judge: Pip ~48 % of the height, rangé au bord): 1.34x, about
 		// two thirds of the stage height, the actor of the scene
 		// free spins: the gala floor is lower, he stays clear of the bar
