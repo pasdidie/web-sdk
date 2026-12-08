@@ -12,10 +12,11 @@ export const panelArt = {
 
 // pass H2 (judge round 4: the cards showed a cartoon Pip in a black tuxedo,
 // not the game's Pip): _v2 = the real Pip painting stood in his place
-// (tools/assets/build_bonus_cards_pip.py)
+// (tools/assets/build_bonus_cards_pip.py); _v3 = Gemini edit of each card with Pip redrawn
+// in the card's own pencil style (tools/assets/build_bonus_cards_v3.py)
 export const bonusArt: Record<string, string> = {
-	ante: new URL('../../assets/sprites/slapstick/menu/card_ante_v2.jpg', import.meta.url).href,
-	bonus: new URL('../../assets/sprites/slapstick/menu/card_matinee_v2.jpg', import.meta.url).href,
-	super: new URL('../../assets/sprites/slapstick/menu/card_premiere_v2.jpg', import.meta.url).href,
+	ante: new URL('../../assets/sprites/slapstick/menu/card_ante_v3.jpg', import.meta.url).href,
+	bonus: new URL('../../assets/sprites/slapstick/menu/card_matinee_v3.jpg', import.meta.url).href,
+	super: new URL('../../assets/sprites/slapstick/menu/card_premiere_v3.jpg', import.meta.url).href,
 	reels: new URL('../../assets/sprites/slapstick/menu/card_reels.jpg', import.meta.url).href,
 };
