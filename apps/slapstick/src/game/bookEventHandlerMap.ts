@@ -332,7 +332,15 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		stateUi.freeSpinCounterTotal = bookEvent.total;
 	},
 	freeSpinEnd: async (bookEvent: BookEventOfType<'freeSpinEnd'>, { bookEvents }: BookEventContext) => {
-		const winLevelData = winLevelMap[bookEvent.winLevel as WinLevel];
+		// judge round 6: the math grades the feature total on its "endFeature"
+		// scale (50/100/500/2000x) while every spin uses "standard"
+		// (15/30/50/100x), so a 300x spin showed SENSATIONAL and the 312x end card
+		// then said WHAT LUCK. The end card uses the per-spin scale so the tiers
+		// never step down within a round.
+		const totalX = capped(bookEvent.amount) / BOOK_AMOUNT_MULTIPLIER;
+		const perSpinLevel = totalX >= 5000 ? 10 : totalX >= 100 ? 9 : totalX >= 50 ? 8 : totalX >= 30 ? 7 : totalX >= 15 ? 6 : 0;
+		const endLevel = Math.max(bookEvent.winLevel, perSpinLevel) as WinLevel;
+		const winLevelData = winLevelMap[endLevel];
 		const noCheer = winLevelData?.type === 'big' && belowCost(bookEvents);
 
 		await eventEmitter.broadcastAsync({ type: 'uiHide' });
