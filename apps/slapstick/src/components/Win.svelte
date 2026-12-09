@@ -52,6 +52,7 @@
 	import { CanvasSizeRectangle, MainContainer } from 'components-layout';
 
 	import WinCoins from './WinCoins.svelte';
+	import Confetti from './Confetti.svelte';
 	import WinAnimation from './WinAnimationSprite.svelte';
 	import PressToContinue from './PressToContinue.svelte';
 	import PopIn from './PopIn.svelte';
@@ -275,6 +276,7 @@
 		<CanvasSizeRectangle backgroundColor={0x000000} backgroundAlpha={finale ? 0.86 : 0.45 + Math.max(0, tier) * 0.07} />
 		<!-- the cinema shower falls behind the card, never over the amount -->
 		<WinCoins emit={!bigDone} levelAlias={tierData?.alias ?? 'big'} />
+		<Confetti mode="card" emit={!bigDone} tier={Math.max(0, tier)} />
 
 		<MainContainer>
 			<Container x={card.x} y={card.y}>

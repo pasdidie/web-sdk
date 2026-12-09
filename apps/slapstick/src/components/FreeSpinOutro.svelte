@@ -20,6 +20,7 @@
 	import NumberPopSprite from './NumberPopSprite.svelte';
 	import PressToContinue from './PressToContinue.svelte';
 	import WinCoins from './WinCoins.svelte';
+	import Confetti from './Confetti.svelte';
 	import { stateBigWin, bigTierIndex, fitCard, TIER_TITLES } from '../game/stateBigWin.svelte';
 	import { SYMBOL_SIZE, BOARD_DIMENSIONS } from '../game/constants';
 	import { shakeCamera } from '../game/camera.svelte';
@@ -103,6 +104,7 @@
 		<CanvasSizeRectangle backgroundColor={0x000000} backgroundAlpha={0.5} />
 		<!-- the shower falls BEHIND the card and stops after a moment (judge round 2) -->
 		<WinCoins emit={showering} levelAlias={maxWin ? 'max' : winLevelData?.alias} />
+		<Confetti mode="card" emit={showering} tier={maxWin ? 4 : Math.max(0, ['big', 'superwin', 'mega', 'epic', 'max'].indexOf(winLevelData?.alias ?? ''))} />
 
 		<FreeSpinAnimation fit={{ x: fit.x, y: fit.y, width: fit.width }}>
 			{#snippet children({ sizes })}

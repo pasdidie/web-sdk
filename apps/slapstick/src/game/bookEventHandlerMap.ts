@@ -14,6 +14,7 @@ import type { BookEvent, BookEventOfType, BookEventContext } from './typesBookEv
 import type { Position } from './types';
 import config from './config';
 import { BOOK_AMOUNT_MULTIPLIER } from 'constants-shared/bet';
+import { pickLossGag } from './lossGags';
 
 // judge round 3: the bar read $6,270 at the end of a 5,000x round. The books
 // carry the uncapped line wins of the spin that hits the cap (winInfo sums
@@ -104,7 +105,12 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			| BookEventOfType<'finalWin'>
 			| undefined;
 		const lost = bookEvent.gameType === 'basegame' && finalWin?.amount === 0;
-		eventEmitter.broadcast({ type: 'pipMood', mood: lost && Math.random() < 1 / 6 ? 'shrug' : 'idle' });
+		// a rare loss gag (game/lossGags.ts): the house boos / throws a tomato,
+		// or Pip sees stars, or he just shrugs
+		const gag = lost ? pickLossGag() : 'none';
+		eventEmitter.broadcast({ type: 'pipMood', mood: gag === 'shrug' || gag === 'dizzy' ? 'shrug' : 'idle' });
+		if (gag === 'dizzy') eventEmitter.broadcast({ type: 'pipDizzy' });
+		if (gag === 'boo') eventEmitter.broadcast({ type: 'audienceBoo' });
 	},
 	winInfo: async (bookEvent: BookEventOfType<'winInfo'>, { bookEvents }: BookEventContext) => {
 		syncCap(bookEvents);

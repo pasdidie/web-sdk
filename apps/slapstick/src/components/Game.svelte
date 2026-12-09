@@ -49,6 +49,9 @@
 	import MarqueeSpinArt from './ui/MarqueeSpinArt.svelte';
 	import MarqueeTicket from './ui/MarqueeTicket.svelte';
 	import PieGag from './PieGag.svelte';
+	import PipDizzy from './PipDizzy.svelte';
+	import Audience from './Audience.svelte';
+	import Confetti from './Confetti.svelte';
 	import LowBalanceNotice from './LowBalanceNotice.svelte';
 	import ReplayTag from './ReplayTag.svelte';
 	import { Filter } from 'pixi.js';
@@ -342,6 +345,9 @@
 			</MainContainer>
 		{/if}
 
+		<!-- win confetti for small / medium wins: behind the board, never over a symbol or an amount -->
+		<Confetti mode="stage" />
+
 		<MainContainer>
 			<Board />
 			<Anticipations />
@@ -367,6 +373,7 @@
 				<PipPuppet {...pipPlacement} />
 			</Container>
 			<PieGag pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
+			<PipDizzy pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
 			<!-- desktop only (landscape puts buttons there); hidden during free spins, where the spin counter takes that corner -->
 			{#if context.stateLayoutDerived.layoutType() === 'desktop' && context.stateGame.gameType !== 'freegame' && !curtainState.active}
 				{@const board = context.stateGameDerived.boardLayout()}
@@ -375,6 +382,11 @@
 			{/if}
 		</MainContainer>
 		</Container>
+
+		<!-- the front row of the house: over the footlights, under the bar (desktop base game) -->
+		<MainContainer>
+			<Audience visible={!curtainState.active} />
+		</MainContainer>
 
 		<!-- top of the machine: the big hanging SLAPSTICK marquee sign -->
 		{#if topDecor.marquee}
