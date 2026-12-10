@@ -355,6 +355,12 @@
 		<!-- pass I: the free spins count hangs over the frame's top moulding -->
 		<FreeSpinCounter />
 
+		<!-- the front row of the house: over the footlights, under the bar (desktop base game); judge round 7: under the
+		     transition so the film-leader disc never shows heads over it -->
+		<MainContainer>
+			<Audience visible={!curtainState.active} />
+		</MainContainer>
+
 		<!-- scene changes: the main curtain closes over the stage, BEHIND Pip
 		     (he stands downstage and reacts), in front of the board -->
 		<Transition />
@@ -371,22 +377,19 @@
 			<StageShadow {...pipPlacement} />
 			<Container filters={[actorTone]}>
 				<PipPuppet {...pipPlacement} />
+				<!-- judge round 7: the dizzy cloud gets the actors' tone (it read as a
+				     saturated sticker) -->
+				<PipDizzy pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
 			</Container>
 			<PieGag pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
-			<PipDizzy pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
 			<!-- desktop only (landscape puts buttons there); hidden during free spins, where the spin counter takes that corner -->
-			{#if context.stateLayoutDerived.layoutType() === 'desktop' && context.stateGame.gameType !== 'freegame' && !curtainState.active}
+			{#if context.stateLayoutDerived.layoutType() === 'desktop' && context.stateGame.gameType !== 'freegame' && !curtainState.active && !stateBigWin.active}
 				{@const board = context.stateGameDerived.boardLayout()}
 				<!-- stage right of the screen frame (its outer edge is ~1.03 board heights from the centre) -->
 				<MaxWinPlaque x={board.x + board.height * 1.03 * board.scale + 112} y={board.y - board.height * 0.15} width={190} />
 			{/if}
 		</MainContainer>
 		</Container>
-
-		<!-- the front row of the house: over the footlights, under the bar (desktop base game) -->
-		<MainContainer>
-			<Audience visible={!curtainState.active} />
-		</MainContainer>
 
 		<!-- top of the machine: the big hanging SLAPSTICK marquee sign -->
 		{#if topDecor.marquee}

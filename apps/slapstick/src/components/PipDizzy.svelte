@@ -48,15 +48,16 @@
 		},
 	});
 
-	const w = $derived(props.pipHeight * 0.34);
+	// judge round 7: smaller and above the hat crown (it sat on his face)
+	const w = $derived(props.pipHeight * 0.26);
 	const look = $derived.by(() => {
 		if (t < 0) return null;
 		const inU = Math.min(1, t / 0.28);
 		const outU = Math.max(0, (t - (DURATION - 0.35)) / 0.35);
 		const scale = easeOutBack(inU) * (1 - outU * 0.35);
 		return {
-			x: props.pipX - props.pipHeight * 0.02 + Math.sin(t * 4.2) * w * 0.07,
-			y: props.pipY - props.pipHeight * 0.9 + Math.sin(t * 7) * w * 0.03,
+			x: props.pipX + props.pipHeight * 0.1 + Math.sin(t * 4.2) * w * 0.07,
+			y: props.pipY - props.pipHeight * 1.02 + Math.sin(t * 7) * w * 0.03,
 			rotation: Math.sin(t * 6.3) * 0.11,
 			scale,
 			alpha: (1 - outU) * Math.min(1, t / 0.1),
@@ -74,5 +75,6 @@
 		width={w * look.scale}
 		height={w * ratio * look.scale}
 		alpha={look.alpha}
+		tint={0xd9d5cc}
 	/>
 {/if}
