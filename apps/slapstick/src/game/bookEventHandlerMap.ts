@@ -15,6 +15,19 @@ import type { Position } from './types';
 import config from './config';
 import { BOOK_AMOUNT_MULTIPLIER } from 'constants-shared/bet';
 import { pickLossGag } from './lossGags';
+import { houseCam, houseCamTo as camMove } from './houseCam.svelte';
+import { houseWideAvailable } from './stage';
+
+// user request: in the bonus features the camera pulls back to the balcony
+// (game/houseCam.svelte.ts, game/stage.ts): in after the curtain opens on the
+// feature, back in before the curtain closes on its end
+const CAM_IN_MS = 1500;
+const CAM_OUT_MS = 1100;
+// phones keep the stage view: no wait for a move nobody sees
+const houseCamTo = (target: 0 | 1, ms: number, ref?: 'basegame' | 'freegame') => {
+	if (ref) houseCam.ref = ref;
+	return camMove(target, houseWideAvailable() ? ms : 0, ref);
+};
 
 // judge round 3: the bar read $6,270 at the end of a 5,000x round. The books
 // carry the uncapped line wins of the spin that hits the cap (winInfo sums
@@ -94,6 +107,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		}
 
 		stateGame.gameType = bookEvent.gameType;
+		// a base spin never plays in the wide shot (safety: an interrupted feature)
+		if (bookEvent.gameType === 'basegame' && !stateGame.holdActive && houseCam.t > 0) houseCam.t = 0;
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'crank' });
 		await stateGameDerived.enhancedBoard.spin({
 			revealEvent: bookEvent,
@@ -255,6 +270,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			},
 		});
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
+		// the curtain is open on the gala: the camera pulls back to the balcony
+		await houseCamTo(1, CAM_IN_MS, 'freegame');
 		eventEmitter.broadcast({ type: 'freeSpinCounterShow' });
 		stateUi.freeSpinCounterShow = true;
 		eventEmitter.broadcast({
@@ -368,6 +385,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 		eventEmitter.broadcast({ type: 'freeSpinCounterHide' });
 		stateUi.freeSpinCounterShow = false;
+		// the camera pushes back in on the stage before the curtain falls
+		await houseCamTo(0, CAM_OUT_MS);
 		// curtain call back to the base theatre: "THE END" on the card while the
 		// stage is reset behind the closed cloth
 		await eventEmitter.broadcastAsync({
@@ -441,6 +460,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		if (stateGame.holdActive) {
 			stateGame.holdActive = false;
 			await eventEmitter.broadcastAsync({ type: 'holdHide' });
+			await houseCamTo(0, CAM_OUT_MS);
 			eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_main' });
 		}
 		// A bought round (Matinee / Premiere) is over: go back to the base
@@ -458,6 +478,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// no reveal in a Silver Reels round: settle anything still spinning
 		stateGameDerived.enhancedBoard.settle(stateGameDerived.boardRaw());
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'anticipation' });
+		// Silver Reels: the camera pulls back to the balcony before the reels lock in
+		await houseCamTo(1, CAM_IN_MS, 'basegame');
 		await eventEmitter.broadcastAsync({ type: 'holdShow', coins: bookEvent.coins, respins: bookEvent.respins });
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'watch' });
 	},

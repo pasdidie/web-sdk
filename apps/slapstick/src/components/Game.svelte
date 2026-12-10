@@ -12,7 +12,9 @@
 	import LayoutPortraitSlapstick from './ui/LayoutPortraitSlapstick.svelte';
 	import LayoutLandscapeSlapstick from './ui/LayoutLandscapeSlapstick.svelte';
 	import LayoutTabletSlapstick from './ui/LayoutTabletSlapstick.svelte';
-	import { STAGES, PORTRAIT_BASE, PIP_CAMERA, artToMain } from '../game/stage';
+	import { STAGES, PORTRAIT_BASE, PIP_CAMERA, artToMain, stageAlpha, houseShot } from '../game/stage';
+	import { houseCam } from '../game/houseCam.svelte';
+	import HouseWide from './HouseWide.svelte';
 	import { stateBigWin } from '../game/stateBigWin.svelte';
 	import StageShadow from './StageShadow.svelte';
 	import { ColorMatrixFilter } from 'pixi.js';
@@ -129,6 +131,8 @@
 
 	// Monsieur Pip stands on the stage left of the screen (landscape), or
 	// below it on the left in portrait. Main-container coordinates.
+	const camAlpha = $derived(stageAlpha(context.stateLayoutDerived.canvasSizes()));
+
 	const pipPlacement = $derived.by(() => {
 		const board = context.stateGameDerived.boardLayout();
 		if (context.stateLayoutDerived.layoutType() === 'portrait') {
@@ -170,7 +174,10 @@
 		// BONUS sign): in the compact popout layout he steps a little toward the
 		// screen, the left column is narrower (LayoutLandscapeSlapstick)
 		const compactPopout = phoneLandscape && context.stateLayoutDerived.mainLayoutStandard().scale < 0.34;
-		const at = artToMain(phoneLandscape ? (compactPopout ? 358 : 345) : st.pipX, st.floorY);
+		// bonus wide shot: the theatre's wing is the house's proscenium pillar, he
+		// walks onto the stage toward the frame as the camera pulls back
+		const wideT = houseShot(context.stateLayoutDerived.canvasSizes()) ? Math.min(1, houseCam.t) : 0;
+		const at = artToMain(phoneLandscape ? (compactPopout ? 358 : 345) : st.pipX + 70 * wideT, st.floorY);
 		// pass E (judge: Pip ~48 % of the height, rangé au bord): 1.34x, about
 		// two thirds of the stage height, the actor of the scene
 		// free spins: the gala floor is lower, he stays clear of the bar
@@ -267,8 +274,9 @@
 			const visibleTop = main.height / 2 - context.stateLayoutDerived.canvasSizes().height / 2 / main.scale;
 			return { marquee: { x: top.x, y: Math.max(top.y, visibleTop + 6 * top.k), width: 420 * top.k }, beam: null };
 		}
-		const top = artToMain(204, 22);
-		const corner = artToMain(1400, -40);
+		// fixed: the hanging sign and the booth stay put while the bonus camera pulls back
+		const top = artToMain(204, 22, undefined, true);
+		const corner = artToMain(1400, -40, undefined, true);
 		return { marquee: { x: top.x, y: top.y, width: 340 * top.k }, beam: { from: corner, to, spread } };
 	});
 
@@ -331,18 +339,24 @@
 
 		<!-- base theatre drapes above the frame, rats in between: they run on the
 		     boards in front of the frame base / footlights and slip BEHIND the cloth -->
-		<StageCurtains>
-			{#snippet behind()}
-				<StageRats />
-			{/snippet}
-		</StageCurtains>
+		<!-- bonus pull-back (game/houseCam.svelte.ts): the stage view's own
+		     paintings fade out as the wide house takes over -->
+		<Container alpha={camAlpha}>
+			<StageCurtains>
+				{#snippet behind()}
+					<StageRats />
+				{/snippet}
+			</StageCurtains>
+		</Container>
 
 		<!-- top right: the projection beam from the booth over the audience: drawn over
 		     the curtain cloth (it shines in front of the drapes), under the board -->
 		{#if topDecor.beam}
-			<MainContainer>
-				<ProjectorBeam {...topDecor.beam} />
-			</MainContainer>
+			<Container alpha={camAlpha}>
+				<MainContainer>
+					<ProjectorBeam {...topDecor.beam} />
+				</MainContainer>
+			</Container>
 		{/if}
 
 		<!-- win confetti for small / medium wins: behind the board, never over a symbol or an amount -->
@@ -358,7 +372,7 @@
 		<!-- the front row of the house: over the footlights, under the bar (desktop base game); judge round 7: under the
 		     transition so the film-leader disc never shows heads over it -->
 		<MainContainer>
-			<Audience visible={!curtainState.active} />
+			<Audience visible={!curtainState.active && houseCam.t <= 0} />
 		</MainContainer>
 
 		<!-- scene changes: the main curtain closes over the stage, BEHIND Pip
@@ -383,13 +397,16 @@
 			</Container>
 			<PieGag pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
 			<!-- desktop only (landscape puts buttons there); hidden during free spins, where the spin counter takes that corner -->
-			{#if context.stateLayoutDerived.layoutType() === 'desktop' && context.stateGame.gameType !== 'freegame' && !curtainState.active && !stateBigWin.active}
+			{#if context.stateLayoutDerived.layoutType() === 'desktop' && context.stateGame.gameType !== 'freegame' && !curtainState.active && !stateBigWin.active && houseCam.t <= 0}
 				{@const board = context.stateGameDerived.boardLayout()}
 				<!-- stage right of the screen frame (its outer edge is ~1.03 board heights from the centre) -->
 				<MaxWinPlaque x={board.x + board.height * 1.03 * board.scale + 112} y={board.y - board.height * 0.15} width={190} />
 			{/if}
 		</MainContainer>
 		</Container>
+
+		<!-- bonus wide shot: the front-row heads and the balcony rail, in front of the stage -->
+		<HouseWide layer="front" />
 
 		<!-- top of the machine: the big hanging SLAPSTICK marquee sign -->
 		{#if topDecor.marquee}

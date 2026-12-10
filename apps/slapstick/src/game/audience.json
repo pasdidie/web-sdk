@@ -241,5 +241,21 @@
    "h": 72
   }
  ],
- "tomato": null
+ "tomato": [
+  {
+   "key": "fx_tomato_whole",
+   "w": 202,
+   "h": 220
+  },
+  {
+   "key": "fx_tomato_flight",
+   "w": 260,
+   "h": 243
+  },
+  {
+   "key": "fx_tomato_splat",
+   "w": 300,
+   "h": 233
+  }
+ ]
 }

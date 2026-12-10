@@ -136,10 +136,15 @@
 		if (!whole || !flight || !splat) return; // art not there yet: the boo alone
 		const p = place;
 		const from = new PIXI.Point(g.box.x + head.px * p.s, g.box.y + (head.py - 40) * p.s);
-		// a cell of the middle or top row, never the bottom one (the amount plaque)
-		const col = Math.floor(Math.random() * 3) - 1;
-		const row = Math.random() < 0.5 ? -1 : 0;
-		const to = new PIXI.Point(p.boardX + col * SYMBOL_SIZE * p.boardScale * 0.95, p.boardY + row * SYMBOL_SIZE * p.boardScale * 0.95);
+		// it lands on the frame's TOP MOULDING, never on the reels (the result
+		// stays readable) and nowhere near the bar: open height 1.04 board
+		// heights + a 0.134 border (stateGame FRAME_GEOM) -> moulding at ~0.585
+		// board heights (3 symbols) above the board centre
+		const side = Math.random() < 0.5 ? -1 : 1;
+		const to = new PIXI.Point(
+			p.boardX + side * (0.35 + Math.random() * 0.75) * SYMBOL_SIZE * p.boardScale,
+			p.boardY - 3 * 0.585 * SYMBOL_SIZE * p.boardScale,
+		);
 		const apex = new PIXI.Point((from.x + to.x) / 2, Math.min(from.y, to.y) - 220 * p.boardScale);
 		const sprite = new PIXI.Sprite(flight);
 		sprite.anchor.set(0.5);
@@ -175,8 +180,9 @@
 	});
 
 	// ------------------------------------------------------------ ticker
-	const FLY = 0.55;
-	const SPLAT = 1.25;
+	const FLY = 0.6;
+	// it stays on the moulding long enough to be seen, then slides and fades
+	const SPLAT = 1.9;
 	const easeOutBack = (u: number) => 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2;
 
 	onMount(() => {
@@ -248,7 +254,7 @@
 					tm.sprite.x = a * a * tm.from.x + 2 * a * u * tm.apex.x + u * u * tm.to.x;
 					tm.sprite.y = a * a * tm.from.y + 2 * a * u * tm.apex.y + u * u * tm.to.y;
 					tm.sprite.rotation = u * Math.PI * 3;
-					const size = SYMBOL_SIZE * s * (0.28 + u * 0.32);
+					const size = SYMBOL_SIZE * s * (0.45 + u * 0.3);
 					tm.sprite.scale.set(size / Math.max(1, tm.sprite.texture.width));
 					if (u >= 1) {
 						tm.stage = 'splat';
@@ -261,12 +267,12 @@
 				} else {
 					const u = Math.min(1, (time - tm.t0) / SPLAT);
 					const pop = easeOutBack(Math.min(1, u * 5));
-					const size = SYMBOL_SIZE * s * 0.85 * (0.6 + 0.4 * pop);
+					const size = SYMBOL_SIZE * s * 0.78 * (0.6 + 0.4 * pop);
 					tm.sprite.scale.set(size / Math.max(1, tm.sprite.texture.width));
 					// stuck on the glass, then it slides down and fades
 					const slide = u < 0.4 ? 0 : ((u - 0.4) / 0.6) ** 2;
 					tm.sprite.x = tm.to.x;
-					tm.sprite.y = tm.to.y + slide * SYMBOL_SIZE * s * 0.5;
+					tm.sprite.y = tm.to.y + slide * SYMBOL_SIZE * s * 0.12;
 					tm.sprite.alpha = u < 0.4 ? 1 : 1 - (u - 0.4) / 0.6;
 					if (u >= 1) {
 						tm.sprite.destroy();

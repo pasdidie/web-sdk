@@ -8,6 +8,8 @@
  * canvas size.
  */
 import { stateLayoutDerived } from './stateLayout';
+import { houseCam } from './houseCam.svelte';
+import HOUSE from './house.json';
 
 const BG = { width: 1376, height: 768 };
 
@@ -64,7 +66,7 @@ export const PORTRAIT_BASE = {
 
 type Canvas = { width: number; height: number };
 /** cover rect of a background in canvas px; the portrait theatre is lifted */
-export const bgCoverRect = (canvas: Canvas, artW: number, artH: number) => {
+const rawCover = (canvas: Canvas, artW: number, artH: number) => {
 	const ratio = artW / artH;
 	const byWidth = { width: canvas.width, height: canvas.width / ratio };
 	const size = byWidth.height >= canvas.height ? byWidth : { width: canvas.height * ratio, height: canvas.height };
@@ -72,11 +74,102 @@ export const bgCoverRect = (canvas: Canvas, artW: number, artH: number) => {
 	return { x: canvas.width / 2 - size.width / 2, y: canvas.height / 2 - size.height / 2 - lift, w: size.width, h: size.height, artW, artH };
 };
 
-/** background-art px -> main-layout coordinates (landscape / desktop) */
-export const artToMain = (px: number, py: number, bg: { width: number; height: number } = BG) => {
+// ---------------------------------------------------------------- wide shot
+// Bonus features: the camera pulls back to the balcony (game/houseCam.svelte.ts).
+// Both shots are locked to the machine frame: its VISIBLE height (stateGame
+// FRAME_GEOM, aspect ~1.467) and centre are interpolated, and every landscape
+// theatre rect is moved by the same similarity, so the board, Pip and the
+// painting dolly together. The house painting (tools/assets/build_house_wide.py)
+// has its painted screen under the frame at t = 1.
+const FRAME_ASPECT = 1.467;
+// the frame covers the painted screen with its mouldings (7 % margin)
+const HOUSE_FRAME_H = (HOUSE.screen.y1 - HOUSE.screen.y0) * 1.07;
+const HOUSE_FC = { x: (HOUSE.screen.x0 + HOUSE.screen.x1) / 2, y: (HOUSE.screen.y0 + HOUSE.screen.y1) / 2 };
+// wide shot on desktop: frame ~41 % of the canvas height, centred a little
+// above the middle (the stalls and the front row show under it)
+export const WIDE = { frameFrac: 0.41, centreY: 0.33 };
+
+type Shot = { cF: { x: number; y: number }; sF: number; cH: { x: number; y: number }; sH: number; k: number };
+const wideShot = (canvas: Canvas): Shot | null => {
+	// phones (portrait, landscape, the compact popout) keep the stage view: the
+	// board would get too small
+	if (stateLayoutDerived.layoutType() !== 'desktop') return null;
+	const r = rawCover(canvas, BG.width, BG.height);
+	const box = STAGES[houseCam.ref].frameBox;
+	const ax = r.x + (box.x0 / BG.width) * r.w;
+	const ay = r.y + (box.y0 / BG.height) * r.h;
+	const bx = r.x + (box.x1 / BG.width) * r.w;
+	const by = r.y + (box.y1 / BG.height) * r.h;
+	const sF = Math.min((bx - ax) / FRAME_ASPECT, by - ay);
+	const cF = { x: (ax + bx) / 2, y: (ay + by) / 2 };
+	const cH = { x: cF.x, y: WIDE.centreY * canvas.height };
+	// canvas px per house art px; the house must always cover the canvas
+	const k = Math.max(
+		(WIDE.frameFrac * canvas.height) / HOUSE_FRAME_H,
+		cH.x / HOUSE_FC.x,
+		(canvas.width - cH.x) / (HOUSE.width - HOUSE_FC.x),
+		cH.y / HOUSE_FC.y,
+		(canvas.height - cH.y) / (HOUSE.height - HOUSE_FC.y),
+	);
+	const sH = HOUSE_FRAME_H * k;
+	// nothing to pull back from (very wide or very short canvases)
+	if (sH > sF * 0.92) return null;
+	return { cF, sF, cH, sH, k };
+};
+
+/** can the current canvas take the wide shot (for the shot locked to houseCam.ref)? */
+export const houseWideAvailable = () => !!wideShot(stateLayoutDerived.canvasSizes());
+
+/** the camera at its current t, or null for the plain stage view */
+export const houseShot = (canvas: Canvas) => {
+	const t = houseCam.t;
+	if (t <= 0) return null;
+	const shot = wideShot(canvas);
+	if (!shot) return null;
+	const c = { x: shot.cF.x + (shot.cH.x - shot.cF.x) * t, y: shot.cF.y + (shot.cH.y - shot.cF.y) * t };
+	const size = shot.sF + (shot.sH - shot.sF) * t;
+	return { ...shot, c, size, t };
+};
+
+/** the house painting's rect in canvas px (null: not shown) */
+export const houseRect = (canvas: Canvas, parallax = 0) => {
+	const s = houseShot(canvas);
+	if (!s) return null;
+	// near planes (front row) move faster: extra scale that vanishes at t = 1
+	const f = (s.size / s.sH) * (1 + parallax * Math.max(0, 1 - s.t));
+	return {
+		x: s.c.x + (s.cH.x - HOUSE_FC.x * s.k - s.cH.x) * f,
+		y: s.c.y + (s.cH.y - HOUSE_FC.y * s.k - s.cH.y) * f,
+		w: HOUSE.width * s.k * f,
+		h: HOUSE.height * s.k * f,
+		k: s.k * f,
+	};
+};
+
+/** the stage view's opacity during the move (it is gone by mid-move) */
+export const stageAlpha = (canvas: Canvas) => {
+	const s = houseShot(canvas);
+	if (!s) return 1;
+	return 1 - Math.min(1, Math.max(0, s.t / 0.55)) ** 1.3;
+};
+
+/** cover rect of a background in canvas px; the portrait theatre is lifted;
+ *  during the bonus pull-back the landscape theatres follow the camera */
+export const bgCoverRect = (canvas: Canvas, artW: number, artH: number) => {
+	const r = rawCover(canvas, artW, artH);
+	if (artW !== BG.width || artH !== BG.height) return r;
+	const s = houseShot(canvas);
+	if (!s) return r;
+	const f = s.size / s.sF;
+	return { ...r, x: s.c.x + (r.x - s.cF.x) * f, y: s.c.y + (r.y - s.cF.y) * f, w: r.w * f, h: r.h * f };
+};
+
+/** background-art px -> main-layout coordinates (landscape / desktop);
+ *  fixed: ignore the camera (the hanging marquee sign stays put) */
+export const artToMain = (px: number, py: number, bg: { width: number; height: number } = BG, fixed = false) => {
 	const canvas = stateLayoutDerived.canvasSizes();
 	const main = stateLayoutDerived.mainLayout();
-	const r = bgCoverRect(canvas, bg.width, bg.height);
+	const r = fixed ? rawCover(canvas, bg.width, bg.height) : bgCoverRect(canvas, bg.width, bg.height);
 	// canvas px -> main units (main is centred on the canvas, scaled by main.scale)
 	return {
 		x: main.width / 2 + (r.x + (px / bg.width) * r.w - canvas.width / 2) / main.scale,
