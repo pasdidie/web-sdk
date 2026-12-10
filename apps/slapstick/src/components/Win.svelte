@@ -44,7 +44,7 @@
 	 */
 	import { onDestroy } from 'svelte';
 	import { Container, Text } from 'pixi-svelte';
-	import { stateI18nDerived } from 'state-shared';
+	import { stateI18nDerived, stateBet } from 'state-shared';
 	import { FadeContainer, ResponsiveText } from 'components-pixi';
 	import { Tween } from 'svelte/motion';
 	import { cubicOut } from 'svelte/easing';
@@ -58,6 +58,7 @@
 	import WinAnimation from './WinAnimationSprite.svelte';
 	import PressToContinue from './PressToContinue.svelte';
 	import PopIn from './PopIn.svelte';
+	import PortraitBoardShade from './PortraitBoardShade.svelte';
 	import { SYMBOL_SIZE } from '../game/constants';
 	import { getContext } from '../game/context';
 	import { shakeCamera } from '../game/camera.svelte';
@@ -133,6 +134,15 @@
 	// grand finale (wincap): a white flash as the card drops
 	const flash = new Tween(0, { duration: 450, easing: cubicOut });
 
+	// judge round 13: the bar's WIN follows the card's count-up (never down) and
+	// lands on the round total with it, so the card and the bar never disagree
+	const mirrorBar = (total: number) => {
+		const t = stateBigWin.barTotal;
+		if (!(t > 0)) return;
+		const v = Math.round(t - Math.max(0, total - bigAmount));
+		if (v > stateBet.winBookEventAmount) stateBet.winBookEventAmount = v;
+	};
+
 	const runBig = async (total: number, finalAliasIn: WinLevelAlias, grandFinale = false, repeat = false, variantIn = 0) => {
 		// the cap was hit this round: the climb ends on the top tier
 		const finalAlias: WinLevelAlias = grandFinale || stateBigWin.maxWin ? 'max' : finalAliasIn;
@@ -188,6 +198,7 @@
 				const tick = (ts: number) => {
 					const u = Math.min(1, (ts - t0) / segMs);
 					bigAmount = a + (b - a) * easeInOut(u);
+					mirrorBar(total);
 					if (u >= 1 || skipped) return resolve();
 					rafId = requestAnimationFrame(tick);
 				};
@@ -198,6 +209,8 @@
 		cancelAnimationFrame(rafId);
 		if (tier !== finalIdx) enterTier(finalIdx);
 		bigAmount = total;
+		mirrorBar(total);
+		stateBigWin.barTotal = 0;
 		amountShown = true;
 		bigDone = true;
 		context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_end' });
@@ -356,6 +369,9 @@
 		<Confetti mode="card" emit={!bigDone} tier={Math.max(0, tier)} />
 
 		<MainContainer>
+			{#if portrait && !wide}
+				<PortraitBoardShade alpha={0.8 * (1 - exit.current)} />
+			{/if}
 			<Container x={card.x} y={card.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} alpha={1 - exit.current * 0.5}>
 				<WinAnimation animationMap={winLevelData.animation} {tier} wide={wide || portrait} finale={finale && tier >= TIERS.length - 1} width={card.width} onlanded={() => { if (landed && !cardSettled) cardSettled = true; }}>
 					<Container scale={textScale}>

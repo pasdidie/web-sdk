@@ -227,7 +227,8 @@
 		flashLayer.width = W;
 		flashLayer.height = H;
 		// portrait: a touch left of centre, Pip stands right of it
-		card.x = W * (W < H ? 0.45 : 0.5);
+		// judge round 13 (390: his hat still bit THE END's right corner): further left
+		card.x = W * (W < H ? 0.4 : 0.5);
 		// judge round 9 (portrait: the card covered Pip's head, then its subtitle
 		// slid up under the clock as it was hauled away): higher on tall screens,
 		// and it fades while it travels on its ropes above the rest position

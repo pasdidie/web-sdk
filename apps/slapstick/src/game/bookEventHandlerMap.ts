@@ -336,6 +336,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// the max music), climbing from the round total already on the bar.
 		const winLevelData = winLevelMap[10 as WinLevel];
 		stateBigWin.from = Math.min(stateBet.winBookEventAmount, capAmount);
+		stateBigWin.barTotal = capAmount;
 		eventEmitter.broadcast({ type: 'winShow' });
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'winBig' });
 		winLevelSoundsPlay({ winLevelData, music: false });
@@ -465,6 +466,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const repeat = isBig && stateGame.gameType === 'freegame' && tierIdx <= stateBigWin.roundTop;
 		if (isBig && stateGame.gameType === 'freegame') stateBigWin.roundTop = Math.max(stateBigWin.roundTop, tierIdx);
 		const variant = isBig ? stateBigWin.variant++ : 0;
+		if (isBig) stateBigWin.barTotal = Math.min(capped(Infinity), roundTotalBefore(bookEvents, (bookEvent as any).index) + amount);
 
 		eventEmitter.broadcast({ type: 'winShow' });
 		if (isBig) eventEmitter.broadcast({ type: 'pipMood', mood: 'winBig' });

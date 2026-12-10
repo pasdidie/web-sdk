@@ -20,7 +20,8 @@
 	import { FadeContainer, ResponsiveText } from 'components-pixi';
 	import { bookEventAmountToCurrencyString } from 'utils-shared/amount';
 	import { waitForResolve } from 'utils-shared/wait';
-	import { CanvasSizeRectangle } from 'components-layout';
+	import { CanvasSizeRectangle, MainContainer } from 'components-layout';
+	import PortraitBoardShade from './PortraitBoardShade.svelte';
 
 	import { getContext } from '../game/context';
 	import FreeSpinAnimation from './FreeSpinAnimationSprite.svelte';
@@ -163,6 +164,9 @@
 		<WinCoins emit={showering} levelAlias={maxWin ? 'max' : winLevelData?.alias} />
 		<Confetti mode="card" emit={showering} tier={maxWin ? 4 : Math.max(0, ['big', 'superwin', 'mega', 'epic', 'max'].indexOf(winLevelData?.alias ?? ''))} />
 
+		{#if context.stateLayoutDerived.layoutType() === 'portrait' && !(houseCam.t > 0.5 && houseWideAvailable())}
+			<MainContainer><PortraitBoardShade alpha={0.8 * (1 - exit.current)} /></MainContainer>
+		{/if}
 		<Container y={-exit.current * context.stateLayoutDerived.canvasSizes().height} alpha={1 - exit.current * 0.5}>
 		<FreeSpinAnimation framed fit={{ x: fit.x, y: fit.y, width: fit.width }} onlanded={() => (landed = true)}>
 			{#snippet children({ sizes })}

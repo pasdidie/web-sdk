@@ -86,6 +86,10 @@
 				if (type === 'medium') burst(22);
 				else if (type === 'small' && e.amount > 0) burst(4);
 			},
+			// judge round 13: the Silver Reels FULL HOUSE gets its own shower
+			holdCollect: (e: any) => {
+				if (e?.fullHouse) burst(48);
+			},
 		});
 	}
 

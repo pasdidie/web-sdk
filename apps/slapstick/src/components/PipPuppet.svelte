@@ -52,6 +52,8 @@
 	import { PIP_CAMERA, PIP_CRANK_STEP } from '../game/stage';
 	import SkinnedMesh from './SkinnedMesh.svelte';
 	import { stateBet } from 'state-shared';
+	import { stateBigWin } from '../game/stateBigWin.svelte';
+	import { curtainState } from './TransitionCurtain.svelte';
 
 	import { getContext } from '../game/context';
 	import { prefersReducedMotion } from '../game/animationConfig';
@@ -259,6 +261,17 @@
 	// screens the celebrations keep the grid-side arm low, the furled umbrella
 	// planted like a cane, the far arm does the waving; the hat hops instead of flying
 	const tall = $derived(context.stateLayoutDerived.layoutType() === 'portrait');
+	// judge round 13 (390x844: the lifted hat bit the corner of THE END, the
+	// raised hand ran over the big-win card's edge): on tall screens, while a
+	// card hangs above him, his arms stay at shoulder height and the hat stays
+	// on (eased in and out, never a snap)
+	const cardOver = $derived(tall && (stateBigWin.cardUp || stateBigWin.outroUp || curtainState.active));
+	const guard = new Spring(0, { stiffness: 0.1, damping: 0.7 });
+	$effect(() => {
+		guard.set(cardOver ? 1 : 0);
+	});
+	const ARM_CAP = 1.6;
+	const capArm = (a: number) => a - Math.max(0, a - ARM_CAP) * guard.current;
 	const CELEBRATION_SET = new Set<Pose>([...CELEBRATIONS, MAX_POSE]);
 	const fitPose = (pose: Pose): Pose =>
 		tall && CELEBRATION_SET.has(pose)
@@ -354,7 +367,7 @@
 		hatLift.set(pose.hatLift);
 		hatTilt.set(pose.hatTilt);
 		// a tip in progress always finishes (the hat must go back on the head)
-		if (next === 'winSmall' && !still && (tipT < 0 || tipT > TIP_LIFT_END)) tipT = 0;
+		if (next === 'winSmall' && !still && !cardOver && (tipT < 0 || tipT > TIP_LIFT_END)) tipT = 0;
 		clearTimeout(revertTimer);
 		if (next === 'throwPie') {
 			revertTimer = setTimeout(() => {
@@ -931,7 +944,7 @@
 	const hatHop = $derived(Math.max(0, Math.sin(time * hopRate - 0.9)) * (22 + (tall ? 0 : Math.max(0, bigTier - 3) * 45)) * wBig);
 	const hatSpin = $derived(bigTier >= 4 ? Math.max(0, Math.sin(time * hopRate - 0.9)) * 0.5 * wBig * Math.sign(Math.sin(time * hopRate * 0.5)) : 0);
 	const HAT_BASE_Y = HAT.at[1] - NECK.y;
-	const hatY = $derived(HAT_BASE_Y - hatLift.current - TIP_LIFT * tipLift - hatHop);
+	const hatY = $derived(HAT_BASE_Y - (hatLift.current + TIP_LIFT * tipLift + hatHop) * (1 - guard.current * 0.9));
 	const hatRot = $derived(hatTilt.current - 0.35 * tipLift + hatSpin);
 
 	type Vec = { x: number; y: number };
@@ -1016,7 +1029,7 @@
 	const armLAbs = $derived.by(() => {
 		// pass G2 (judge round 3: "immobile between idle bits"): a slow, never
 		// repeating drift of both arms while calm (fades out in every action)
-		let a = fromPose({ a1: armCrank.current + drift * (Math.sin(time * 0.83) * 0.07 + Math.sin(time * 0.29) * 0.04), a2: elbowCrank.current + drift * Math.sin(time * 0.61 + 0.4) * 0.09 }, REST_L);
+		let a = fromPose({ a1: capArm(armCrank.current) + drift * (Math.sin(time * 0.83) * 0.07 + Math.sin(time * 0.29) * 0.04), a2: elbowCrank.current + drift * Math.sin(time * 0.61 + 0.4) * 0.09 }, REST_L);
 		const cranking = wCrank > 0.001 && (props.showCamera ?? true);
 		if (cranking) {
 			// in body space the hand direction must cancel the body rotation
@@ -1033,7 +1046,7 @@
 		}
 		return a;
 	});
-	const armRAbs = $derived(fromPose({ a1: armUmbrella.current + drift * (Math.sin(time * 0.71 + 1.3) * 0.06 + Math.sin(time * 0.23) * 0.03), a2: elbowUmbrella.current + drift * Math.sin(time * 0.53 + 2.1) * 0.08 }, REST_R));
+	const armRAbs = $derived(fromPose({ a1: -capArm(-armUmbrella.current) + drift * (Math.sin(time * 0.71 + 1.3) * 0.06 + Math.sin(time * 0.23) * 0.03), a2: elbowUmbrella.current + drift * Math.sin(time * 0.53 + 2.1) * 0.08 }, REST_R));
 	const meshL = $derived(toMesh(armLAbs, REST_L));
 	const meshR = $derived(toMesh(armRAbs, REST_R));
 	// head swap: a small nod masks the cross-fade

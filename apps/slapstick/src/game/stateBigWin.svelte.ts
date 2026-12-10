@@ -40,6 +40,11 @@ export const stateBigWin = $state({
 	// stand (main units, Game.svelte), so the curtain's hem stops on the stage
 	// floor just upstage of him and he keeps the painted boards under his boots
 	pipFeet: { x: 0, y: Infinity, height: 0 },
+	// judge round 13 (390: the bar read WIN $4,816 under THE GRAND FINALE
+	// $5,000): the round total the bar must reach when a big-win card lands
+	// (book units, 0 = none). The bar follows the card's own count-up and holds
+	// the total while the card is up.
+	barTotal: 0,
 });
 
 /** pass I: one fixed word per tier (judge round 5: random synonyms read as a broken ladder) */

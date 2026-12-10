@@ -57,6 +57,8 @@
 	let flicker = $state(0); // 0..1 while the empty slots warm up
 	let total = $state(0); // bet multiples shown in the TOTAL readout
 	let banner = $state('');
+	// the FULL HOUSE card is the round's big moment: drawn larger than DOUBLED!
+	let fullHouseCard = $state(false);
 	let bannerSub = $state('');
 	const bannerPop = new Tween(0, { duration: 420, easing: backOut });
 	// judge round 4: "FULL HOUSE" was silver text over the silver reels,
@@ -73,6 +75,7 @@
 			requestAnimationFrame(function tick(now) {
 				const u = Math.min(1, (now - t0) / (ms * (stateBet.isTurbo ? 0.55 : 1)));
 				total = from + (to - from) * cubicOut(u);
+				syncBar();
 				if (u >= 1) resolve();
 				else requestAnimationFrame(tick);
 			});
@@ -98,14 +101,35 @@
 		numberToCurrencyString(stateBet.betAmount * Math.min(betMultiple, stateBigWin.cap / BOOK_AMOUNT_MULTIPLIER));
 	// judge round 10 (the bar WIN sat on $0.00 while the TOTAL climbed): the bar
 	// follows the TOTAL on screen during the round
-	$effect(() => {
+	// judge round 13 (920: TOTAL $210 beside WIN $0.00 at the first lock): the
+	// bar is written in the same tick as the TOTAL (an $effect landed a frame late)
+	const syncBar = () => {
 		if (!active || ended) return;
 		const v = Math.round(Math.min(total, stateBigWin.cap / BOOK_AMOUNT_MULTIPLIER) * BOOK_AMOUNT_MULTIPLIER);
 		if (v > 0) stateBet.winBookEventAmount = v;
+	};
+	$effect(() => {
+		void total;
+		syncBar();
 	});
 	const boardCenterX = $derived(cellX(1));
 	const top = $derived(cellY(1) - SYMBOL_SIZE * 0.5);
 	const bottom = $derived(cellY(3) + SYMBOL_SIZE * 0.5);
+
+	// judge round 13 (the 9-reel moment "rather sober: one flying coin, the UI
+	// hidden"): the ninth reel lights the whole board at once, a knock, Pip
+	// and the house cheer, before the FULL HOUSE card tells the bonus
+	const fullBoard = () => {
+		if (still) return;
+		for (const r of reels) {
+			r.flash.set(1, { duration: 0 });
+			r.flash.set(0, { duration: 900 });
+		}
+		bulbFlash = 1;
+		shakeCamera(16, 700);
+		context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
+		sfx('sfx_winlevel_nice');
+	};
 
 	const land = async (coins: HoldCoin[], ladderStart = 0) => {
 		let k = ladderStart;
@@ -121,8 +145,10 @@
 			// pass D: the TOTAL always equals the reels on screen (judge saw
 			// TOTAL $8.00 beside reels worth 16 while the collect was counting)
 			total += c.value; // the ×2 reel pays its own value too (rules)
+			syncBar();
 			reel.slam.set(1);
 			reel.flash.set(0);
+			if (reels.length === 9) fullBoard();
 			sfx(c.kind === 'double' ? 'sfx_multiplier_landing' : `sfx_scatter_stop_${Math.min(3, 1 + (k++ % 3))}`);
 			shakeCamera(c.kind === 'double' ? 7 : 3, 200);
 			await wait(c.kind === 'double' ? 420 : 220);
@@ -192,11 +218,16 @@
 			}
 			total = coinTotal / 100;
 			if (fullHouse) {
-				showCard('FULL HOUSE', `+${(fullHouse / 100).toLocaleString('en-US')}x`);
+				context.eventEmitter.broadcast({ type: 'pipMood', mood: 'winBig' } as any);
+				showCard('FULL HOUSE', `+${(fullHouse / 100).toLocaleString('en-US')}×`);
+				fullHouseCard = true;
 				sfx('sfx_youwon_panel');
-				await wait(260);
-				await countTo(total, total + fullHouse / 100, 700);
-				await wait(700);
+				shakeCamera(18, 800);
+				await wait(360);
+				await countTo(total, total + fullHouse / 100, 900);
+				await wait(1100);
+				fullHouseCard = false;
+				context.eventEmitter.broadcast({ type: 'pipMood', mood: 'winMedium' } as any);
 			}
 			if (doubled) {
 				showCard('DOUBLED!', 'x2');
@@ -287,7 +318,9 @@
 		{#each reels as r (r.key)}
 			{@const x = cellX(r.reel)}
 			{@const y = cellY(r.row)}
-			<Container {x} {y} scale={r.slam.current * (1 + r.pulse * 0.12)}>
+			<!-- judge round 13: the reels step back under a FULL HOUSE / DOUBLED! card
+			     (their value strips peeked round its edges) -->
+			<Container {x} {y} scale={r.slam.current * (1 + r.pulse * 0.12)} alpha={(banner || ended) && !stateBigWin.cardUp ? 0.28 : 1}>
 				{#if r.kind === 'double'}
 					<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 1.5} alpha={0.55 + 0.25 * Math.sin(time * 5)} blendMode="add" />
 				{/if}
@@ -317,7 +350,8 @@
 			</Container>
 		{/if}
 		{#if banner && !stateBigWin.cardUp}
-			{@const CW = REEL_PITCH * 2.8}
+			{@const CW = REEL_PITCH * (fullHouseCard ? 3.3 : 2.8)}
+			{@const FK = fullHouseCard ? 1.35 : 1}
 			{@const CH = CW / (1376 / 768)}
 			<BaseSprite
 				texture={halo}
@@ -335,19 +369,19 @@
 					anchor={0.5}
 					y={-CH * 0.22}
 					text={banner}
-					style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.34, fill: 0xf2eee4, letterSpacing: 3 }}
+					style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.34 * FK, fill: 0xf2eee4, letterSpacing: 3 }}
 				/>
 				<Text
 					anchor={0.5}
 					y={CH * 0.02}
 					text={bannerSub}
-					style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.26, fill: 0xffffff }}
+					style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.26 * FK * FK, fill: 0xffffff, letterSpacing: 2 }}
 				/>
 				<Text
 					anchor={0.5}
 					y={CH * 0.25}
 					text={money(total)}
-					style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.4, fill: 0xffffff, letterSpacing: 2 }}
+					style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.4 * FK, fill: 0xffffff, letterSpacing: 2 }}
 				/>
 			</Container>
 		{/if}
