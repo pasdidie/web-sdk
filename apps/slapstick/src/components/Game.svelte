@@ -139,7 +139,10 @@
 	const camAlpha = $derived(stageAlpha(context.stateLayoutDerived.canvasSizes()));
 	const signAlpha = new Tween(1, { duration: 160 });
 	$effect(() => {
-		const up = stateBigWin.cardUp || stateBigWin.outroUp;
+		// judge round 11 (390x844 Silver Reels: the RESPINS ticket hung under the
+		// sign, its word cut): on tall screens the sign steps out during the round
+		const holdPortrait = context.stateGame.holdActive && context.stateLayoutDerived.layoutType() === 'portrait';
+		const up = stateBigWin.cardUp || stateBigWin.outroUp || holdPortrait;
 		signAlpha.set(up ? 0 : 1, { duration: up ? 120 : 260 });
 	});
 
@@ -408,7 +411,7 @@
 		<!-- above the hanging marquee sign too (his hat reaches it), not over the open menu -->
 		<!-- pass H2 (judge round 4, 920x433: his umbrella covered BALANCE): in the
 		     compact landscape layout the control columns stay above him -->
-		<Container zIndex={stateBigWin.active ? 40 : stateUi.menuOpen || context.stateGame.gameType === 'freegame' || context.stateLayoutDerived.layoutType() === 'landscape' ? 0 : 1}>
+		<Container zIndex={stateBigWin.active || stateBigWin.cardUp ? 40 : stateUi.menuOpen || context.stateGame.gameType === 'freegame' || context.stateLayoutDerived.layoutType() === 'landscape' ? 0 : 1}>
 		<MainContainer>
 			<!-- grounded on the painted stage: contact shadows behind the actors,
 			     and their tones matched to the painting (StageShadow, actorTone) -->
@@ -418,7 +421,7 @@
 			</Container>
 			<PieGag pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
 			<!-- desktop only (landscape puts buttons there); hidden during free spins, where the spin counter takes that corner -->
-			{#if context.stateLayoutDerived.layoutType() === 'desktop' && context.stateGame.gameType !== 'freegame' && !curtainState.active && !stateBigWin.active && houseCam.t <= 0}
+			{#if context.stateLayoutDerived.layoutType() === 'desktop' && context.stateGame.gameType !== 'freegame' && !curtainState.active && !stateBigWin.active && !stateBigWin.cardUp && !stateBigWin.outroUp && houseCam.t <= 0}
 				{@const board = context.stateGameDerived.boardLayout()}
 				<!-- stage right of the screen frame (its outer edge is ~1.03 board heights from the centre) -->
 				<MaxWinPlaque x={board.x + board.height * 1.03 * board.scale + 112} y={board.y - board.height * 0.15} width={190} />

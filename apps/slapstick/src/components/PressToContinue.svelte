@@ -33,7 +33,9 @@
 		const left = main.width / 2 - context.stateLayoutDerived.canvasSizes().width / 2 / main.scale;
 		const right = f.x - f.height * 0.3;
 		if (right - left < 300) return null;
-		return { x: (left + right) / 2, y: f.y - f.height * 0.62 };
+		// judge round 11 (his arm and cane crossed it): Pip keeps that arm low on
+		// tall screens (PipPuppet fitPose), the caption stays left of his body
+		return { x: left + 24, y: f.y - f.height * 0.62 };
 	});
 
 	// Theme-font caption (was the SDK's baked western-font image), gently
@@ -52,7 +54,7 @@
 {#if (props.showText ?? true) && props.at && portraitAt}
 <MainContainer>
 	<Text
-		anchor={{ x: 0.5, y: 0 }}
+		anchor={{ x: 0, y: 0 }}
 		x={portraitAt.x}
 		y={portraitAt.y}
 		alpha={pulse}

@@ -35,6 +35,8 @@
 		width?: number;
 		/** judge round 10: the bonus wide shot (no curtain wings over the house arch) */
 		wide?: boolean;
+		/** judge round 11: told every frame once the card hangs at rest, on its own clock (slow renderers) */
+		onlanded?: () => void;
 		children: Snippet;
 	};
 
@@ -54,13 +56,17 @@
 	let t = $state(prefersReducedMotion() ? 10 : 0);
 
 	onMount(() => {
-		if (prefersReducedMotion()) return;
+		if (prefersReducedMotion()) {
+			props.onlanded?.();
+			return;
+		}
 		let last = 0;
 		let frame = requestAnimationFrame(function tick(ts) {
 			// judge round 9 (slow renderers caught the card mid-drop, tilted and cut on
 			// every frame): the clock follows real time, so the card lands on schedule
 			t += last ? Math.min((ts - last) / 1000, 0.25) : 0;
 			last = ts;
+			if (t >= 0.45) props.onlanded?.();
 			frame = requestAnimationFrame(tick);
 		});
 		return () => cancelAnimationFrame(frame);
@@ -181,11 +187,15 @@
      Always mounted (pixi-svelte puts late {#if} mounts on top of siblings),
      shown only on the finale. -->
 <Container visible={!!props.finale}>
+	<!-- judge round 11: not in the bonus wide shot (the closed cloth left a black
+	     gap under the card and hid the house); the house stays, dimmed, behind it -->
+	<Container visible={!props.wide}>
 	<Container x={-cardW / 2 - bigCurtW * 0.42} y={-curtDrop * bigCurtH * 1.2} rotation={curtBreath}>
 		<Sprite anchor={{ x: 0.5, y: 0.5 }} key="curtain_main_L" width={bigCurtW} height={bigCurtH} />
 	</Container>
 	<Container x={cardW / 2 + bigCurtW * 0.42} y={-curtDrop * bigCurtH * 1.2} rotation={-curtBreath}>
 		<Sprite anchor={{ x: 0.5, y: 0.5 }} key="curtain_main_R" width={bigCurtW} height={bigCurtH} />
+	</Container>
 	</Container>
 	<!-- the spotlight on the cloth, under the card -->
 	<BaseSprite
@@ -224,9 +234,11 @@
 			{@render props.children()}
 		</Container>
 	</Container>
-	<!-- 3: the lit SLAPSTICK marquee drops above the card on its chains -->
+	<!-- 3: the lit SLAPSTICK marquee drops above the card on its chains; judge round 11
+	     (it crossed the tier word on its way down): a short drop, it stays above the title -->
 	<Container
-		y={-cardH * 0.5 - signH * 0.62 - signDrop * cardH * 1.4}
+		y={-cardH * 0.5 - signH * 0.62 - Math.max(0, signDrop) * cardH * 0.22}
+		alpha={since(3) < 0 ? 0 : Math.min(1, since(3) / 0.12)}
 		rotation={since(3) < 0 ? 0 : 0.03 * Math.exp(-since(3) * 2) * Math.sin(since(3) * 6)}
 		visible={since(3) >= 0 && !finaleOn}
 	>

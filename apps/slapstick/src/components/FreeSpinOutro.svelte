@@ -91,10 +91,13 @@
 	// pass I: a bought round that does not pay back its price is not celebrated
 	let belowCost = $state(false);
 	let feature = $state<'freeSpins' | 'silverReels'>('freeSpins');
+	// judge round 11 ("PRESS ANYWHERE" showed before the card): the caption waits for it to settle
+	let landed = $state(false);
 
 	context.eventEmitter.subscribeOnMount({
 		freeSpinOutroShow: () => {
 			exit.set(0, { duration: 0 });
+			landed = false;
 			stateBigWin.outroUp = true;
 			show = true;
 		},
@@ -158,7 +161,7 @@
 		<Confetti mode="card" emit={showering} tier={maxWin ? 4 : Math.max(0, ['big', 'superwin', 'mega', 'epic', 'max'].indexOf(winLevelData?.alias ?? ''))} />
 
 		<Container y={-exit.current * context.stateLayoutDerived.canvasSizes().height} alpha={1 - exit.current * 0.5}>
-		<FreeSpinAnimation framed fit={{ x: fit.x, y: fit.y, width: fit.width }}>
+		<FreeSpinAnimation framed fit={{ x: fit.x, y: fit.y, width: fit.width }} onlanded={() => (landed = true)}>
 			{#snippet children({ sizes })}
 				<Text
 					anchor={{ x: 0.5, y: 1 }}
@@ -180,7 +183,7 @@
 
 				<Text
 					anchor={{ x: 0.5, y: 0 }}
-					y={sizes.width * 0.14}
+					y={sizes.width * 0.122}
 					text={tierTitle ? (feature === 'silverReels' ? t('SILVER REELS TOTAL') : t('FREE SPINS TOTAL')) : t('TOTAL WIN')}
 					style={silverText(sizes.width * 0.045)}
 				/>
@@ -189,7 +192,7 @@
 		</Container>
 
 		{#if exit.current <= 0}
-		<PressToContinue at={{ x: fit.x, y: fit.captionY }} onpress={() => oncomplete()} />
+		<PressToContinue showText={landed} at={{ x: fit.x, y: fit.captionY }} onpress={() => oncomplete()} />
 		{/if}
 	{/if}
 </FadeContainer>

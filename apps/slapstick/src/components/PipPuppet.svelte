@@ -252,8 +252,19 @@
 	// open and spinning, the hat tossed sky-high (hatLift in winTier)
 	const MAX_POSE: Pose = { ...POSES.winBig, head: 'ecstatic', lean: 0.18, armCrank: 2.95, elbowCrank: 0.15, armUmbrella: -2.9, elbowUmbrella: -0.1, hatTilt: 0.4, umbrellaOpen: true };
 	let celebrateIx = 0;
+	// judge round 11 (390x844: on a big win the open umbrella and the tossed hat
+	// flew over the grid, which hangs just above his head there): on tall
+	// screens the celebrations keep the grid-side arm low, the furled umbrella
+	// planted like a cane, the far arm does the waving; the hat hops instead of flying
+	const tall = $derived(context.stateLayoutDerived.layoutType() === 'portrait');
+	const CELEBRATION_SET = new Set<Pose>([...CELEBRATIONS, MAX_POSE]);
+	const fitPose = (pose: Pose): Pose =>
+		tall && CELEBRATION_SET.has(pose)
+			? { ...pose, umbrellaOpen: false, armUmbrella: -0.45, elbowUmbrella: 0.3, armCrank: Math.max(pose.armCrank, 2.5), lean: Math.min(pose.lean, 0.06) }
+			: pose;
 	// set the spring targets of a pose without changing the mood
-	const drive = (pose: Pose) => {
+	const drive = (poseIn: Pose) => {
+		const pose = fitPose(poseIn);
 		setHead(pose.head);
 		openAmount.set(pose.umbrellaOpen ? 1 : 0, still ? { instant: true } : undefined);
 		lean.set(pose.lean);
@@ -315,14 +326,15 @@
 	};
 
 	const setMood = (next: PipMood) => {
-		const pose =
+		const pose = fitPose(
 			next === 'idle'
 				? idlePose()
 				: next === 'winBig'
 					? mood === 'winBig'
 						? CELEBRATIONS[(celebrateIx + CELEBRATIONS.length - 1) % CELEBRATIONS.length]
 						: CELEBRATIONS[celebrateIx++ % CELEBRATIONS.length]
-					: POSES[next];
+					: POSES[next],
+		);
 		if (mood === 'asleep' && next !== 'asleep') wake();
 		// pass H2 (judge round 4: never fell asleep in 36 s): his own bits of
 		// business (the bow is a winSmall) used to reset the sleep clock
@@ -386,7 +398,7 @@
 			bigTier = Math.max(bigTier, tier);
 			if (e?.alias === 'max') {
 				drive(MAX_POSE);
-				hatLift.set(190).then(() => hatLift.set(0)).catch(() => {});
+				hatLift.set(tall ? 40 : 190).then(() => hatLift.set(0)).catch(() => {});
 				hop(90);
 			}
 			cheer();
@@ -902,7 +914,7 @@
 	const tipLift = $derived(tipT > TIP_REACH && tipT < TIP_LIFT_END ? Math.sin((Math.PI * (tipT - TIP_REACH)) / (TIP_LIFT_END - TIP_REACH)) : 0);
 	// on a big win the hat hops off the head a beat after each jump and lands back
 	// epic / max: the hat is tossed high (and spins) on every hop
-	const hatHop = $derived(Math.max(0, Math.sin(time * hopRate - 0.9)) * (22 + Math.max(0, bigTier - 3) * 45) * wBig);
+	const hatHop = $derived(Math.max(0, Math.sin(time * hopRate - 0.9)) * (22 + (tall ? 0 : Math.max(0, bigTier - 3) * 45)) * wBig);
 	const hatSpin = $derived(bigTier >= 4 ? Math.max(0, Math.sin(time * hopRate - 0.9)) * 0.5 * wBig * Math.sign(Math.sin(time * hopRate * 0.5)) : 0);
 	const HAT_BASE_Y = HAT.at[1] - NECK.y;
 	const hatY = $derived(HAT_BASE_Y - hatLift.current - TIP_LIFT * tipLift - hatHop);

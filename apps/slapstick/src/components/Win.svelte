@@ -102,6 +102,9 @@
 	let bigDone = $state(false);
 	let amountShown = $state(false);
 	let landed = $state(false); // the card has settled (the caption waits for it)
+	// judge round 11 (1920 on a slow renderer: the caption showed under a card
+	// still up in the flies): the caption also waits for the card's own clock
+	let cardSettled = $state(false);
 	let variant = $state(0);
 	let finale = $state(false); // THE GRAND FINALE screen
 	let skip = () => {};
@@ -168,6 +171,7 @@
 		// amount, $0.00 at worst), and climbs once it has landed
 		amountShown = true;
 		landed = false;
+		cardSettled = false;
 		stateBigWin.active = true;
 		let skipped = false;
 		enterTier(startIdx);
@@ -287,6 +291,11 @@
 	// hangs centred on the grid, without the curtain wings (WinAnimationSprite
 	// wide), so its extents are the silver frame's and the marquee crest's
 	const WIDE_EXT = { halfW: 0.6, up: 0.52, down: 0.44 };
+	// judge round 11 (THE GRAND FINALE in the wide shot: black house, full-height
+	// cloth with a black gap under the card, the card off to the right over Pip's
+	// camera): the finale hangs centred like the other cards, over the house, its
+	// gala proscenium and the top-tier growth make it a little wider
+	const WIDE_FIN_EXT = { halfW: 0.7, up: 0.54, down: 0.46 };
 	// (only where the wide shot really plays: portrait / compact keep the stage view)
 	const wide = $derived(houseCam.t > 0.5 && houseWideAvailable());
 	const nominalW = $derived(context.stateGameDerived.boardLayout().height * 2.1);
@@ -302,13 +311,14 @@
 		const canvasL = main.width / 2 - canvasW / 2;
 		const pipR = Number.isFinite(p.y) ? p.x + p.height * 0.2 : canvasL;
 		const half = Math.max(0, board.x - Math.max(canvasL, pipR) - 6);
-		const w = Math.min(nominalW * 1.05, half / WIDE_EXT.halfW);
+		const E = finale ? WIDE_FIN_EXT : WIDE_EXT;
+		const w = Math.min(nominalW * 1.05, half / E.halfW);
 		const zh = z.bottom - z.top - 20 - 60;
-		const wFit = Math.max(80, Math.min(w, zh / (WIDE_EXT.up + WIDE_EXT.down)));
-		const top = z.top + 10 + wFit * WIDE_EXT.up;
-		const bottom = z.bottom - 10 - 60 - wFit * WIDE_EXT.down;
+		const wFit = Math.max(80, Math.min(w, zh / (E.up + E.down)));
+		const top = z.top + 10 + wFit * E.up;
+		const bottom = z.bottom - 10 - 60 - wFit * E.down;
 		const y = top > bottom ? (top + bottom) / 2 : Math.min(bottom, Math.max(top, board.y));
-		return { width: wFit, x: board.x, y, captionY: y + wFit * WIDE_EXT.down + 8 };
+		return { width: wFit, x: board.x, y, captionY: y + wFit * E.down + 8 };
 	});
 	// the title / amount block is sized for the nominal card: scale it with the card
 	const textScale = $derived(card.width / nominalW);
@@ -323,12 +333,12 @@
 		<!-- the house darkens a little more with every tier -->
 		<!-- judge round 8: in the bonus wide shot the dim is lighter and thins over
 		     the bottom third, so the house's ovation shows (not on THE GRAND FINALE) -->
-		{#if houseCam.t > 0.5 && !finale}
+		{#if wide}
 			<BaseSprite
 				texture={getHouseDimTexture()}
 				width={context.stateLayoutDerived.canvasSizes().width}
 				height={context.stateLayoutDerived.canvasSizes().height}
-				alpha={(0.35 + Math.max(0, tier) * 0.04) * (1 - exit.current)}
+				alpha={(finale ? 0.62 : 0.35 + Math.max(0, tier) * 0.04) * (1 - exit.current)}
 			/>
 		{:else}
 			<CanvasSizeRectangle backgroundColor={0x000000} backgroundAlpha={(finale ? 0.86 : 0.45 + Math.max(0, tier) * 0.07) * (1 - exit.current)} />
@@ -339,11 +349,11 @@
 
 		<MainContainer>
 			<Container x={card.x} y={card.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} alpha={1 - exit.current * 0.5}>
-				<WinAnimation animationMap={winLevelData.animation} {tier} {wide} finale={finale && tier >= TIERS.length - 1} width={card.width}>
+				<WinAnimation animationMap={winLevelData.animation} {tier} {wide} finale={finale && tier >= TIERS.length - 1} width={card.width} onlanded={() => { if (landed && !cardSettled) cardSettled = true; }}>
 					<Container scale={textScale}>
 					{#key tier}
 						{#if tierData}
-							<PopIn y={-SYMBOL_SIZE * 0.92}>
+							<PopIn y={-SYMBOL_SIZE * 0.92} fade={false} amp={0.28}>
 								<ResponsiveText
 									anchor={0.5}
 									maxWidth={cardInnerW * (finale ? 0.9 : 1)}
@@ -383,7 +393,7 @@
 		{#if exit.current <= 0}
 			<!-- judge round 9: the caption waits for the card to land (the bar is still
 			     stepping aside during the first 0.4 s, it faded in over it) -->
-			<PressToContinue showText={landed} at={{ x: card.x, y: card.captionY }} onpress={() => (bigDone ? close() : skip())} />
+			<PressToContinue showText={landed && cardSettled} at={{ x: card.x, y: card.captionY }} onpress={() => (bigDone ? close() : skip())} />
 		{/if}
 		{#if flash.current > 0.01}
 			<CanvasSizeRectangle backgroundColor={0xfffaf0} backgroundAlpha={flash.current} />

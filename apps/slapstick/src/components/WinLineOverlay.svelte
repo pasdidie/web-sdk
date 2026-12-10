@@ -55,7 +55,11 @@
 			shownAt = performance.now();
 		}
 	});
-	const elapsed = $derived(reduced ? 1e6 : now - shownAt);
+	// judge round 11 (1920: one frame where a huge white blow-up covered the stage,
+	// and a giant line badge): `now` is the last frame's time, `shownAt` a later
+	// clock reading, so the first frame after a new line ran at a NEGATIVE age on a
+	// slow renderer and backOut() of it scaled the badge's bulb ring by hundreds
+	const elapsed = $derived(reduced ? 1e6 : Math.max(0, now - shownAt));
 	const ease = (u: number) => 1 - (1 - u) ** 3;
 	const reached = $derived(line ? line.total * ease(Math.min(1, elapsed / DRAW_MS)) : 0);
 	// time (ms after the line appeared) when the light reached distance d
@@ -71,7 +75,12 @@
 	const count = new Tween(0, { duration: 450, easing: cubicOut });
 	$effect(() => {
 		const amount = data?.amount ?? 0;
-		if (endAge >= 0) count.set(amount, { duration: reduced ? 0 : 280 });
+		// judge round 11 (the plaque popped in on "$0.00"): it opens on a share of
+		// the line's amount and climbs from there
+		if (endAge >= 0) {
+			if (count.target < amount * 0.4) count.set(amount * 0.4, { duration: 0 });
+			count.set(amount, { duration: reduced ? 0 : 280 });
+		}
 		else count.set(0, { duration: 0 });
 	});
 
@@ -115,7 +124,7 @@
 	$effect(() => {
 		if (banner > 0) bannerAt = performance.now();
 	});
-	const bannerAge = $derived(banner > 0 ? (reduced ? 1e6 : now - bannerAt) : -1);
+	const bannerAge = $derived(banner > 0 ? (reduced ? 1e6 : Math.max(0, now - bannerAt)) : -1);
 	const bannerX = $derived(bannerAge < 0 ? 0 : -(1 - backOut(Math.min(1, bannerAge / 320))) * REEL_PITCH * 2.4);
 	const center = cellPoint({ reel: 1, row: 2 });
 	const BANNER_W = REEL_PITCH * 2.3;

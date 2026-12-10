@@ -376,11 +376,16 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// Premiere paying $13 got the cheering Pip and the confetti)
 		const under = belowCost(bookEvents);
 		const noCheer = under;
+		// judge round 11 (THE GRAND FINALE $5,000, then a second "MAX WIN REACHED
+		// $5,000" card): the cap's own card already told the round total, the
+		// show goes straight to the curtain call
+		const capTold = stateBigWin.maxWin;
 
 		await eventEmitter.broadcastAsync({ type: 'uiHide' });
 		// the spins-left ticket must not hang over the end card
 		eventEmitter.broadcast({ type: 'freeSpinCounterHide' });
 		stateUi.freeSpinCounterShow = false;
+		if (!capTold) {
 		eventEmitter.broadcast({ type: 'freeSpinOutroShow' });
 		// below cost: a polite tip of the hat, no celebration
 		eventEmitter.broadcast({ type: 'pipMood', mood: noCheer ? 'winSmall' : winLevelData?.type === 'big' ? 'winBig' : 'winMedium' });
@@ -394,6 +399,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		});
 		winLevelSoundsStop();
 		eventEmitter.broadcast({ type: 'freeSpinOutroHide' });
+		}
+		if (capTold) stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, capped(bookEvent.amount));
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 		eventEmitter.broadcast({ type: 'freeSpinCounterHide' });
 		stateUi.freeSpinCounterShow = false;
@@ -483,6 +490,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		if (isBig) eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 	},
 	finalWin: async (bookEvent: BookEventOfType<'finalWin'>) => {
+		// judge round 11: a capped Silver Reels round already had THE GRAND FINALE card
+		const capTold = stateBigWin.maxWin;
 		stateBigWin.maxWin = false;
 		stateBigWin.cap = Infinity;
 		stateBigWin.roundTop = -1;
@@ -500,6 +509,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			const under = belowCost([bookEvent as BookEvent]);
 			stateBet.winBookEventAmount = amount;
 			await eventEmitter.broadcastAsync({ type: 'uiHide' });
+			if (!capTold) {
 			eventEmitter.broadcast({ type: 'freeSpinOutroShow' });
 			eventEmitter.broadcast({ type: 'pipMood', mood: under ? 'winSmall' : winLevelData?.type === 'big' ? 'winBig' : 'winMedium' });
 			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_youwon_panel' });
@@ -511,6 +521,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 				feature: 'silverReels',
 			});
 			eventEmitter.broadcast({ type: 'freeSpinOutroHide' });
+			}
 			eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 			stateGame.holdActive = false;
 			await houseCamTo(0, CAM_OUT_MS);

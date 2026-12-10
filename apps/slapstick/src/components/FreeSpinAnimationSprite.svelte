@@ -20,6 +20,8 @@
 		fit?: { x: number; y: number; width: number };
 		/** judge round 10: one card family, the end card wears the big-win card's silver frame */
 		framed?: boolean;
+		/** judge round 11: called once the card has settled (the caption waits for it) */
+		onlanded?: () => void;
 	};
 
 	const props: Props = $props();
@@ -48,7 +50,12 @@
 	let drop = $state(still ? 0 : -1); // 0 = rest, -1 = one panel height above the top
 	let swing = $state(still ? 0 : 0.18);
 	onMount(() => {
-		if (still) return;
+		if (still) {
+			props.onlanded?.();
+			return;
+		}
+		let landedSent = false;
+		const t0 = performance.now();
 		let vel = 0;
 		let rv = 0;
 		let last = performance.now();
@@ -68,10 +75,19 @@
 				rv += (-55 * swing - 2.4 * rv - acc * 0.004) * dt;
 				swing += rv * dt;
 			}
+			// settled enough to read: within 2 % of rest and slow (or 1.2 s at most)
+			if (!landedSent && ((Math.abs(drop) < 0.02 && Math.abs(vel) < 0.15) || now - t0 > 1200)) {
+				landedSent = true;
+				props.onlanded?.();
+			}
 			if (Math.abs(drop) + Math.abs(vel) + Math.abs(swing) + Math.abs(rv) > 0.0005) raf = requestAnimationFrame(tick);
 			else {
 				drop = 0;
 				swing = 0;
+				if (!landedSent) {
+					landedSent = true;
+					props.onlanded?.();
+				}
 			}
 		});
 		return () => cancelAnimationFrame(raf);

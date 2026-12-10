@@ -10,7 +10,16 @@
 
 	import { prefersReducedMotion } from '../game/animationConfig';
 
-	type Props = { x?: number; y?: number; delayMs?: number; children: Snippet };
+	type Props = {
+		x?: number;
+		y?: number;
+		delayMs?: number;
+		/** false: visible from the first frame (judge round 11: a card title must never lag its amount) */
+		fade?: boolean;
+		/** scale undershoot at the start (0.6 = from 0.4) */
+		amp?: number;
+		children: Snippet;
+	};
 	const props: Props = $props();
 
 	let t = $state(prefersReducedMotion() ? 10 : -(props.delayMs ?? 0) / 1000);
@@ -27,10 +36,10 @@
 	});
 
 	const tt = $derived(Math.max(0, t));
-	const scale = $derived(1 - 0.6 * Math.exp(-tt * 8) * Math.cos(tt * 15));
+	const scale = $derived(1 - (props.amp ?? 0.6) * Math.exp(-tt * 8) * Math.cos(tt * 15));
 	const rotation = $derived(-0.08 * Math.exp(-tt * 6) * Math.cos(tt * 11));
 </script>
 
-<Container x={props.x} y={props.y} {scale} {rotation} alpha={Math.max(0, Math.min(1, t * 8))}>
+<Container x={props.x} y={props.y} {scale} {rotation} alpha={props.fade === false ? 1 : Math.max(0, Math.min(1, t * 8))}>
 	{@render props.children()}
 </Container>
