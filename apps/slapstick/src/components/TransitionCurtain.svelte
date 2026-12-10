@@ -41,6 +41,8 @@
 	import { getContext } from '../game/context';
 	import { silverText } from '../game/textStyles';
 	import { prefersReducedMotion } from '../game/animationConfig';
+	import { stateBigWin } from '../game/stateBigWin.svelte';
+	import { FRAME_GEOM } from '../game/stateGame.svelte';
 
 	// Always mounted (pixi-svelte appends late mounts ON TOP of their
 	// siblings: mounted on demand, the cloth covered Pip). A new `call`
@@ -103,9 +105,34 @@
 		rodDur = ms;
 	};
 
+	// judge round 9 (Pip floated in front of the closed curtain with no floor):
+	// the cloth's hem stops on the stage floor just upstage of his boots, so the
+	// painted boards (and the footlights / house below) stay under him. The
+	// opening curtain over the loading screen still covers everything.
+	// the hem is measured when the curtain starts to close and kept until it is
+	// open again (the scene behind changes while it is shut)
+	let hemFrozen = -1;
+	const measureHem = () => {
+		const H = canvas.height;
+		const feet = stateBigWin.pipFeet;
+		if (props.onTop || !(feet.height > 0) || !Number.isFinite(feet.y)) return H;
+		const main = context.stateLayoutDerived.mainLayout();
+		const toCanvas = (y: number) => (y - main.height / 2) * main.scale + H / 2;
+		// the proscenium line: the foot of the machine's frame, or just upstage
+		// of Pip's boots when he stands further back (landscape)
+		const board = context.stateGameDerived.boardLayout();
+		const frameFoot = toCanvas(board.y + (FRAME_GEOM.visibleH / 2) * board.scale * 0.96);
+		const boots = toCanvas(feet.y) - feet.height * main.scale * 0.035;
+		// tall screens: Pip stands far downstage, the cloth stops at the frame's
+		// foot; elsewhere he stands at the frame's foot, the hem stops at his boots
+		const hem = boots - frameFoot > H * 0.12 ? frameFoot + H * 0.01 : boots;
+		return Math.max(H * 0.38, Math.min(H, hem));
+	};
+	const hemY = () => (hemFrozen > 0 ? hemFrozen : measureHem());
+
 	const layout = () => {
 		const W = canvas.width;
-		const H = canvas.height;
+		const H = hemY();
 		const halfW = W / 2 + 8; // overlap at the seam
 		for (const half of halves) {
 			const tex = app.stateApp.loadedAssets?.[`curtain_main_${half.side}`] as PIXI.Texture | undefined;
@@ -198,10 +225,14 @@
 		flashLayer.width = W;
 		flashLayer.height = H;
 		card.x = W / 2;
-		card.y = H * 0.42 + cardY * H * 0.5;
+		// judge round 9 (portrait: the card covered Pip's head, then its subtitle
+		// slid up under the clock as it was hauled away): higher on tall screens,
+		// and it fades while it travels on its ropes above the rest position
+		card.y = H * (W < H ? 0.29 : 0.42) + cardY * H * 0.5;
 		card.rotation = cardRot;
-		card.alpha = cardAlpha;
-		card.visible = cardAlpha > 0;
+		const ropeFade = cardY < -0.15 ? Math.max(0, 1 - (-0.15 - cardY) / 0.45) : 1;
+		card.alpha = cardAlpha * ropeFade;
+		card.visible = card.alpha > 0.01;
 		cardInner.y = ch * 0.1; // pivot near the top: it swings from its ropes
 		const digit = /^[0-9]$/.test(line1);
 		const big = digit ? ch * 0.56 : ch * (line1.length > 10 ? 0.135 : 0.19);
@@ -333,6 +364,7 @@
 		context.eventEmitter.broadcast({ type: 'pipRope' } as any);
 		sfx('sfx_slide_down');
 		curtainState.active = true;
+		hemFrozen = measureHem();
 		moveRod(1, still ? 1 : 700);
 		await wait(still ? 0 : 720);
 		context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
@@ -374,6 +406,7 @@
 		await wait(still ? 0 : 880);
 		cardAlpha = 0;
 		curtainState.active = false;
+		hemFrozen = -1;
 		props.onfinish();
 	};
 	$effect(() => {

@@ -5,7 +5,7 @@
 		| { type: 'holdShow'; coins: HoldCoin[]; respins: number; onRevealed?: () => Promise<void> }
 		| { type: 'holdRespin'; newCoins: HoldCoin[]; respinsLeft: number }
 		| { type: 'holdCollect'; coinTotal: number; fullHouse: number; doubled: boolean; amount: number }
-		| { type: 'holdHide' };
+		| { type: 'holdHide'; instant?: boolean };
 </script>
 
 <script lang="ts">
@@ -49,6 +49,7 @@
 
 	type Reel = HoldCoin & { key: string; slam: Tween<number>; flash: Tween<number>; pulse: number };
 	let active = $state(false);
+	let ended = $state(false);
 	const show = new Tween(0, { duration: 320, easing: cubicOut });
 	let reels = $state<Reel[]>([]);
 	let respins = $state(3);
@@ -126,6 +127,7 @@
 			reels = [];
 			total = 0;
 			banner = '';
+			ended = false;
 			respins = n;
 			active = true;
 			// staged entry (anim pass B): the main curtain closes behind Pip,
@@ -199,10 +201,18 @@
 			total = amount / 100;
 			await wait(400);
 		},
-		holdHide: async () => {
+		// judge round 9: the round's end card takes over; the tickets and the
+		// FULL HOUSE card step out for good (they showed round the end card)
+		freeSpinOutroShow: () => {
+			if (!active) return;
+			ended = true;
+			banner = '';
+			bannerSub = '';
+		},
+		holdHide: async ({ instant }) => {
 			if (!active) return;
 			context.eventEmitter.broadcast({ type: 'boardFrameGlowHide' } as any);
-			await show.set(0, { duration: still ? 0 : 320 });
+			await show.set(0, { duration: still || instant ? 0 : 320 });
 			active = false;
 			reels = [];
 			banner = '';
@@ -287,19 +297,19 @@
 		<!-- judge round 8 ("RESPINS" and "TOTAL" unreadable at 920x520): both on
 		     the painted ticket of the free spins counter, hung over the frame's top
 		     moulding (respins left) and under its bottom one (the total) -->
-		<Container x={boardCenterX} y={frameTopY - TKH * 0.06} scale={1 + bulbFlash * 0.12} visible={!stateBigWin.cardUp}>
+		<Container x={boardCenterX} y={frameTopY - TKH * 0.06} scale={1 + bulbFlash * 0.12} visible={!stateBigWin.cardUp && !ended}>
 			<Sprite key="ui5_ticket" anchor={0.5} width={TKW} height={TKH} />
 			<Text anchor={0.5} y={-TKH * 0.18} text="RESPINS" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
 			<Text anchor={0.5} y={TKH * 0.15} text={`${respins}`} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
 		</Container>
-		{#if total > 0}
-			<Container x={boardCenterX} y={frameBottomY + TKH * 0.12}>
+		{#if total > 0 && !ended}
+			<Container x={boardCenterX} y={frameBottomY + TKH * 0.12} visible={!stateBigWin.cardUp}>
 				<Sprite key="ui5_ticket" anchor={0.5} width={TKW} height={TKH} />
 				<Text anchor={0.5} y={-TKH * 0.18} text="TOTAL" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
 				<Text anchor={0.5} y={TKH * 0.15} text={money(total)} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
 			</Container>
 		{/if}
-		{#if banner}
+		{#if banner && !stateBigWin.cardUp}
 			{@const CW = REEL_PITCH * 2.8}
 			{@const CH = CW / (1376 / 768)}
 			<BaseSprite

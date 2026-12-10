@@ -19,7 +19,7 @@
 		if (prefersReducedMotion()) return;
 		let last = 0;
 		let frame = requestAnimationFrame(function tick(ts) {
-			t += last ? Math.min((ts - last) / 1000, 0.05) : 0;
+			t += last ? Math.min((ts - last) / 1000, 0.25) : 0;
 			last = ts;
 			if (t < 1.5) frame = requestAnimationFrame(tick);
 		});

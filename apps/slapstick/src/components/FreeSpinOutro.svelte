@@ -4,7 +4,14 @@
 	export type EmitterEventFreeSpinOutro =
 		| { type: 'freeSpinOutroShow' }
 		| { type: 'freeSpinOutroHide' }
-		| { type: 'freeSpinOutroCountUp'; amount: number; winLevelData: WinLevelData; belowCost?: boolean };
+		| {
+				type: 'freeSpinOutroCountUp';
+				amount: number;
+				winLevelData: WinLevelData;
+				belowCost?: boolean;
+				/** judge round 9: the same end card closes a Silver Reels round */
+				feature?: 'freeSpins' | 'silverReels';
+		  };
 </script>
 
 <script lang="ts">
@@ -69,6 +76,7 @@
 	const exit = new Tween(0, { duration: 200 });
 	// pass I: a bought round that does not pay back its price is not celebrated
 	let belowCost = $state(false);
+	let feature = $state<'freeSpins' | 'silverReels'>('freeSpins');
 
 	context.eventEmitter.subscribeOnMount({
 		freeSpinOutroShow: () => {
@@ -88,6 +96,7 @@
 			winLevelData = emitterEvent.winLevelData;
 			maxWin = stateBigWin.maxWin;
 			belowCost = !!(emitterEvent as any).belowCost;
+			feature = emitterEvent.feature ?? 'freeSpins';
 			tierTitle = '';
 			const alias = emitterEvent.winLevelData?.alias as string;
 			if (!maxWin && emitterEvent.winLevelData?.type === 'big' && TIER_MUSIC[alias] && !belowCost) {
@@ -107,7 +116,9 @@
 				context.eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_winlevel_max' } as any);
 				shakeCamera(18, 700);
 			}
-			showering = true;
+			// judge round 9 (a $145 Premiere paying $13 got confetti and a cheering
+			// Pip): a round below its price ends politely, no shower
+			showering = !belowCost;
 			const stopShower = setTimeout(() => (showering = false), 1600);
 			await waitForResolve((resolve) => (oncomplete = resolve));
 			clearTimeout(stopShower);
@@ -138,7 +149,7 @@
 				<Text
 					anchor={{ x: 0.5, y: 1 }}
 					y={-sizes.width * 0.095}
-					text={maxWin ? t('MAX WIN REACHED') : tierTitle ? t(tierTitle) : t('FREE SPINS COMPLETE')}
+					text={maxWin ? t('MAX WIN REACHED') : tierTitle ? t(tierTitle) : feature === 'silverReels' ? t('SILVER REELS COMPLETE') : t('FREE SPINS COMPLETE')}
 					style={tierTitle
 						? { fontFamily: 'Limelight, serif', fontSize: sizes.width * 0.07, fill: 0xf2eee4, letterSpacing: 4 }
 						: silverText(sizes.width * (maxWin ? 0.05 : 0.043))}
@@ -156,7 +167,7 @@
 				<Text
 					anchor={{ x: 0.5, y: 0 }}
 					y={sizes.width * 0.14}
-					text={tierTitle ? t('FREE SPINS TOTAL') : t('TOTAL WIN')}
+					text={tierTitle ? (feature === 'silverReels' ? t('SILVER REELS TOTAL') : t('FREE SPINS TOTAL')) : t('TOTAL WIN')}
 					style={silverText(sizes.width * 0.045)}
 				/>
 			{/snippet}

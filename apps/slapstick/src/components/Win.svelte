@@ -13,6 +13,8 @@
 				repeat?: boolean;
 				/** title / Pip pose variant for this card (stateBigWin.variant) */
 				variant?: number;
+				/** judge round 9: a bought round below its price (no confetti) */
+				quiet?: boolean;
 		  }
 		/** big wins: fired each time the count-up climbs into a new tier (0 = big ... 4 = max), with the card's variant */
 		| { type: 'winTier'; alias: WinLevelAlias; tier: number; variant?: number };
@@ -288,6 +290,7 @@
 	// the card's inner width in that block's units (title and amount stay inside)
 	const cardInnerW = $derived(nominalW * 0.62);
 	const tierData = $derived(tier >= 0 ? TIERS[tier] : undefined);
+	if (import.meta.env.DEV) $effect(() => void ((globalThis as any).__card = { ...card, nominalW, canvasW: context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale, board: context.stateGameDerived.boardLayout() }));
 </script>
 
 <FadeContainer {show} duration={180}>
@@ -353,7 +356,9 @@
 		</MainContainer>
 
 		{#if exit.current <= 0}
-			<PressToContinue showText={true} at={{ x: card.x, y: card.captionY }} onpress={() => (bigDone ? close() : skip())} />
+			<!-- judge round 9: the caption waits for the card to land (the bar is still
+			     stepping aside during the first 0.4 s, it faded in over it) -->
+			<PressToContinue showText={amountShown} at={{ x: card.x, y: card.captionY }} onpress={() => (bigDone ? close() : skip())} />
 		{/if}
 		{#if flash.current > 0.01}
 			<CanvasSizeRectangle backgroundColor={0xfffaf0} backgroundAlpha={flash.current} />

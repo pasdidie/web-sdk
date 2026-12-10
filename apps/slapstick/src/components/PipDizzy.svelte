@@ -18,7 +18,7 @@
 	import { prefersReducedMotion } from '../game/animationConfig';
 	import LAYOUT from '../game/audience.json';
 
-	type Props = { pipX: number; pipY: number; pipHeight: number };
+	type Props = { pipX: number; pipY: number; pipHeight: number; avoid?: { left: number; right: number; bottom: number } | null };
 	const props: Props = $props();
 	const context = getContext();
 
@@ -58,9 +58,16 @@
 		const inU = Math.min(1, t / 0.28);
 		const outU = Math.max(0, (t - (DURATION - 0.35)) / 0.35);
 		const scale = easeOutBack(inU) * (1 - outU * 0.35);
+		// judge round 9 (the pale cloud ate the K of the hanging SLAPSTICK sign):
+		// it never rises into the sign, it settles lower round the hat crown
+		const cx = props.pipX + props.pipHeight * 0.12;
+		let cy = props.pipY - props.pipHeight * 1.06;
+		const a = props.avoid;
+		const halfH = (w * ratio) / 2;
+		if (a && cx + w * 0.62 > a.left && cx - w * 0.62 < a.right) cy = Math.max(cy, a.bottom + halfH + 6);
 		return {
-			x: props.pipX + props.pipHeight * 0.12 + Math.sin(t * 4.2) * w * 0.05,
-			y: props.pipY - props.pipHeight * 1.06 + Math.sin(t * 7) * w * 0.03,
+			x: cx + Math.sin(t * 4.2) * w * 0.05,
+			y: cy + Math.sin(t * 7) * w * 0.03,
 			rotation: Math.sin(t * 6.3) * 0.11,
 			scale,
 			alpha: (1 - outU) * Math.min(1, t / 0.1),
@@ -72,6 +79,7 @@
 	<Sprite
 		key="fx_dizzy_cloud"
 		anchor={0.5}
+		tint={0x858077}
 		x={look.x}
 		y={look.y}
 		rotation={look.rotation}

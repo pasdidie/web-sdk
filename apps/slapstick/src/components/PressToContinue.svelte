@@ -9,6 +9,7 @@
 	import { silverText } from '../game/textStyles';
 
 	import { getContext } from '../game/context';
+	import { stateBigWin } from '../game/stateBigWin.svelte';
 
 	type Props = {
 		onpress: () => void;
@@ -20,6 +21,20 @@
 
 	const props: Props = $props();
 	const context = getContext();
+
+	// judge round 9 (390x844: the caption ran edge to edge across the grid):
+	// on tall screens it is folded on two lines and hangs on the free stage
+	// floor beside Pip (stateBigWin.pipFeet), off the reels
+	const portraitAt = $derived.by(() => {
+		if (context.stateLayoutDerived.layoutType() !== 'portrait') return null;
+		const f = stateBigWin.pipFeet;
+		if (!(f.height > 0) || !Number.isFinite(f.y)) return null;
+		const main = context.stateLayoutDerived.mainLayout();
+		const left = main.width / 2 - context.stateLayoutDerived.canvasSizes().width / 2 / main.scale;
+		const right = f.x - f.height * 0.3;
+		if (right - left < 300) return null;
+		return { x: (left + right) / 2, y: f.y - f.height * 0.62 };
+	});
 
 	// Theme-font caption (was the SDK's baked western-font image), gently
 	// breathing like a lamp so the prompt reads as alive.
@@ -34,7 +49,18 @@
 	});
 </script>
 
-{#if (props.showText ?? true) && props.at}
+{#if (props.showText ?? true) && props.at && portraitAt}
+<MainContainer>
+	<Text
+		anchor={{ x: 0.5, y: 0 }}
+		x={portraitAt.x}
+		y={portraitAt.y}
+		alpha={pulse}
+		text={`${stateI18nDerived.translate('PRESS ANYWHERE')}\n${stateI18nDerived.translate('TO CONTINUE')}`}
+		style={silverText(40, { align: 'center', lineHeight: 50, stroke: { color: 0x000000, width: 7, join: 'round' }, dropShadow: { color: 0x000000, alpha: 0.95, blur: 10, distance: 0, angle: 0 } })}
+	/>
+</MainContainer>
+{:else if (props.showText ?? true) && props.at}
 <!-- pass I (judge round 5: the caption sat on the card's moulding): under the card -->
 <MainContainer>
 	<Text

@@ -36,6 +36,10 @@ export const stateBigWin = $state({
 	// Pip's placement): right of Pip and his camera in landscape, above Pip in
 	// portrait, inside the visible canvas.
 	zone: { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity },
+	// judge round 9 (Pip floated in front of the closed curtain): where his feet
+	// stand (main units, Game.svelte), so the curtain's hem stops on the stage
+	// floor just upstage of him and he keeps the painted boards under his boots
+	pipFeet: { x: 0, y: Infinity, height: 0 },
 });
 
 /** pass I: one fixed word per tier (judge round 5: random synonyms read as a broken ladder) */

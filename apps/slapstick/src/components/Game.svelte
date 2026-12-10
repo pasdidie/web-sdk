@@ -7,7 +7,7 @@
 	import { EnableHotkey } from 'components-shared';
 	import { MainContainer } from 'components-layout';
 	import { App, Container } from 'pixi-svelte';
-	import { stateModal, stateUi } from 'state-shared';
+	import { stateModal, stateUi, stateBet } from 'state-shared';
 
 	import LayoutDesktopSlapstick from './ui/LayoutDesktopSlapstick.svelte';
 	import LayoutPortraitSlapstick from './ui/LayoutPortraitSlapstick.svelte';
@@ -15,6 +15,7 @@
 	import LayoutTabletSlapstick from './ui/LayoutTabletSlapstick.svelte';
 	import { STAGES, PORTRAIT_BASE, PIP_CAMERA, HOUSE_PIP, artToMain, stageAlpha, houseShot, housePoint } from '../game/stage';
 	import { houseCam } from '../game/houseCam.svelte';
+	import { winLevelMap } from '../game/winLevelMap';
 	import HouseWide from './HouseWide.svelte';
 	import { stateBigWin } from '../game/stateBigWin.svelte';
 	import StageShadow from './StageShadow.svelte';
@@ -46,6 +47,7 @@
 	import PipPuppet from './PipPuppet.svelte';
 	import MaxWinPlaque from './MaxWinPlaque.svelte';
 	import MarqueeLogo from './MarqueeLogo.svelte';
+	import MARQUEE from '../game/marquee.json';
 	import ProjectorBeam from './ProjectorBeam.svelte';
 	import GameClock from './GameClock.svelte';
 	import MarqueeButtonArt from './ui/MarqueeButtonArt.svelte';
@@ -60,6 +62,8 @@
 	import { Filter } from 'pixi.js';
 
 	const context = getContext();
+	// dev only: headless capture scripts drive the game through this handle
+	if (import.meta.env.DEV) (globalThis as any).__TMP = { ctx: context, houseCam, stateBigWin, stateBet, winLevelMap };
 
 	// Pixi renders filters at resolution 1 by default: on a retina canvas every
 	// glowing symbol went soft/blurry. Follow the render target instead.
@@ -266,6 +270,7 @@
 		const bottom = main.height / 2 + canvas.height / 2 / main.scale;
 		const p = pipPlacement;
 		const u = p.height / 1000;
+		stateBigWin.pipFeet = { x: p.x, y: p.y, height: p.height };
 		if (context.stateLayoutDerived.layoutType() === 'portrait') {
 			// his raised umbrella in the cheers reaches ~1.35 of his height
 			stateBigWin.zone = { left, right, top, bottom: p.y - p.height * 1.35 };
@@ -440,7 +445,18 @@
 		     stands under it, the cloud was hidden behind it) -->
 		<MainContainer>
 			<Container filters={[actorTone]}>
-				<PipDizzy pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
+				<PipDizzy
+					pipX={pipPlacement.x}
+					pipY={pipPlacement.y}
+					pipHeight={pipPlacement.height}
+					avoid={topDecor.marquee
+						? {
+								left: topDecor.marquee.x - topDecor.marquee.width / 2,
+								right: topDecor.marquee.x + topDecor.marquee.width / 2,
+								bottom: topDecor.marquee.y + topDecor.marquee.width * (MARQUEE.size[1] / MARQUEE.size[0]),
+							}
+						: null}
+				/>
 			</Container>
 		</MainContainer>
 

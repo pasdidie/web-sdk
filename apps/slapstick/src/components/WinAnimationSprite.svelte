@@ -55,7 +55,9 @@
 		if (prefersReducedMotion()) return;
 		let last = 0;
 		let frame = requestAnimationFrame(function tick(ts) {
-			t += last ? Math.min((ts - last) / 1000, 0.05) : 0;
+			// judge round 9 (slow renderers caught the card mid-drop, tilted and cut on
+			// every frame): the clock follows real time, so the card lands on schedule
+			t += last ? Math.min((ts - last) / 1000, 0.25) : 0;
 			last = ts;
 			frame = requestAnimationFrame(tick);
 		});
@@ -63,10 +65,10 @@
 	});
 
 	// Drop: falls from 1.6 card heights above with a damped bounce at the end of its wires.
-	const drop = $derived(t < 0 ? 1 : Math.exp(-t * 7) * Math.cos(t * 14));
+	const drop = $derived(t < 0 ? 1 : Math.exp(-t * 9) * Math.cos(t * 14));
 	const dropY = $derived(-bannerHeight * 1.6 * Math.max(-0.12, drop));
 	// Swing: kicked by the stop, damped, then a slow residual sway.
-	const swing = $derived(0.16 * Math.exp(-t * 2.6) * Math.sin(t * 7.5) + 0.012 * Math.sin(t * 1.7));
+	const swing = $derived(0.07 * Math.exp(-t * 4) * Math.sin(t * 7.5) + 0.006 * Math.sin(t * 1.7));
 	// A short jolt in scale when the wires go taut.
 	const taut = $derived(1 + 0.05 * Math.exp(-t * 10) * Math.sin(t * 30));
 
@@ -82,7 +84,7 @@
 	});
 	const ft = $derived(tierAt < 0 ? 10 : t - tierAt);
 	const turn = $derived(ft >= 0.3 ? 1 : 0.12 + 0.88 * Math.abs(Math.cos((ft / 0.3) * Math.PI)));
-	const kick = $derived(ft > 3 ? 0 : 0.09 * Math.exp(-ft * 3.2) * Math.sin(ft * 9));
+	const kick = $derived(ft > 3 ? 0 : 0.05 * Math.exp(-ft * 4.5) * Math.sin(ft * 9));
 	const jolt = $derived(ft > 1 ? 0 : 0.07 * Math.exp(-ft * 9) * Math.sin(ft * 28));
 	const grow = new Tween(1, { duration: 420, easing: backOut });
 	$effect(() => {

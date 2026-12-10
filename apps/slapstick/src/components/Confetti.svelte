@@ -81,6 +81,7 @@
 	if (props.mode === 'stage') {
 		context.eventEmitter.subscribeOnMount({
 			winUpdate: (e) => {
+				if ((e as any).quiet) return;
 				const type = e.winLevelData?.type;
 				if (type === 'medium') burst(22);
 				else if (type === 'small' && e.amount > 0) burst(4);

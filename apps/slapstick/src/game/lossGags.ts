@@ -19,6 +19,10 @@ import { stateBet } from 'state-shared';
 export type LossGag = 'boo' | 'dizzy' | 'shrug' | 'none';
 
 const COOLDOWN_S = 9;
+// judge round 9 (a tomato still on the glass when the next loss raised the
+// dizzy cloud: two gags on one screen): any two gags at least 6 s apart
+const GAP_S = 6;
+let lastAny = -Infinity;
 let lastBoo = -Infinity;
 let lastDizzy = -Infinity;
 let lastGag: LossGag = 'none';
@@ -30,7 +34,7 @@ export const pickLossGag = (rand: () => number = Math.random): LossGag => {
 	const turboAuto = stateBet.isTurbo && stateBet.autoSpinsCounter > 0;
 	losses += 1;
 	let gag: LossGag = 'none';
-	if (!turboAuto) {
+	if (!turboAuto && now - lastAny >= GAP_S) {
 		const booOk = lastGag !== 'boo' && now - lastBoo >= COOLDOWN_S;
 		const dizzyOk = lastGag !== 'dizzy' && now - lastDizzy >= COOLDOWN_S;
 		if (shown === 0 && losses >= 2 && booOk) gag = 'boo';
@@ -40,7 +44,10 @@ export const pickLossGag = (rand: () => number = Math.random): LossGag => {
 	}
 	if (gag === 'boo') lastBoo = now;
 	if (gag === 'dizzy') lastDizzy = now;
-	if (gag === 'boo' || gag === 'dizzy') shown += 1;
+	if (gag === 'boo' || gag === 'dizzy') {
+		shown += 1;
+		lastAny = now;
+	}
 	lastGag = gag;
 	return gag;
 };

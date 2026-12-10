@@ -372,16 +372,20 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const perSpinLevel = totalX >= 5000 ? 10 : totalX >= 100 ? 9 : totalX >= 50 ? 8 : totalX >= 30 ? 7 : totalX >= 15 ? 6 : 0;
 		const endLevel = Math.max(bookEvent.winLevel, perSpinLevel) as WinLevel;
 		const winLevelData = winLevelMap[endLevel];
-		const noCheer = winLevelData?.type === 'big' && belowCost(bookEvents);
+		// judge round 9: ANY round below its price ends politely (a $145
+		// Premiere paying $13 got the cheering Pip and the confetti)
+		const under = belowCost(bookEvents);
+		const noCheer = under;
 
 		await eventEmitter.broadcastAsync({ type: 'uiHide' });
 		// the spins-left ticket must not hang over the end card
 		eventEmitter.broadcast({ type: 'freeSpinCounterHide' });
 		stateUi.freeSpinCounterShow = false;
 		eventEmitter.broadcast({ type: 'freeSpinOutroShow' });
-		eventEmitter.broadcast({ type: 'pipMood', mood: noCheer ? 'winMedium' : 'winBig' });
+		// below cost: a polite tip of the hat, no celebration
+		eventEmitter.broadcast({ type: 'pipMood', mood: noCheer ? 'winSmall' : winLevelData?.type === 'big' ? 'winBig' : 'winMedium' });
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_youwon_panel' });
-		winLevelSoundsPlay({ winLevelData: noCheer ? PLAIN_WIN : winLevelData });
+		winLevelSoundsPlay({ winLevelData: noCheer && winLevelData?.type === 'big' ? PLAIN_WIN : winLevelData });
 		await eventEmitter.broadcastAsync({
 			type: 'freeSpinOutroCountUp',
 			amount: capped(bookEvent.amount),
@@ -429,7 +433,9 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 	setWin: async (bookEvent: BookEventOfType<'setWin'>, { bookEvents }: BookEventContext) => {
 		syncCap(bookEvents);
 		const levelData = winLevelMap[bookEvent.winLevel as WinLevel];
-		const winLevelData = levelData?.type === 'big' && belowCost(bookEvents) ? PLAIN_WIN : levelData;
+		// judge round 9: a round below its price throws no confetti either
+		const quiet = belowCost(bookEvents);
+		const winLevelData = levelData?.type === 'big' && quiet ? PLAIN_WIN : levelData;
 		// never more than this spin may add under the round cap
 		const amount = Math.max(0, Math.min(bookEvent.amount, capped(Infinity) - roundTotalBefore(bookEvents, (bookEvent as any).index)));
 		const isBig = winLevelData?.type === 'big';
@@ -446,7 +452,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 
 		eventEmitter.broadcast({ type: 'winShow' });
 		if (isBig) eventEmitter.broadcast({ type: 'pipMood', mood: 'winBig' });
-		else if (winLevelData?.type === 'medium') eventEmitter.broadcast({ type: 'pipMood', mood: 'winMedium' });
+		else if (winLevelData?.type === 'medium') eventEmitter.broadcast({ type: 'pipMood', mood: quiet ? 'winSmall' : 'winMedium' });
 		winLevelSoundsPlay({ winLevelData, music: !isBig });
 		await eventEmitter.broadcastAsync({
 			type: 'winUpdate',
@@ -454,6 +460,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			winLevelData,
 			repeat,
 			variant,
+			quiet,
 		});
 		winLevelSoundsStop();
 		eventEmitter.broadcast({ type: 'winHide' });
@@ -466,10 +473,40 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		stateBigWin.variant = 0;
 		stateBigWin.from = 0;
 		if (stateGame.holdActive) {
+			// judge round 9 (Silver Reels dropped straight back to the base game,
+			// the WIN still counting): the round closes like the free spins, an
+			// end card with its TOTAL (polite below its price), then the camera
+			// pushes in and the curtain falls on THE END
+			const amount = capped(bookEvent.amount);
+			const totalX = amount / BOOK_AMOUNT_MULTIPLIER;
+			const endLevel = (totalX >= 5000 ? 10 : totalX >= 100 ? 9 : totalX >= 50 ? 8 : totalX >= 30 ? 7 : totalX >= 15 ? 6 : 5) as WinLevel;
+			const winLevelData = winLevelMap[endLevel];
+			const under = belowCost([bookEvent as BookEvent]);
+			stateBet.winBookEventAmount = amount;
+			await eventEmitter.broadcastAsync({ type: 'uiHide' });
+			eventEmitter.broadcast({ type: 'freeSpinOutroShow' });
+			eventEmitter.broadcast({ type: 'pipMood', mood: under ? 'winSmall' : winLevelData?.type === 'big' ? 'winBig' : 'winMedium' });
+			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_youwon_panel' });
+			await eventEmitter.broadcastAsync({
+				type: 'freeSpinOutroCountUp',
+				amount,
+				winLevelData,
+				belowCost: under,
+				feature: 'silverReels',
+			});
+			eventEmitter.broadcast({ type: 'freeSpinOutroHide' });
+			eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 			stateGame.holdActive = false;
-			await eventEmitter.broadcastAsync({ type: 'holdHide' });
 			await houseCamTo(0, CAM_OUT_MS);
-			eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_main' });
+			await eventEmitter.broadcastAsync({
+				type: 'transition',
+				title: 'THE END',
+				onClosed: async () => {
+					await eventEmitter.broadcastAsync({ type: 'holdHide', instant: true } as any);
+					eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_main' });
+				},
+			});
+			await eventEmitter.broadcastAsync({ type: 'uiShow' });
 		}
 		// A bought round (Matinee / Premiere) is over: go back to the base
 		// game, so the bar shows the spin amount again (not the bonus price)

@@ -46,14 +46,21 @@
 		let rv = 0;
 		let last = performance.now();
 		let raf = requestAnimationFrame(function tick(now) {
-			const dt = Math.min(0.05, (now - last) / 1000);
+			// judge round 9 (slow renderers caught the end card still dropping):
+			// real time, integrated in small sub-steps so it lands on schedule
+			const dtAll = Math.min(0.25, (now - last) / 1000);
 			last = now;
 			const k = 150;
-			const acc = k * (0 - drop) - 2 * 0.5 * Math.sqrt(k) * vel;
-			vel += acc * dt;
-			drop += vel * dt;
-			rv += (-55 * swing - 2.4 * rv - acc * 0.004) * dt;
-			swing += rv * dt;
+			const n = Math.max(1, Math.ceil(dtAll / 0.008));
+			const dt = dtAll / n;
+			let acc = 0;
+			for (let i = 0; i < n; i++) {
+				acc = k * (0 - drop) - 2 * 0.5 * Math.sqrt(k) * vel;
+				vel += acc * dt;
+				drop += vel * dt;
+				rv += (-55 * swing - 2.4 * rv - acc * 0.004) * dt;
+				swing += rv * dt;
+			}
 			if (Math.abs(drop) + Math.abs(vel) + Math.abs(swing) + Math.abs(rv) > 0.0005) raf = requestAnimationFrame(tick);
 			else {
 				drop = 0;
