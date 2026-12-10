@@ -216,7 +216,9 @@
 	const layoutCard = () => {
 		const W = canvas.width;
 		const H = canvas.height;
-		const cw = Math.min(W * (W < H ? 0.86 : 0.46), H * 0.62 * CARD_RATIO);
+		// judge round 10 (portrait: Pip's hat over the edge of THE END card): on tall
+		// screens the card is a little narrower and hangs higher, clear of his hat
+		const cw = Math.min(W * (W < H ? 0.72 : 0.46), H * 0.62 * CARD_RATIO);
 		const ch = cw / CARD_RATIO;
 		const tex = app.stateApp.loadedAssets?.intertitle_frame as PIXI.Texture | undefined;
 		if (tex && cardSprite.texture !== tex) cardSprite.texture = tex;
@@ -224,11 +226,12 @@
 		cardSprite.height = ch;
 		flashLayer.width = W;
 		flashLayer.height = H;
-		card.x = W / 2;
+		// portrait: a touch left of centre, Pip stands right of it
+		card.x = W * (W < H ? 0.45 : 0.5);
 		// judge round 9 (portrait: the card covered Pip's head, then its subtitle
 		// slid up under the clock as it was hauled away): higher on tall screens,
 		// and it fades while it travels on its ropes above the rest position
-		card.y = H * (W < H ? 0.29 : 0.42) + cardY * H * 0.5;
+		card.y = H * (W < H ? 0.245 : 0.42) + cardY * H * 0.5;
 		card.rotation = cardRot;
 		const ropeFade = cardY < -0.15 ? Math.max(0, 1 - (-0.15 - cardY) / 0.45) : 1;
 		card.alpha = cardAlpha * ropeFade;

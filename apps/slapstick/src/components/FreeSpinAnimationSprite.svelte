@@ -18,6 +18,8 @@
 		children: Snippet<[{ sizes: Sizes }]>;
 		/** pass I: lay the panel out here (main units: centre and panel width), e.g. clear of Pip */
 		fit?: { x: number; y: number; width: number };
+		/** judge round 10: one card family, the end card wears the big-win card's silver frame */
+		framed?: boolean;
 	};
 
 	const props: Props = $props();
@@ -33,6 +35,11 @@
 	};
 	const PANEL_SIZES = { width: BACKGROUND_WIDTH, height: BACKGROUND_WIDTH };
 	const INTERTITLE_RATIO = 1376 / 768;
+	// the silver screen frame fitted on the card's outline, as on the big-win card
+	// (WinAnimationSprite: card 1096x642 of the 1376x768 art, frame opening 840x525 of 1200x896)
+	const BANNER_W = PANEL_SIZES.width * 0.9;
+	const FRAME_W = ((BANNER_W * (1096 / 1376)) / (840 / 1200)) * 0.985;
+	const FRAME_H = (((BANNER_W / INTERTITLE_RATIO) * (642 / 768)) / (525 / 896)) * 0.985;
 
 	// anim pass B: the intertitle board is lowered on its (off-screen) ropes
 	// from the flies, lands with a little bounce and swings to rest, instead of
@@ -86,6 +93,9 @@
 				width={PANEL_SIZES.width * 0.9}
 				height={(PANEL_SIZES.width * 0.9) / INTERTITLE_RATIO}
 			/>
+			{#if props.framed}
+				<Sprite anchor={0.5} key="frame_screen" width={FRAME_W} height={FRAME_H} />
+			{/if}
 			{@render props.children({ sizes: BACKGROUND_SIZES })}
 			</Container>
 		</Container>

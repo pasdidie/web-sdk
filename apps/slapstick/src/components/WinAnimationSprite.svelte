@@ -33,6 +33,8 @@
 		finale?: boolean;
 		/** pass I: the card width, laid out by Win.svelte in the free stage zone */
 		width?: number;
+		/** judge round 10: the bonus wide shot (no curtain wings over the house arch) */
+		wide?: boolean;
 		children: Snippet;
 	};
 
@@ -123,8 +125,11 @@
 		const x = Math.min(1, Math.max(0, u)) - 1;
 		return 1 + (c + 1) * x * x * x + c * x * x;
 	};
-	// frame: slams in from 1.35x with a back-out
-	const frameIn = $derived(since(1) < 0 ? 0 : backEase(since(1) / 0.32));
+	// judge round 10 ("three card styles for one role": the bare black card for
+	// BRAVO!, the framed one above it): the silver frame is on the card from the
+	// first tier, it comes down with it; WHAT LUCK! slams it again (1.35x, back-out)
+	const frameAt = $derived(since(1) < 0 ? t : since(1));
+	const frameIn = $derived(since(1) < 0 ? 1 : backEase(since(1) / 0.32));
 	// curtains: swing in from the wings
 	const curtIn = $derived(since(2) < 0 ? 0 : ease(since(2) / 0.55));
 	const curtSway = $derived(since(2) < 0 ? 0 : 0.05 * Math.exp(-since(2) * 1.8) * Math.sin(since(2) * 7) + 0.012 * Math.sin(t * 1.3));
@@ -198,10 +203,10 @@
 	     mounted late they covered the card), hidden until the tier comes. -->
 	{@const ch = cardH * 1.5}
 	{@const cw = ch * (764 / 855) * 0.62}
-	<Container x={-cardW / 2 - cw * 0.3 - (1 - curtIn) * cw * 1.4} y={ch * 0.02} rotation={curtSway} alpha={curtIn} visible={curtIn > 0.01 && !props.finale}>
+	<Container x={-cardW / 2 - cw * 0.3 - (1 - curtIn) * cw * 1.4} y={ch * 0.02} rotation={curtSway} alpha={curtIn} visible={curtIn > 0.01 && !props.finale && !props.wide}>
 		<Sprite anchor={{ x: 0.5, y: 0.5 }} key="curtain_main_L" width={cw} height={ch} />
 	</Container>
-	<Container x={cardW / 2 + cw * 0.3 + (1 - curtIn) * cw * 1.4} y={ch * 0.02} rotation={-curtSway} alpha={curtIn} visible={curtIn > 0.01 && !props.finale}>
+	<Container x={cardW / 2 + cw * 0.3 + (1 - curtIn) * cw * 1.4} y={ch * 0.02} rotation={-curtSway} alpha={curtIn} visible={curtIn > 0.01 && !props.finale && !props.wide}>
 		<Sprite anchor={{ x: 0.5, y: 0.5 }} key="curtain_main_R" width={cw} height={ch} />
 	</Container>
 	<Container y={pivotY + dropY} rotation={swing + kick + finale}>
@@ -213,8 +218,8 @@
 				key="frame_screen"
 				width={frameW * (1.35 - 0.35 * frameIn)}
 				height={frameH * (1.35 - 0.35 * frameIn)}
-				alpha={since(1) < 0 ? 0 : Math.min(1, since(1) / 0.12)}
-				visible={since(1) >= 0 && !finaleOn}
+				alpha={since(1) < 0 ? 1 : Math.min(1, 0.6 + frameAt / 0.3)}
+				visible={!finaleOn}
 			/>
 			{@render props.children()}
 		</Container>

@@ -66,6 +66,7 @@
 	import { BaseSprite } from 'pixi-svelte';
 	import { cubicIn } from 'svelte/easing';
 	import { houseCam } from '../game/houseCam.svelte';
+	import { houseWideAvailable } from '../game/stage';
 	import { getHouseDimTexture } from '../game/lightTextures';
 	import config from '../game/config';
 
@@ -100,6 +101,7 @@
 	let tier = $state(-1); // index into TIERS currently shown
 	let bigDone = $state(false);
 	let amountShown = $state(false);
+	let landed = $state(false); // the card has settled (the caption waits for it)
 	let variant = $state(0);
 	let finale = $state(false); // THE GRAND FINALE screen
 	let skip = () => {};
@@ -161,15 +163,19 @@
 		bigDone = false;
 		stateBigWin.cardUp = true;
 		bigAmount = from;
-		amountShown = false;
+		// judge round 10 (a "SENSATIONAL!" card with no amount for a frame): the
+		// card always carries its amount, from the first frame (the starting
+		// amount, $0.00 at worst), and climbs once it has landed
+		amountShown = true;
+		landed = false;
 		stateBigWin.active = true;
 		let skipped = false;
 		enterTier(startIdx);
 		if (prefersReducedMotion()) skipped = true;
-		// the card lands empty, the amount appears once it has settled
+		// the card lands, then the count-up starts
 		await Promise.race([sleep(420), new Promise<void>((r) => (skip = () => ((skipped = true), r())))]);
 		skip = () => (skipped = true);
-		amountShown = true;
+		landed = true;
 		for (let s = 0; s < segs && !skipped; s++) {
 			const a = marks[s] * BOOK_AMOUNT_MULTIPLIER;
 			const b = Math.max(a, marks[s + 1] * BOOK_AMOUNT_MULTIPLIER);
@@ -276,21 +282,40 @@
 	// Dressed extents per unit of card width (WinAnimationSprite: silver frame
 	// grown to the top tier, the curtain proscenium, the marquee crest above).
 	const CARD_EXT = { halfW: 0.72, up: 0.52, down: 0.5 };
+	// judge round 10 (wide shot: the card sat right of Pip, off the grid, its
+	// curtain wings cutting the house arch): in the bonus wide shot the card
+	// hangs centred on the grid, without the curtain wings (WinAnimationSprite
+	// wide), so its extents are the silver frame's and the marquee crest's
+	const WIDE_EXT = { halfW: 0.6, up: 0.52, down: 0.44 };
+	// (only where the wide shot really plays: portrait / compact keep the stage view)
+	const wide = $derived(houseCam.t > 0.5 && houseWideAvailable());
 	const nominalW = $derived(context.stateGameDerived.boardLayout().height * 2.1);
-	const card = $derived(
-		fitCard(
-			Math.min(nominalW, (context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale) * 0.72),
-			CARD_EXT,
-			{ x: context.stateGameDerived.boardLayout().x, y: context.stateGameDerived.boardLayout().y },
-			60,
-		),
-	);
+	const card = $derived.by(() => {
+		const board = context.stateGameDerived.boardLayout();
+		const main = context.stateLayoutDerived.mainLayout();
+		const canvasW = context.stateLayoutDerived.canvasSizes().width / main.scale;
+		if (!wide) return fitCard(Math.min(nominalW, canvasW * 0.72), CARD_EXT, { x: board.x, y: board.y }, 60);
+		// centred on the grid: as wide as the room on Pip's side allows (his body,
+		// not his camera: the card hangs in front of the tripod)
+		const p = stateBigWin.pipFeet;
+		const z = stateBigWin.zone;
+		const canvasL = main.width / 2 - canvasW / 2;
+		const pipR = Number.isFinite(p.y) ? p.x + p.height * 0.2 : canvasL;
+		const half = Math.max(0, board.x - Math.max(canvasL, pipR) - 6);
+		const w = Math.min(nominalW * 1.05, half / WIDE_EXT.halfW);
+		const zh = z.bottom - z.top - 20 - 60;
+		const wFit = Math.max(80, Math.min(w, zh / (WIDE_EXT.up + WIDE_EXT.down)));
+		const top = z.top + 10 + wFit * WIDE_EXT.up;
+		const bottom = z.bottom - 10 - 60 - wFit * WIDE_EXT.down;
+		const y = top > bottom ? (top + bottom) / 2 : Math.min(bottom, Math.max(top, board.y));
+		return { width: wFit, x: board.x, y, captionY: y + wFit * WIDE_EXT.down + 8 };
+	});
 	// the title / amount block is sized for the nominal card: scale it with the card
 	const textScale = $derived(card.width / nominalW);
 	// the card's inner width in that block's units (title and amount stay inside)
 	const cardInnerW = $derived(nominalW * 0.62);
 	const tierData = $derived(tier >= 0 ? TIERS[tier] : undefined);
-	if (import.meta.env.DEV) $effect(() => void ((globalThis as any).__card = { ...card, nominalW, canvasW: context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale, board: context.stateGameDerived.boardLayout() }));
+	if (import.meta.env.DEV) $effect(() => void ((globalThis as any).__card = { ...card, nominalW, canvasW: context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale, board: context.stateGameDerived.boardLayout(), pip: stateBigWin.pipFeet, zone: stateBigWin.zone, wide }));
 </script>
 
 <FadeContainer {show} duration={180}>
@@ -314,7 +339,7 @@
 
 		<MainContainer>
 			<Container x={card.x} y={card.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} alpha={1 - exit.current * 0.5}>
-				<WinAnimation animationMap={winLevelData.animation} {tier} finale={finale && tier >= TIERS.length - 1} width={card.width}>
+				<WinAnimation animationMap={winLevelData.animation} {tier} {wide} finale={finale && tier >= TIERS.length - 1} width={card.width}>
 					<Container scale={textScale}>
 					{#key tier}
 						{#if tierData}
@@ -358,7 +383,7 @@
 		{#if exit.current <= 0}
 			<!-- judge round 9: the caption waits for the card to land (the bar is still
 			     stepping aside during the first 0.4 s, it faded in over it) -->
-			<PressToContinue showText={amountShown} at={{ x: card.x, y: card.captionY }} onpress={() => (bigDone ? close() : skip())} />
+			<PressToContinue showText={landed} at={{ x: card.x, y: card.captionY }} onpress={() => (bigDone ? close() : skip())} />
 		{/if}
 		{#if flash.current > 0.01}
 			<CanvasSizeRectangle backgroundColor={0xfffaf0} backgroundAlpha={flash.current} />

@@ -440,6 +440,15 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const amount = Math.max(0, Math.min(bookEvent.amount, capped(Infinity) - roundTotalBefore(bookEvents, (bookEvent as any).index)));
 		const isBig = winLevelData?.type === 'big';
 
+		// judge round 10 (Silver Reels: a big-win card, then the TOTAL card with
+		// the same amount): the round's win is told once, by its end card
+		// (finalWin: "SILVER REELS TOTAL" on the tier's word, music and knock).
+		// Only THE GRAND FINALE keeps its own screen (wincap relies on it).
+		if (stateGame.holdActive && winLevelData?.alias !== 'max') {
+			stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, amount);
+			return;
+		}
+
 		// judge rounds 3 and 4: in free spins the same full-screen card came back
 		// 4-5 times in a row, then (round 3 fix) repeats shrank to a small
 		// banner, too small for a 1,200x win. Now every big win keeps its full
@@ -463,6 +472,13 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			quiet,
 		});
 		winLevelSoundsStop();
+		// judge round 10 (after a $103 base big win the bar recounted from $0 and
+		// read $44.68): the card has told the amount, the bar takes it while the
+		// card is still up (Readout snaps then), before the card leaves
+		if (isBig) {
+			const before = roundTotalBefore(bookEvents, (bookEvent as any).index);
+			stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, Math.min(capped(Infinity), before + amount));
+		}
 		eventEmitter.broadcast({ type: 'winHide' });
 		if (isBig) eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 	},

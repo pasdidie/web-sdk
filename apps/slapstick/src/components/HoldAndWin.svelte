@@ -96,6 +96,13 @@
 	// judge round 3: nothing on screen may read above the round's cap (5,000x)
 	const money = (betMultiple: number) =>
 		numberToCurrencyString(stateBet.betAmount * Math.min(betMultiple, stateBigWin.cap / BOOK_AMOUNT_MULTIPLIER));
+	// judge round 10 (the bar WIN sat on $0.00 while the TOTAL climbed): the bar
+	// follows the TOTAL on screen during the round
+	$effect(() => {
+		if (!active || ended) return;
+		const v = Math.round(Math.min(total, stateBigWin.cap / BOOK_AMOUNT_MULTIPLIER) * BOOK_AMOUNT_MULTIPLIER);
+		if (v > 0) stateBet.winBookEventAmount = v;
+	});
 	const boardCenterX = $derived(cellX(1));
 	const top = $derived(cellY(1) - SYMBOL_SIZE * 0.5);
 	const bottom = $derived(cellY(3) + SYMBOL_SIZE * 0.5);

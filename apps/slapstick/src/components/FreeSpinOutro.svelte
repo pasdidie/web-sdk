@@ -37,6 +37,7 @@
 	import { cubicIn } from 'svelte/easing';
 	import { prefersReducedMotion } from '../game/animationConfig';
 	import { houseCam } from '../game/houseCam.svelte';
+	import { houseWideAvailable } from '../game/stage';
 	import { getHouseDimTexture } from '../game/lightTextures';
 
 	const context = getContext();
@@ -65,14 +66,27 @@
 	// pass I (judge round 5: the caption on the moulding, the card under Pip):
 	// the end card is laid out in the free stage zone, the caption hangs under it
 	const PANEL_W = SYMBOL_SIZE * BOARD_DIMENSIONS.x * 2 * 0.9;
-	const fit = $derived(
-		fitCard(
-			Math.min(PANEL_W, (context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale) * 0.9),
-			{ halfW: 0.52, up: 0.34, down: 0.31 },
-			{ x: context.stateGameDerived.boardLayout().x, y: context.stateGameDerived.boardLayout().y },
-			60,
-		),
-	);
+	// judge round 10 (the end card was a plain black card off to the right, the
+	// reels showing beside it): it wears the big-win card's silver frame, and in
+	// the bonus wide shot it hangs centred on the grid, covering it
+	const EXT = { halfW: 0.58, up: 0.42, down: 0.42 };
+	const fit = $derived.by(() => {
+		const board = context.stateGameDerived.boardLayout();
+		const main = context.stateLayoutDerived.mainLayout();
+		const canvasW = context.stateLayoutDerived.canvasSizes().width / main.scale;
+		if (houseCam.t <= 0.5 || !houseWideAvailable()) return fitCard(Math.min(PANEL_W, canvasW * 0.9), EXT, { x: board.x, y: board.y }, 60);
+		const p = stateBigWin.pipFeet;
+		const z = stateBigWin.zone;
+		const canvasL = main.width / 2 - canvasW / 2;
+		const pipR = Number.isFinite(p.y) ? p.x + p.height * 0.2 : canvasL;
+		const half = Math.max(0, board.x - Math.max(canvasL, pipR) - 6);
+		const zh = z.bottom - z.top - 20 - 60;
+		const w = Math.max(80, Math.min(PANEL_W, half / EXT.halfW, zh / (EXT.up + EXT.down)));
+		const top = z.top + 10 + w * EXT.up;
+		const bottom = z.bottom - 10 - 60 - w * EXT.down;
+		const y = top > bottom ? (top + bottom) / 2 : Math.min(bottom, Math.max(top, board.y));
+		return { width: w, x: board.x, y, captionY: y + w * EXT.down + 8 };
+	});
 	const exit = new Tween(0, { duration: 200 });
 	// pass I: a bought round that does not pay back its price is not celebrated
 	let belowCost = $state(false);
@@ -144,7 +158,7 @@
 		<Confetti mode="card" emit={showering} tier={maxWin ? 4 : Math.max(0, ['big', 'superwin', 'mega', 'epic', 'max'].indexOf(winLevelData?.alias ?? ''))} />
 
 		<Container y={-exit.current * context.stateLayoutDerived.canvasSizes().height} alpha={1 - exit.current * 0.5}>
-		<FreeSpinAnimation fit={{ x: fit.x, y: fit.y, width: fit.width }}>
+		<FreeSpinAnimation framed fit={{ x: fit.x, y: fit.y, width: fit.width }}>
 			{#snippet children({ sizes })}
 				<Text
 					anchor={{ x: 0.5, y: 1 }}

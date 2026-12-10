@@ -25,6 +25,7 @@
 	import MarqueeBulbs, { type BulbMode } from './MarqueeBulbs.svelte';
 	import SharpText from './SharpText.svelte';
 	import { prefersReducedMotion } from '../../game/animationConfig';
+	import { stateGame } from '../../game/stateGame.svelte';
 
 	const props: Partial<Omit<ButtonProps, 'children'>> = $props();
 	const { stateXstateDerived, eventEmitter } = getContext();
@@ -32,7 +33,10 @@
 	const W = 250;
 	const H = 92;
 	const sizes = { width: W, height: H };
-	const fs = $derived(stateUi.freeSpinCounterShow);
+	// judge round 10 (BUY BONUS looked live during Silver Reels): a Silver Reels
+	// round flips the sign to its show face too
+	const hold = $derived(stateGame.holdActive);
+	const fs = $derived(stateUi.freeSpinCounterShow || hold);
 	const disabled = $derived(!stateXstateDerived.isIdle() || fs);
 	// flip: 0 = BUY BONUS face, 1 = FREE SPINS face; the face swaps at the edge-on point
 	const flip = new Tween(stateUi.freeSpinCounterShow ? 1 : 0, { duration: 560, easing: cubicInOut });
@@ -95,7 +99,7 @@
 			{#if showFs}
 				<!-- pass I: the count itself hangs over the screen (FreeSpinCounter); the
 				     sign only says which show is playing, no duplicate count -->
-				<Text anchor={0.5} y={-12} text={stateI18nDerived.translate('FREE SPINS')} style={{ align: 'center', ...metalTextStyle(24, { fontWeight: '700' }), letterSpacing: 3 }} />
+				<Text anchor={0.5} y={-12} text={stateI18nDerived.translate(hold ? 'SILVER REELS' : 'FREE SPINS')} style={{ align: 'center', ...metalTextStyle(hold ? 21 : 24, { fontWeight: '700' }), letterSpacing: 3 }} />
 				<Text anchor={0.5} y={17} text={stateI18nDerived.translate('NOW SHOWING')} style={{ align: 'center', ...metalTextStyle(15, { fontWeight: '600' }), letterSpacing: 2 }} />
 			{:else if active}
 				<!-- judge round 2: "DISABLE" did not say what it turns off -->

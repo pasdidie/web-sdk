@@ -9,6 +9,8 @@
 	 * the bet menu while idle, like the shared LabelBet).
 	 */
 	import { Tween } from 'svelte/motion';
+	import { untrack } from 'svelte';
+	import { stateBigWin } from '../../game/stateBigWin.svelte';
 	import { Rectangle as PixiRectangle } from 'pixi.js';
 	import { Container } from 'pixi-svelte';
 	import { stateBet, stateBetDerived, stateModal, stateUi } from 'state-shared';
@@ -43,7 +45,10 @@
 	// win: same count-up as the shared LabelWin (book amount tweened)
 	const win = new Tween(stateBet.winBookEventAmount);
 	$effect(() => {
-		win.set(stateBet.winBookEventAmount);
+		const v = stateBet.winBookEventAmount;
+		// judge round 10: an amount a full-screen card has just told lands as is
+		// (no second count-up from the old value under the card)
+		win.set(v, untrack(() => stateBigWin.cardUp || stateBigWin.outroUp) ? { duration: 0 } : undefined);
 	});
 
 	const label = $derived(
