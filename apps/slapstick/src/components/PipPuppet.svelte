@@ -19,7 +19,9 @@
 		// a quick cheer on top of whatever he is doing (a new silver reel locks)
 		| { type: 'pipCheer' }
 		// pass E: curtain call: he reaches up and hauls the curtain line down
-		| { type: 'pipRope' };
+		| { type: 'pipRope' }
+		// judge round 12: a tomato splats on the glass beside him (game/lossGags.ts)
+		| { type: 'pipFlinch' };
 </script>
 
 <script lang="ts">
@@ -381,6 +383,18 @@
 		},
 		pipCheer: () => cheer(),
 		pipRope: () => rope(),
+		// judge round 12 (portrait loss gags: "Pip barely moves"): the splat makes
+		// him jump, hat up, arms flung, then a worried look at the glass
+		pipFlinch: () => {
+			if (still) return;
+			lastActivity = time;
+			if (mood !== 'idle' && mood !== 'shrug') return;
+			if (mood === 'shrug') setMood('idle');
+			if (!quick({ head: 'surprised', lean: -0.16, armCrank: tall ? 0.65 : 1.0, elbowCrank: -1.2, armUmbrella: tall ? -0.7 : -1.1, elbowUmbrella: -0.6, hatTilt: -0.25 }, 900)) return;
+			jolt.set(tall ? -55 : -85).then(() => jolt.set(0)).catch(() => {});
+			hatLift.set(tall ? 40 : 110).then(() => hatLift.set(0)).catch(() => {});
+			setTimeout(() => mood === 'idle' && quick({ head: 'worried', lean: 0.12, armCrank: -0.2, elbowCrank: -0.8, hatTilt: 0.2 }, 1100), 900);
+		},
 		// big win screen climbing tier by tier (Win.svelte): the dance escalates
 		// pass H2: `variant` (Win.svelte) picks the celebration, 'max' has its own
 		winTier: (e: any) => {

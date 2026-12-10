@@ -72,11 +72,13 @@
 				acc = k * (0 - drop) - 2 * 0.5 * Math.sqrt(k) * vel;
 				vel += acc * dt;
 				drop += vel * dt;
-				rv += (-55 * swing - 2.4 * rv - acc * 0.004) * dt;
+				// judge round 12 (390: the end card caught still swinging ~8 degrees off
+				// to one side): the swing is damped harder, it hangs straight within ~1 s
+				rv += (-55 * swing - 6 * rv - acc * 0.004) * dt;
 				swing += rv * dt;
 			}
 			// settled enough to read: within 2 % of rest and slow (or 1.2 s at most)
-			if (!landedSent && ((Math.abs(drop) < 0.02 && Math.abs(vel) < 0.15) || now - t0 > 1200)) {
+			if (!landedSent && ((Math.abs(drop) < 0.02 && Math.abs(vel) < 0.15 && Math.abs(swing) < 0.03) || now - t0 > 1200)) {
 				landedSent = true;
 				props.onlanded?.();
 			}

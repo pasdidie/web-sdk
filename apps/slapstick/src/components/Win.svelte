@@ -62,7 +62,7 @@
 	import { getContext } from '../game/context';
 	import { shakeCamera } from '../game/camera.svelte';
 	import { prefersReducedMotion } from '../game/animationConfig';
-	import { stateBigWin, TIER_TITLES, fitCard } from '../game/stateBigWin.svelte';
+	import { stateBigWin, TIER_TITLES, fitCard, portraitCard } from '../game/stateBigWin.svelte';
 	import { BaseSprite } from 'pixi-svelte';
 	import { cubicIn } from 'svelte/easing';
 	import { houseCam } from '../game/houseCam.svelte';
@@ -298,11 +298,19 @@
 	const WIDE_FIN_EXT = { halfW: 0.7, up: 0.54, down: 0.46 };
 	// (only where the wide shot really plays: portrait / compact keep the stage view)
 	const wide = $derived(houseCam.t > 0.5 && houseWideAvailable());
+	// judge round 12 (390x844: a small card at the top over the grid's top row,
+	// a black screen under a curtain stopping mid-height): on tall screens the
+	// card hangs centred on the grid, ~85 % of the screen wide for its frame,
+	// without the curtain wings or the finale's drop cloth, over a lighter dim
+	const portrait = $derived(context.stateLayoutDerived.layoutType() === 'portrait');
+	// dressed extents in portrait: the silver frame (grown at the top tiers) and the crest
+	const PORTRAIT_EXT = { up: 0.52, down: 0.46 };
 	const nominalW = $derived(context.stateGameDerived.boardLayout().height * 2.1);
 	const card = $derived.by(() => {
 		const board = context.stateGameDerived.boardLayout();
 		const main = context.stateLayoutDerived.mainLayout();
 		const canvasW = context.stateLayoutDerived.canvasSizes().width / main.scale;
+		if (portrait && !wide) return portraitCard(Math.min(nominalW * 1.2, canvasW * 0.7), PORTRAIT_EXT, { x: board.x, y: board.y });
 		if (!wide) return fitCard(Math.min(nominalW, canvasW * 0.72), CARD_EXT, { x: board.x, y: board.y }, 60);
 		// centred on the grid: as wide as the room on Pip's side allows (his body,
 		// not his camera: the card hangs in front of the tripod)
@@ -333,12 +341,12 @@
 		<!-- the house darkens a little more with every tier -->
 		<!-- judge round 8: in the bonus wide shot the dim is lighter and thins over
 		     the bottom third, so the house's ovation shows (not on THE GRAND FINALE) -->
-		{#if wide}
+		{#if wide || portrait}
 			<BaseSprite
 				texture={getHouseDimTexture()}
 				width={context.stateLayoutDerived.canvasSizes().width}
 				height={context.stateLayoutDerived.canvasSizes().height}
-				alpha={(finale ? 0.62 : 0.35 + Math.max(0, tier) * 0.04) * (1 - exit.current)}
+				alpha={(finale ? 0.62 : (portrait ? 0.42 : 0.35) + Math.max(0, tier) * 0.04) * (1 - exit.current)}
 			/>
 		{:else}
 			<CanvasSizeRectangle backgroundColor={0x000000} backgroundAlpha={(finale ? 0.86 : 0.45 + Math.max(0, tier) * 0.07) * (1 - exit.current)} />
@@ -349,7 +357,7 @@
 
 		<MainContainer>
 			<Container x={card.x} y={card.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} alpha={1 - exit.current * 0.5}>
-				<WinAnimation animationMap={winLevelData.animation} {tier} {wide} finale={finale && tier >= TIERS.length - 1} width={card.width} onlanded={() => { if (landed && !cardSettled) cardSettled = true; }}>
+				<WinAnimation animationMap={winLevelData.animation} {tier} wide={wide || portrait} finale={finale && tier >= TIERS.length - 1} width={card.width} onlanded={() => { if (landed && !cardSettled) cardSettled = true; }}>
 					<Container scale={textScale}>
 					{#key tier}
 						{#if tierData}

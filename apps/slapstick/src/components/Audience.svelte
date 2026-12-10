@@ -70,9 +70,13 @@
 		return { box, plate, key: art.key, art, heads };
 	});
 
-	// tomatoes: over the audience, aimed at the board glass
+	// tomatoes: over the audience, aimed at the board glass. judge round 12
+	// (portrait: no front row on screen, the boo showed nothing): the tomato
+	// layer lives on its own, so on phones the hidden house still throws one
+	// from the wings
 	const fx = new PIXI.Container();
-	root.addChild(fx);
+	fx.eventMode = 'none';
+	parent.addToParent(fx);
 
 	// ------------------------------------------------------------ layout
 	const tex = (key: string) => app.stateApp.loadedAssets?.[key] as PIXI.Texture | undefined;
@@ -129,13 +133,23 @@
 	type Tomato = { stage: 'fly' | 'splat'; t0: number; from: PIXI.Point; to: PIXI.Point; apex: PIXI.Point; sprite: PIXI.Sprite };
 	const tomatoes: Tomato[] = [];
 
-	const throwTomato = (head: Head, g: Group) => {
+	const throwTomato = (head: Head | null, g: Group | null) => {
 		const whole = tex('fx_tomato_whole');
 		const flight = tex('fx_tomato_flight');
 		const splat = tex('fx_tomato_splat');
 		if (!whole || !flight || !splat) return; // art not there yet: the boo alone
 		const p = place;
-		const from = new PIXI.Point(g.box.x + head.px * p.s, g.box.y + (head.py - 40) * p.s);
+		// no house on screen (phones): it comes in from the wings, at the height
+		// of the board's lower edge, from the side away from Pip
+		const main = context.stateLayoutDerived.mainLayout();
+		const canvas = context.stateLayoutDerived.canvasSizes();
+		const edgeL = main.width / 2 - canvas.width / 2 / main.scale;
+		const edgeR = main.width / 2 + canvas.width / 2 / main.scale;
+		const pipLeft = stateBigWin.pipFeet.x < p.boardX;
+		const from =
+			head && g
+				? new PIXI.Point(g.box.x + head.px * p.s, g.box.y + (head.py - 40) * p.s)
+				: new PIXI.Point(pipLeft ? edgeR + 60 : edgeL - 60, p.boardY + 1.2 * SYMBOL_SIZE * p.boardScale);
 		// judge round 8 (a ~20 px tomato on the top moulding nobody saw): it
 		// splats on the board GLASS, over a reel. A losing spin has no amount
 		// on screen, the splat is gone within ~1.1 s and never reaches the bar.
@@ -143,7 +157,7 @@
 			p.boardX + (Math.random() - 0.5) * 1.6 * SYMBOL_SIZE * p.boardScale,
 			p.boardY + (Math.random() - 0.6) * 0.9 * SYMBOL_SIZE * p.boardScale,
 		);
-		const apex = new PIXI.Point((from.x + to.x) / 2, Math.min(from.y, to.y) - 220 * p.boardScale);
+		const apex = new PIXI.Point((from.x + to.x) / 2, Math.min(from.y, to.y) - (head ? 220 : 140) * p.boardScale);
 		const sprite = new PIXI.Sprite(flight);
 		sprite.anchor.set(0.5);
 		fx.addChild(sprite);
@@ -168,7 +182,13 @@
 			cheerLevel = 0;
 		},
 		audienceBoo: () => {
-			if (still || !root.visible) return;
+			if (still || !props.visible || context.stateGame.gameType !== 'basegame') return;
+			if (!root.visible) {
+				// phones: an unseen spectator boos from the house and the tomato flies in
+				context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_honk' });
+				setTimeout(() => throwTomato(null, null), 360);
+				return;
+			}
 			const all = groups.flatMap((g) => g.heads.map((h) => ({ h, g })));
 			const pick = all[Math.floor(Math.random() * all.length)];
 			pick.h.boo = time;
@@ -262,6 +282,8 @@
 						tm.sprite.rotation = (Math.random() - 0.5) * 0.6;
 						shakeCamera(5, 260);
 						context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_pie_splat' });
+						// judge round 12: Pip jumps out of his skin at the splat
+						context.eventEmitter.broadcast({ type: 'pipFlinch' });
 					}
 				} else {
 					const u = Math.min(1, (time - tm.t0) / SPLAT);
@@ -290,6 +312,8 @@
 		try {
 			root.removeFromParent();
 			if (!root.destroyed) root.destroy({ children: true });
+			fx.removeFromParent();
+			if (!fx.destroyed) fx.destroy({ children: true });
 		} catch {
 			/* renderer already torn down */
 		}

@@ -78,6 +78,24 @@ export const fitCard = (
 	return { width: w, x, y, captionY: y + w * ext.down + 8 };
 };
 
+/**
+ * judge round 12 (390x844: the cards hung small at the very top, over the
+ * grid's top row, their crest cut by the screen edge): on tall screens a card
+ * hangs centred on the grid at the width it is given (~85 % of the screen for
+ * its silver frame), its crest under the top safe strip (clock), its bottom
+ * kept clear of Pip's hat when there is room.
+ */
+export const portraitCard = (width: number, ext: { up: number; down: number }, at: { x: number; y: number }) => {
+	const z = stateBigWin.zone;
+	const p = stateBigWin.pipFeet;
+	const cw = z.right - z.left;
+	const top = z.top + cw * 0.07 + width * ext.up;
+	const hat = Number.isFinite(p.y) && p.height > 0 ? p.y - p.height * 1.02 : Infinity;
+	const bottom = hat - 6 - width * ext.down;
+	const y = top > bottom ? top : Math.min(bottom, Math.max(top, at.y));
+	return { width, x: at.x, y, captionY: y + width * ext.down + 8 };
+};
+
 /** big-win tier aliases in order (Win.svelte TIERS uses the same order) */
 export const BIG_TIERS = ['big', 'superwin', 'mega', 'epic', 'max'] as const;
 export const bigTierIndex = (alias: string | undefined) => BIG_TIERS.indexOf(alias as (typeof BIG_TIERS)[number]);

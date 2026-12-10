@@ -11,6 +11,7 @@
 	import { Tween } from 'svelte/motion';
 	import { untrack } from 'svelte';
 	import { stateBigWin } from '../../game/stateBigWin.svelte';
+	import { stateGame } from '../../game/stateGame.svelte';
 	import { Rectangle as PixiRectangle } from 'pixi.js';
 	import { Container } from 'pixi-svelte';
 	import { stateBet, stateBetDerived, stateModal, stateUi } from 'state-shared';
@@ -48,7 +49,9 @@
 		const v = stateBet.winBookEventAmount;
 		// judge round 10: an amount a full-screen card has just told lands as is
 		// (no second count-up from the old value under the card)
-		win.set(v, untrack(() => stateBigWin.cardUp || stateBigWin.outroUp) ? { duration: 0 } : undefined);
+		// judge round 12 (Silver Reels, 390: WIN $22 beside TOTAL $25): during the
+		// round the bar mirrors the TOTAL's own count-up frame by frame, no second tween
+		win.set(v, untrack(() => stateBigWin.cardUp || stateBigWin.outroUp || stateGame.holdActive) ? { duration: 0 } : undefined);
 	});
 
 	const label = $derived(

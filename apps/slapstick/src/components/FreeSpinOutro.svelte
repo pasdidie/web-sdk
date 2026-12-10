@@ -28,7 +28,7 @@
 	import PressToContinue from './PressToContinue.svelte';
 	import WinCoins from './WinCoins.svelte';
 	import Confetti from './Confetti.svelte';
-	import { stateBigWin, bigTierIndex, fitCard, TIER_TITLES } from '../game/stateBigWin.svelte';
+	import { stateBigWin, bigTierIndex, fitCard, portraitCard, TIER_TITLES } from '../game/stateBigWin.svelte';
 	import { SYMBOL_SIZE, BOARD_DIMENSIONS } from '../game/constants';
 	import { shakeCamera } from '../game/camera.svelte';
 	import { stateI18nDerived } from 'state-shared';
@@ -74,6 +74,9 @@
 		const board = context.stateGameDerived.boardLayout();
 		const main = context.stateLayoutDerived.mainLayout();
 		const canvasW = context.stateLayoutDerived.canvasSizes().width / main.scale;
+		// judge round 12 (390x844: the end card sat high over the grid's top row):
+		// on tall screens it hangs centred on the grid, its frame ~85 % of the width
+		if (context.stateLayoutDerived.layoutType() === 'portrait') return portraitCard(canvasW * 0.86, { up: 0.44, down: 0.44 }, { x: board.x, y: board.y });
 		if (houseCam.t <= 0.5 || !houseWideAvailable()) return fitCard(Math.min(PANEL_W, canvasW * 0.9), EXT, { x: board.x, y: board.y }, 60);
 		const p = stateBigWin.pipFeet;
 		const z = stateBigWin.zone;

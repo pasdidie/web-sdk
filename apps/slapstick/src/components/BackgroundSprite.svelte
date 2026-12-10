@@ -15,7 +15,8 @@
 	 *   5. lights     StageLife: the painted bulbs' animated light.
 	 * Impulses: a billow on wins (winShow), a ripple when free spins start.
 	 */
-	import { Container, Rectangle, Sprite } from 'pixi-svelte';
+	import * as PIXI from 'pixi.js';
+	import { BaseSprite, Container, Rectangle, Sprite } from 'pixi-svelte';
 	import StageLife, { type BgRect } from './StageLife.svelte';
 	import CurtainCloth from './CurtainCloth.svelte';
 	import { FadeContainer } from 'components-pixi';
@@ -42,6 +43,59 @@
 	// bonus pull-back: the stage paintings fade out as the camera leaves them
 	const camAlpha = $derived(stageAlpha(canvas));
 
+	// judge round 12 (a light band at the canvas edge for a frame on each bonus
+	// camera move): the landscape theatre paintings carry a ~15-24 art px blank
+	// paper border, hidden under the film vignette while the painting fills the
+	// screen; as the camera dollies the painting shrinks and that white border
+	// (and the house's bright screen behind it) slid into view. The plate is
+	// drawn without its border, and whatever part of the canvas it leaves
+	// uncovered takes the painting's own outermost real rows / columns,
+	// stretched (edge clamp: the painting continues, nothing new is drawn).
+	const TRIM: Record<string, { t: number; b: number; l: number; r: number }> = {
+		bg_theatre: { t: 18, b: 0, l: 26, r: 26 },
+		bg_free: { t: 17, b: 16, l: 18, r: 20 },
+	};
+	const EDGE = 3; // art px sampled at each edge, inside the border
+	const texCache = new Map<string, PIXI.Texture>();
+	const subTex = (key: string, id: string, frame: (f: PIXI.Rectangle) => PIXI.Rectangle) => {
+		const k = `${key}:${id}`;
+		const hit = texCache.get(k);
+		if (hit) return hit;
+		const t = context.stateApp.loadedAssets?.[key] as PIXI.Texture | undefined;
+		if (!t) return undefined;
+		const e = new PIXI.Texture({ source: t.source, frame: frame(t.frame) });
+		texCache.set(k, e);
+		return e;
+	};
+	const trimOf = (name: string) => TRIM[name] ?? { t: 0, b: 0, l: 0, r: 0 };
+	/** the plate without its paper border, and its canvas rect */
+	const plateOf = (name: string, rect: BgRect) => {
+		const T = trimOf(name);
+		const k = rect.w / rect.artW;
+		const key = `${name}_plate`;
+		const tex = subTex(key, 'trim', (f) => new PIXI.Rectangle(f.x + T.l, f.y + T.t, f.width - T.l - T.r, f.height - T.t - T.b));
+		return { key, tex, x: rect.x + T.l * k, y: rect.y + T.t * k, w: rect.w - (T.l + T.r) * k, h: rect.h - (T.t + T.b) * k };
+	};
+	const edgeTex = (name: string, side: 'top' | 'bottom' | 'left' | 'right') => {
+		const T = trimOf(name);
+		return subTex(`${name}_plate`, side, (f) => {
+			const x0 = f.x + T.l;
+			const y0 = f.y + T.t;
+			const w = f.width - T.l - T.r;
+			const h = f.height - T.t - T.b;
+			if (side === 'top') return new PIXI.Rectangle(x0, y0, w, EDGE);
+			if (side === 'bottom') return new PIXI.Rectangle(x0, y0 + h - EDGE, w, EDGE);
+			if (side === 'left') return new PIXI.Rectangle(x0, y0, EDGE, h);
+			return new PIXI.Rectangle(x0 + w - EDGE, y0, EDGE, h);
+		});
+	};
+	const gaps = (p: { x: number; y: number; w: number; h: number }) => ({
+		top: Math.max(0, p.y),
+		bottom: Math.max(0, canvas.height - (p.y + p.h)),
+		left: Math.max(0, p.x),
+		right: Math.max(0, canvas.width - (p.x + p.w)),
+	});
+
 	type Theatre = { pieces: { key: string; x: number; y: number; w: number; h: number; side: string; rod: number; pins: number[][] }[]; front: boolean };
 	const T = curtains as unknown as Record<string, Theatre>;
 
@@ -53,7 +107,23 @@
 
 {#snippet theatre(name: string, rect: BgRect, which: 'base' | 'free' | 'portrait')}
 	{@const s = rect.w / rect.artW}
-	<Sprite key={`${name}_plate`} x={rect.x} y={rect.y} width={rect.w} height={rect.h} />
+	{@const pl = plateOf(name, rect)}
+	{@const g = gaps(pl)}
+	{#if g.top > 0.25 && edgeTex(name, 'top')}
+		<BaseSprite texture={edgeTex(name, 'top')} x={pl.x} y={-1} width={pl.w} height={g.top + 2} />
+	{/if}
+	{#if g.bottom > 0.25 && edgeTex(name, 'bottom')}
+		<BaseSprite texture={edgeTex(name, 'bottom')} x={pl.x} y={pl.y + pl.h - 1} width={pl.w} height={g.bottom + 2} />
+	{/if}
+	{#if g.left > 0.25 && edgeTex(name, 'left')}
+		<BaseSprite texture={edgeTex(name, 'left')} x={-1} y={pl.y - g.top - 1} width={g.left + 2} height={pl.h + g.top + g.bottom + 2} />
+	{/if}
+	{#if g.right > 0.25 && edgeTex(name, 'right')}
+		<BaseSprite texture={edgeTex(name, 'right')} x={pl.x + pl.w - 1} y={pl.y - g.top - 1} width={g.right + 2} height={pl.h + g.top + g.bottom + 2} />
+	{/if}
+	{#if pl.tex}
+		<BaseSprite texture={pl.tex} x={pl.x} y={pl.y} width={pl.w} height={pl.h} />
+	{/if}
 	{#if which === 'free'}
 		{#each T[name].pieces as piece, i (piece.key)}
 			<CurtainCloth {piece} ox={rect.x} oy={rect.y} scale={s} phase={i * 1.9 + (piece.side === 'right' ? 2.3 : 0)} />

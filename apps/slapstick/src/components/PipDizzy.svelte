@@ -22,6 +22,9 @@
 	const props: Props = $props();
 	const context = getContext();
 
+	// judge round 12 (portrait: the gag barely read): it now hangs over the dark
+	// stage curtain under the sign, so it is drawn light again (it was darkened
+	// in round 9 against the sign it no longer touches)
 	// judge round 8 (a small pale puff, seen for about one frame): bigger, full
 	// contrast, on screen ~2 s, with three of its own stars orbiting his hat
 	const DURATION = 2.1;
@@ -79,7 +82,7 @@
 	<Sprite
 		key="fx_dizzy_cloud"
 		anchor={0.5}
-		tint={0x858077}
+		tint={0xd2ccc0}
 		x={look.x}
 		y={look.y}
 		rotation={look.rotation}
