@@ -22,7 +22,9 @@
 	const props: Props = $props();
 	const context = getContext();
 
-	const DURATION = 1.9;
+	// judge round 8 (a small pale puff, seen for about one frame): bigger, full
+	// contrast, on screen ~2 s, with three of its own stars orbiting his hat
+	const DURATION = 2.1;
 	const ratio = LAYOUT.cloud.h / LAYOUT.cloud.w;
 	let t = $state(-1);
 	let raf = 0;
@@ -48,16 +50,17 @@
 		},
 	});
 
-	// judge round 7: smaller and above the hat crown (it sat on his face)
-	const w = $derived(props.pipHeight * 0.26);
+	// judge round 7: above the hat crown (it sat on his face); round 8: bigger
+	const w = $derived(props.pipHeight * 0.4);
+	const STARS = [0, 1, 2].map((i) => ({ key: `fx_dizzy_star${i}`, phase: (i * Math.PI * 2) / 3, size: i === 0 ? 0.2 : 0.16 }));
 	const look = $derived.by(() => {
 		if (t < 0) return null;
 		const inU = Math.min(1, t / 0.28);
 		const outU = Math.max(0, (t - (DURATION - 0.35)) / 0.35);
 		const scale = easeOutBack(inU) * (1 - outU * 0.35);
 		return {
-			x: props.pipX + props.pipHeight * 0.1 + Math.sin(t * 4.2) * w * 0.07,
-			y: props.pipY - props.pipHeight * 1.02 + Math.sin(t * 7) * w * 0.03,
+			x: props.pipX + props.pipHeight * 0.12 + Math.sin(t * 4.2) * w * 0.05,
+			y: props.pipY - props.pipHeight * 1.06 + Math.sin(t * 7) * w * 0.03,
 			rotation: Math.sin(t * 6.3) * 0.11,
 			scale,
 			alpha: (1 - outU) * Math.min(1, t / 0.1),
@@ -75,6 +78,19 @@
 		width={w * look.scale}
 		height={w * ratio * look.scale}
 		alpha={look.alpha}
-		tint={0xd9d5cc}
 	/>
+	{#each STARS as st (st.key)}
+		{@const a = t * 5.2 + st.phase}
+		{@const depth = Math.sin(a)}
+		<Sprite
+			key={st.key}
+			anchor={0.5}
+			x={look.x + Math.cos(a) * w * 0.62 * look.scale}
+			y={look.y + w * 0.12 + depth * w * 0.13 * look.scale}
+			rotation={t * 6 + st.phase}
+			width={w * st.size * (0.8 + 0.25 * depth) * look.scale}
+			height={w * st.size * (0.8 + 0.25 * depth) * look.scale}
+			alpha={look.alpha}
+		/>
+	{/each}
 {/if}

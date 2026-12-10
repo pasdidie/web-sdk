@@ -25,6 +25,12 @@
 	import { SYMBOL_SIZE, BOARD_DIMENSIONS } from '../game/constants';
 	import { shakeCamera } from '../game/camera.svelte';
 	import { stateI18nDerived } from 'state-shared';
+	import { Container, BaseSprite } from 'pixi-svelte';
+	import { Tween } from 'svelte/motion';
+	import { cubicIn } from 'svelte/easing';
+	import { prefersReducedMotion } from '../game/animationConfig';
+	import { houseCam } from '../game/houseCam.svelte';
+	import { getHouseDimTexture } from '../game/lightTextures';
 
 	const context = getContext();
 
@@ -60,12 +66,23 @@
 			60,
 		),
 	);
+	const exit = new Tween(0, { duration: 200 });
 	// pass I: a bought round that does not pay back its price is not celebrated
 	let belowCost = $state(false);
 
 	context.eventEmitter.subscribeOnMount({
-		freeSpinOutroShow: () => (show = true),
-		freeSpinOutroHide: async () => (show = false),
+		freeSpinOutroShow: () => {
+			exit.set(0, { duration: 0 });
+			stateBigWin.outroUp = true;
+			show = true;
+		},
+		// judge round 8 ("FREE SPINS COMPLETE" ghosting over the stage): the
+		// card is pulled up on its wires in ~200 ms, then the house lights return
+		freeSpinOutroHide: async () => {
+			if (!prefersReducedMotion()) await exit.set(1, { duration: 200, easing: cubicIn });
+			show = false;
+			stateBigWin.outroUp = false;
+		},
 		freeSpinOutroCountUp: async (emitterEvent) => {
 			amount = emitterEvent.amount;
 			winLevelData = emitterEvent.winLevelData;
@@ -99,13 +116,23 @@
 	});
 </script>
 
-<FadeContainer {show}>
+<FadeContainer {show} duration={180}>
 	{#if winLevelData}
-		<CanvasSizeRectangle backgroundColor={0x000000} backgroundAlpha={0.5} />
+		{#if houseCam.t > 0.5}
+			<BaseSprite
+				texture={getHouseDimTexture()}
+				width={context.stateLayoutDerived.canvasSizes().width}
+				height={context.stateLayoutDerived.canvasSizes().height}
+				alpha={0.42 * (1 - exit.current)}
+			/>
+		{:else}
+			<CanvasSizeRectangle backgroundColor={0x000000} backgroundAlpha={0.5 * (1 - exit.current)} />
+		{/if}
 		<!-- the shower falls BEHIND the card and stops after a moment (judge round 2) -->
 		<WinCoins emit={showering} levelAlias={maxWin ? 'max' : winLevelData?.alias} />
 		<Confetti mode="card" emit={showering} tier={maxWin ? 4 : Math.max(0, ['big', 'superwin', 'mega', 'epic', 'max'].indexOf(winLevelData?.alias ?? ''))} />
 
+		<Container y={-exit.current * context.stateLayoutDerived.canvasSizes().height} alpha={1 - exit.current * 0.5}>
 		<FreeSpinAnimation fit={{ x: fit.x, y: fit.y, width: fit.width }}>
 			{#snippet children({ sizes })}
 				<Text
@@ -134,7 +161,10 @@
 				/>
 			{/snippet}
 		</FreeSpinAnimation>
+		</Container>
 
+		{#if exit.current <= 0}
 		<PressToContinue at={{ x: fit.x, y: fit.captionY }} onpress={() => oncomplete()} />
+		{/if}
 	{/if}
 </FadeContainer>

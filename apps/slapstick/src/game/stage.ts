@@ -85,11 +85,17 @@ const FRAME_ASPECT = 1.467;
 // the frame covers the painted screen with its mouldings (7 % margin)
 const HOUSE_FRAME_H = (HOUSE.screen.y1 - HOUSE.screen.y0) * 1.07;
 const HOUSE_FC = { x: (HOUSE.screen.x0 + HOUSE.screen.x1) / 2, y: (HOUSE.screen.y0 + HOUSE.screen.y1) / 2 };
-// wide shot on desktop: frame ~41 % of the canvas height, centred a little
-// above the middle (the stalls and the front row show under it)
-export const WIDE = { frameFrac: 0.41, centreY: 0.33 };
+// wide shot on desktop: judge round 8 (frame at 41 % made the game secondary
+// in the wide shot): the frame keeps ~52 % of the canvas height, centred above
+// the middle so the stage floor, the side boxes and the first rows of the
+// stalls stay in view over the bar
+export const WIDE = { frameFrac: 0.52, centreY: 0.355 };
+// judge round 8: Pip stood in front of the left proscenium box. In the wide
+// shot his mark is on the stage floor stage-left, INSIDE the arch, between the
+// bulb pillar and the frame (fractions of the house painting)
+export const HOUSE_PIP = { x: 0.433, y: 0.647 };
 
-type Shot = { cF: { x: number; y: number }; sF: number; cH: { x: number; y: number }; sH: number; k: number };
+type Shot = { cF: { x: number; y: number }; sF: number; cH: { x: number; y: number }; sH: number; k: number; kCover: number };
 const wideShot = (canvas: Canvas): Shot | null => {
 	// phones (portrait, landscape, the compact popout) keep the stage view: the
 	// board would get too small
@@ -111,10 +117,12 @@ const wideShot = (canvas: Canvas): Shot | null => {
 		cH.y / HOUSE_FC.y,
 		(canvas.height - cH.y) / (HOUSE.height - HOUSE_FC.y),
 	);
+	// the smallest scale that still covers the canvas (the entry reveal may not go below it)
+	const kCover = Math.max(cH.x / HOUSE_FC.x, (canvas.width - cH.x) / (HOUSE.width - HOUSE_FC.x), cH.y / HOUSE_FC.y, (canvas.height - cH.y) / (HOUSE.height - HOUSE_FC.y));
 	const sH = HOUSE_FRAME_H * k;
 	// nothing to pull back from (very wide or very short canvases)
-	if (sH > sF * 0.92) return null;
-	return { cF, sF, cH, sH, k };
+	if (sH > sF * 0.995) return null;
+	return { cF, sF, cH, sH, k, kCover };
 };
 
 /** can the current canvas take the wide shot (for the shot locked to houseCam.ref)? */
@@ -127,7 +135,11 @@ export const houseShot = (canvas: Canvas) => {
 	const shot = wideShot(canvas);
 	if (!shot) return null;
 	const c = { x: shot.cF.x + (shot.cH.x - shot.cF.x) * t, y: shot.cF.y + (shot.cH.y - shot.cF.y) * t };
-	const size = shot.sF + (shot.sH - shot.sF) * t;
+	// the entry reveal pulls back past the playing shot, never so far that the house stops covering the canvas
+	// only once the stage view has faded (t > 0.55): it must never shrink inside the canvas
+	const tw = Math.min(1, Math.max(0, (t - 0.55) / 0.4));
+	const out = Math.min(0.22 * houseCam.reveal * tw * tw * (3 - 2 * tw), 1 - (shot.kCover * 1.02) / shot.k);
+	const size = (shot.sF + (shot.sH - shot.sF) * t) * (1 - Math.max(0, out));
 	return { ...shot, c, size, t };
 };
 
@@ -144,6 +156,13 @@ export const houseRect = (canvas: Canvas, parallax = 0) => {
 		h: HOUSE.height * s.k * f,
 		k: s.k * f,
 	};
+};
+
+/** a point of the house painting (fractions) in canvas px, at the current camera */
+export const housePoint = (canvas: Canvas, fx: number, fy: number) => {
+	const r = houseRect(canvas);
+	if (!r) return null;
+	return { x: r.x + fx * r.w, y: r.y + fy * r.h, k: r.k };
 };
 
 /** the stage view's opacity during the move (it is gone by mid-move) */

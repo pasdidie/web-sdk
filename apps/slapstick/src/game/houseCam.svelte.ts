@@ -17,7 +17,35 @@ export const houseCam = $state({
 	t: 0,
 	// the theatre whose frame box the shot is locked to (set when the move starts)
 	ref: 'freegame' as 'basegame' | 'freegame',
+	// judge round 8: the wide shot keeps the board big (frame ~52 %), so the
+	// entry plays a reveal: the camera pulls back further (0..1 = up to ~22 %
+	// smaller) to show the whole house, holds, then pushes in to the playing shot
+	reveal: 0,
 });
+
+let revealRaf = 0;
+const smooth = (u: number) => u * u * (3 - 2 * u);
+/** the entry reveal: out with the move, hold on the full house, in to the playing shot */
+export const houseReveal = (ms: number) => {
+	cancelAnimationFrame(revealRaf);
+	if (prefersReducedMotion() || ms <= 0) {
+		houseCam.reveal = 0;
+		return Promise.resolve();
+	}
+	return new Promise<void>((resolve) => {
+		const t0 = performance.now();
+		const tick = (now: number) => {
+			const u = Math.min(1, (now - t0) / ms);
+			houseCam.reveal = u < 0.4 ? smooth(u / 0.4) : u < 0.62 ? 1 : 1 - smooth((u - 0.62) / 0.38);
+			if (u < 1) revealRaf = requestAnimationFrame(tick);
+			else {
+				houseCam.reveal = 0;
+				resolve();
+			}
+		};
+		revealRaf = requestAnimationFrame(tick);
+	});
+};
 
 let raf = 0;
 let resolveRun: (() => void) | null = null;

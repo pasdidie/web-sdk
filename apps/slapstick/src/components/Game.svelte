@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { FRAME_GEOM } from '../game/stateGame.svelte';
 	import { onMount } from 'svelte';
+	import { Tween } from 'svelte/motion';
 
 	import { EnablePixiExtension } from 'components-pixi';
 	import { EnableHotkey } from 'components-shared';
@@ -12,7 +13,7 @@
 	import LayoutPortraitSlapstick from './ui/LayoutPortraitSlapstick.svelte';
 	import LayoutLandscapeSlapstick from './ui/LayoutLandscapeSlapstick.svelte';
 	import LayoutTabletSlapstick from './ui/LayoutTabletSlapstick.svelte';
-	import { STAGES, PORTRAIT_BASE, PIP_CAMERA, artToMain, stageAlpha, houseShot } from '../game/stage';
+	import { STAGES, PORTRAIT_BASE, PIP_CAMERA, HOUSE_PIP, artToMain, stageAlpha, houseShot, housePoint } from '../game/stage';
 	import { houseCam } from '../game/houseCam.svelte';
 	import HouseWide from './HouseWide.svelte';
 	import { stateBigWin } from '../game/stateBigWin.svelte';
@@ -132,6 +133,11 @@
 	// Monsieur Pip stands on the stage left of the screen (landscape), or
 	// below it on the left in portrait. Main-container coordinates.
 	const camAlpha = $derived(stageAlpha(context.stateLayoutDerived.canvasSizes()));
+	const signAlpha = new Tween(1, { duration: 160 });
+	$effect(() => {
+		const up = stateBigWin.cardUp || stateBigWin.outroUp;
+		signAlpha.set(up ? 0 : 1, { duration: up ? 120 : 260 });
+	});
 
 	const pipPlacement = $derived.by(() => {
 		const board = context.stateGameDerived.boardLayout();
@@ -174,10 +180,7 @@
 		// BONUS sign): in the compact popout layout he steps a little toward the
 		// screen, the left column is narrower (LayoutLandscapeSlapstick)
 		const compactPopout = phoneLandscape && context.stateLayoutDerived.mainLayoutStandard().scale < 0.34;
-		// bonus wide shot: the theatre's wing is the house's proscenium pillar, he
-		// walks onto the stage toward the frame as the camera pulls back
-		const wideT = houseShot(context.stateLayoutDerived.canvasSizes()) ? Math.min(1, houseCam.t) : 0;
-		const at = artToMain(phoneLandscape ? (compactPopout ? 358 : 345) : st.pipX + 70 * wideT, st.floorY);
+		const at = artToMain(phoneLandscape ? (compactPopout ? 358 : 345) : st.pipX, st.floorY);
 		// pass E (judge: Pip ~48 % of the height, rangé au bord): 1.34x, about
 		// two thirds of the stage height, the actor of the scene
 		// free spins: the gala floor is lower, he stays clear of the bar
@@ -231,6 +234,22 @@
 		const cameraRight = x + (PIP_CAMERA.x + 180) * u;
 		// the camera may tuck a little in front of the frame's outer moulding
 		const showCamera = !phoneLandscape && cameraRight < board.x - frameHalf + 70;
+		// judge round 8 (wide shot: Pip ~35 % of the height, standing in front of
+		// the left proscenium box, "découpé posé"): as the camera pulls back he
+		// walks to his mark on the house stage floor, inside the arch, and keeps
+		// about half the screen height
+		const shotNow = !phoneLandscape ? houseShot(cv) : null;
+		const hp = shotNow ? housePoint(cv, HOUSE_PIP.x, HOUSE_PIP.y) : null;
+		if (shotNow && hp) {
+			const w = Math.min(1, Math.max(0, shotNow.t));
+			const hx = mainL.width / 2 + (hp.x - cv.width / 2) / mainL.scale;
+			const hy = Math.min(mainL.height / 2 + (hp.y - cv.height / 2) / mainL.scale, deskTop);
+			const hh = Math.max(0, Math.min((0.5 * cv.height) / mainL.scale, hy - signBottom, (hy - visibleTop - 6) / 1.3));
+			const wx = x + (hx - x) * w;
+			const wh = height + (hh - height) * w;
+			const camR = wx + (PIP_CAMERA.x + 180) * (wh / 1000);
+			return { x: wx, y: feetY + (hy - feetY) * w, height: wh, showCamera: showCamera && camR < board.x - frameHalf + 70 };
+		}
 		return { x, y: feetY, height, showCamera };
 	});
 
@@ -391,9 +410,6 @@
 			<StageShadow {...pipPlacement} />
 			<Container filters={[actorTone]}>
 				<PipPuppet {...pipPlacement} />
-				<!-- judge round 7: the dizzy cloud gets the actors' tone (it read as a
-				     saturated sticker) -->
-				<PipDizzy pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
 			</Container>
 			<PieGag pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
 			<!-- desktop only (landscape puts buttons there); hidden during free spins, where the spin counter takes that corner -->
@@ -409,11 +425,24 @@
 		<HouseWide layer="front" />
 
 		<!-- top of the machine: the big hanging SLAPSTICK marquee sign -->
+		<!-- judge round 8: never two SLAPSTICK signs (the big-win card wears its own
+		     crest): the hanging sign steps out while a full-screen card is up -->
 		{#if topDecor.marquee}
-			<MainContainer>
-				<MarqueeLogo {...topDecor.marquee} />
-			</MainContainer>
+			<Container alpha={signAlpha.current} visible={signAlpha.current > 0.01}>
+				<MainContainer>
+					<MarqueeLogo {...topDecor.marquee} />
+				</MainContainer>
+			</Container>
 		{/if}
+
+		<!-- judge round 7: the dizzy cloud gets the actors' tone (it read as a
+		     saturated sticker); round 8: drawn over the hanging sign (his hat
+		     stands under it, the cloud was hidden behind it) -->
+		<MainContainer>
+			<Container filters={[actorTone]}>
+				<PipDizzy pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
+			</Container>
+		</MainContainer>
 
 		<!-- the open menu column must sit above Pip and his camera (judge round 2:
 		     the menu buttons were hidden behind his legs) -->

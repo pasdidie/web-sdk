@@ -15,7 +15,7 @@ import type { Position } from './types';
 import config from './config';
 import { BOOK_AMOUNT_MULTIPLIER } from 'constants-shared/bet';
 import { pickLossGag } from './lossGags';
-import { houseCam, houseCamTo as camMove } from './houseCam.svelte';
+import { houseCam, houseCamTo as camMove, houseReveal } from './houseCam.svelte';
 import { houseWideAvailable } from './stage';
 
 // user request: in the bonus features the camera pulls back to the balcony
@@ -27,6 +27,14 @@ const CAM_OUT_MS = 1100;
 const houseCamTo = (target: 0 | 1, ms: number, ref?: 'basegame' | 'freegame') => {
 	if (ref) houseCam.ref = ref;
 	return camMove(target, houseWideAvailable() ? ms : 0, ref);
+};
+// judge round 8: in, the camera reveals the whole house (pulls back past the
+// playing shot, holds on the crowd), then settles on a board kept big
+const REVEAL_MS = 2500;
+const houseCamIn = (ref: 'basegame' | 'freegame') => {
+	houseCam.ref = ref;
+	const wide = houseWideAvailable();
+	return Promise.all([camMove(1, wide ? CAM_IN_MS : 0, ref), houseReveal(wide ? REVEAL_MS : 0)]).then(() => {});
 };
 
 // judge round 3: the bar read $6,270 at the end of a 5,000x round. The books
@@ -271,7 +279,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		});
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 		// the curtain is open on the gala: the camera pulls back to the balcony
-		await houseCamTo(1, CAM_IN_MS, 'freegame');
+		await houseCamIn('freegame');
 		eventEmitter.broadcast({ type: 'freeSpinCounterShow' });
 		stateUi.freeSpinCounterShow = true;
 		eventEmitter.broadcast({
@@ -478,9 +486,15 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// no reveal in a Silver Reels round: settle anything still spinning
 		stateGameDerived.enhancedBoard.settle(stateGameDerived.boardRaw());
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'anticipation' });
-		// Silver Reels: the camera pulls back to the balcony before the reels lock in
-		await houseCamTo(1, CAM_IN_MS, 'basegame');
-		await eventEmitter.broadcastAsync({ type: 'holdShow', coins: bookEvent.coins, respins: bookEvent.respins });
+		// Silver Reels: the curtain call first, then (judge round 8: the camera
+		// went out, came back for the curtain, went out again) the camera pulls
+		// back to the balcony once, after the curtain opens, before the reels lock in
+		await eventEmitter.broadcastAsync({
+			type: 'holdShow',
+			coins: bookEvent.coins,
+			respins: bookEvent.respins,
+			onRevealed: () => houseCamIn('basegame'),
+		});
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'watch' });
 	},
 	holdRespin: async (bookEvent: BookEventOfType<'holdRespin'>) => {

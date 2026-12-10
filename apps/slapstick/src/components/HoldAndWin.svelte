@@ -2,7 +2,7 @@
 	import type { HoldCoin } from '../game/typesBookEvent';
 
 	export type EmitterEventHold =
-		| { type: 'holdShow'; coins: HoldCoin[]; respins: number }
+		| { type: 'holdShow'; coins: HoldCoin[]; respins: number; onRevealed?: () => Promise<void> }
 		| { type: 'holdRespin'; newCoins: HoldCoin[]; respinsLeft: number }
 		| { type: 'holdCollect'; coinTotal: number; fullHouse: number; doubled: boolean; amount: number }
 		| { type: 'holdHide' };
@@ -26,7 +26,8 @@
 	import { onMount } from 'svelte';
 	import { Tween } from 'svelte/motion';
 	import { backOut, cubicOut } from 'svelte/easing';
-	import { BaseSprite, Container, Graphics, Rectangle, Sprite, Text } from 'pixi-svelte';
+	import { BaseSprite, Container, Rectangle, Sprite, Text } from 'pixi-svelte';
+	import { FRAME_GEOM } from '../game/stateGame.svelte';
 	import { stateBet } from 'state-shared';
 	import { BOOK_AMOUNT_MULTIPLIER } from 'constants-shared/bet';
 	import { stateBigWin } from '../game/stateBigWin.svelte';
@@ -121,7 +122,7 @@
 	};
 
 	context.eventEmitter.subscribeOnMount({
-		holdShow: async ({ coins, respins: n }) => {
+		holdShow: async ({ coins, respins: n, onRevealed }) => {
 			reels = [];
 			total = 0;
 			banner = '';
@@ -140,6 +141,8 @@
 					show.set(1, { duration: 0 });
 				},
 			} as any);
+			context.eventEmitter.broadcast({ type: 'boardFrameGlowShow' } as any);
+			await onRevealed?.();
 			context.eventEmitter.broadcast({ type: 'pipMood', mood: 'watch' } as any);
 			await land(coins);
 			await wait(300);
@@ -198,6 +201,7 @@
 		},
 		holdHide: async () => {
 			if (!active) return;
+			context.eventEmitter.broadcast({ type: 'boardFrameGlowHide' } as any);
 			await show.set(0, { duration: still ? 0 : 320 });
 			active = false;
 			reels = [];
@@ -236,20 +240,11 @@
 		[0, 1, 2].flatMap((reel) => [1, 2, 3].map((row) => ({ reel, row, key: `${reel}-${row}` }))),
 	);
 
-	const BULB_R = SYMBOL_SIZE * 0.075;
-	const drawBulbs = (g: import('pixi.js').Graphics) => {
-		for (let i = 0; i < 3; i++) {
-			const x = boardCenterX + (i - 1) * BULB_R * 4;
-			const y = top - SYMBOL_SIZE * 0.34;
-			const on = i < respins;
-			const glow = on ? 0.75 + 0.25 * Math.sin(time * 6 + i) : 0.15;
-			const f = bulbFlash * (0.6 + 0.4 * Math.sin(time * 40));
-			g.circle(x, y, BULB_R * 1.5).fill({ color: 0x1a1814, alpha: 0.95 });
-			g.circle(x, y, BULB_R * 1.5).stroke({ width: 1.5, color: 0x9a958a });
-			g.circle(x, y, BULB_R * (2.8 + f)).fill({ color: 0xfff6dc, alpha: 0.12 * glow + 0.2 * f });
-			g.circle(x, y, BULB_R).fill({ color: on ? 0xfffbea : 0x4a463e, alpha: 0.5 + 0.5 * glow });
-		}
-	};
+	// the respins / total tickets (ui5_ticket.png 691x237, the free spins counter's art)
+	const TKW = SYMBOL_SIZE * 3.2;
+	const TKH = TKW * (237 / 691);
+	const frameTopY = $derived((top + bottom) / 2 - FRAME_GEOM.visibleH * 0.5);
+	const frameBottomY = $derived((top + bottom) / 2 + FRAME_GEOM.visibleH * 0.5);
 </script>
 
 {#if active}
@@ -289,13 +284,20 @@
 			</Container>
 		{/each}
 
-		<!-- respins left: three marquee bulbs, the total under the screen -->
-		<Rectangle anchor={0.5} x={boardCenterX} y={top - SYMBOL_SIZE * 0.42} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 0.42} backgroundColor={0x0b0b0a} alpha={0.9} borderRadius={8} />
-		<Text anchor={{ x: 0.5, y: 1 }} x={boardCenterX} y={top - SYMBOL_SIZE * 0.47} text="RESPINS" style={silverText(SYMBOL_SIZE * 0.18)} />
-		<Graphics draw={(g) => drawBulbs(g)} />
+		<!-- judge round 8 ("RESPINS" and "TOTAL" unreadable at 920x520): both on
+		     the painted ticket of the free spins counter, hung over the frame's top
+		     moulding (respins left) and under its bottom one (the total) -->
+		<Container x={boardCenterX} y={frameTopY - TKH * 0.06} scale={1 + bulbFlash * 0.12} visible={!stateBigWin.cardUp}>
+			<Sprite key="ui5_ticket" anchor={0.5} width={TKW} height={TKH} />
+			<Text anchor={0.5} y={-TKH * 0.18} text="RESPINS" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
+			<Text anchor={0.5} y={TKH * 0.15} text={`${respins}`} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
+		</Container>
 		{#if total > 0}
-			<Rectangle anchor={0.5} x={boardCenterX} y={bottom + SYMBOL_SIZE * 0.3} width={SYMBOL_SIZE * 2.6} height={SYMBOL_SIZE * 0.42} backgroundColor={0x0b0b0a} alpha={0.92} borderRadius={8} />
-			<Text anchor={0.5} x={boardCenterX} y={bottom + SYMBOL_SIZE * 0.3} text={`TOTAL ${money(total)}`} style={silverText(SYMBOL_SIZE * 0.24)} />
+			<Container x={boardCenterX} y={frameBottomY + TKH * 0.12}>
+				<Sprite key="ui5_ticket" anchor={0.5} width={TKW} height={TKH} />
+				<Text anchor={0.5} y={-TKH * 0.18} text="TOTAL" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
+				<Text anchor={0.5} y={TKH * 0.15} text={money(total)} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
+			</Container>
 		{/if}
 		{#if banner}
 			{@const CW = REEL_PITCH * 2.8}

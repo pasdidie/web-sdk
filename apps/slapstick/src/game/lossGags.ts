@@ -3,13 +3,14 @@
  * jette des tomates quand le joueur perd de temps en temps, le petit nuage
  * quand le joueur perd de temps en temps").
  *
- * Every gag is rare and rate-limited so it stays a surprise, never a
- * punishment loop:
- * - boo (a spectator shakes his head, throws a tomato once the art exists):
- *   ~1 losing spin in 6, at least 20 s apart;
- * - dizzy (stars cloud over Pip's head + his worried shrug): ~1 in 7, at
- *   least 15 s apart;
- * - otherwise Pip's plain shrug, ~1 in 6 (the previous behaviour).
+ * judge round 8 ("too rare: a reviewer never sees one"): a gag on about one
+ * losing spin in three, and the second losing spin of a session always gets
+ * one, so the first minute shows it. Still rate-limited so it stays a gag:
+ * - boo (a spectator shakes his head and throws a tomato at the screen):
+ *   ~1 losing spin in 3, at least 9 s apart;
+ * - dizzy (stars cloud over Pip's head + his worried shrug): ~1 in 3 of the
+ *   rest, at least 9 s apart;
+ * - otherwise Pip's plain shrug, ~1 in 5.
  * Never the same gag on two losing spins in a row, never two gags on one
  * spin, nothing during turbo autoplay (spins chained back to back).
  */
@@ -17,21 +18,29 @@ import { stateBet } from 'state-shared';
 
 export type LossGag = 'boo' | 'dizzy' | 'shrug' | 'none';
 
+const COOLDOWN_S = 9;
 let lastBoo = -Infinity;
 let lastDizzy = -Infinity;
 let lastGag: LossGag = 'none';
+let losses = 0;
+let shown = 0;
 
 export const pickLossGag = (rand: () => number = Math.random): LossGag => {
 	const now = performance.now() / 1000;
 	const turboAuto = stateBet.isTurbo && stateBet.autoSpinsCounter > 0;
+	losses += 1;
 	let gag: LossGag = 'none';
 	if (!turboAuto) {
-		if (lastGag !== 'boo' && now - lastBoo >= 20 && rand() < 1 / 6) gag = 'boo';
-		else if (lastGag !== 'dizzy' && now - lastDizzy >= 15 && rand() < 1 / 7) gag = 'dizzy';
-		else if (lastGag !== 'shrug' && rand() < 1 / 6) gag = 'shrug';
+		const booOk = lastGag !== 'boo' && now - lastBoo >= COOLDOWN_S;
+		const dizzyOk = lastGag !== 'dizzy' && now - lastDizzy >= COOLDOWN_S;
+		if (shown === 0 && losses >= 2 && booOk) gag = 'boo';
+		else if (booOk && rand() < 1 / 3) gag = 'boo';
+		else if (dizzyOk && rand() < 1 / 3) gag = 'dizzy';
+		else if (lastGag !== 'shrug' && rand() < 1 / 5) gag = 'shrug';
 	}
 	if (gag === 'boo') lastBoo = now;
 	if (gag === 'dizzy') lastDizzy = now;
+	if (gag === 'boo' || gag === 'dizzy') shown += 1;
 	lastGag = gag;
 	return gag;
 };

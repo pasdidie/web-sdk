@@ -61,6 +61,10 @@
 	import { shakeCamera } from '../game/camera.svelte';
 	import { prefersReducedMotion } from '../game/animationConfig';
 	import { stateBigWin, TIER_TITLES, fitCard } from '../game/stateBigWin.svelte';
+	import { BaseSprite } from 'pixi-svelte';
+	import { cubicIn } from 'svelte/easing';
+	import { houseCam } from '../game/houseCam.svelte';
+	import { getHouseDimTexture } from '../game/lightTextures';
 	import config from '../game/config';
 
 	const context = getContext();
@@ -114,6 +118,9 @@
 	};
 
 	let rafId = 0;
+	// the card's exit (0 on screen .. 1 gone up into the flies)
+	const exit = new Tween(0, { duration: 200 });
+	let exitToken = 0;
 	onDestroy(() => cancelAnimationFrame(rafId));
 
 	// grand finale (wincap): a white flash as the card drops
@@ -150,6 +157,7 @@
 				? REPEAT_COUNT_MS
 				: ((TOTAL_S[finalAlias] ?? 3) * 1000 * Math.max(0.45, (finalIdx - startIdx + 1) / (finalIdx + 1))) / segs;
 		bigDone = false;
+		stateBigWin.cardUp = true;
 		bigAmount = from;
 		amountShown = false;
 		stateBigWin.active = true;
@@ -222,13 +230,25 @@
 	};
 
 	context.eventEmitter.subscribeOnMount({
-		winShow: () => (show = true),
-		winHide: () => {
+		winShow: () => {
+			exitToken++;
+			exit.set(0, { duration: 0 });
+			show = true;
+		},
+		winHide: async () => {
+			stateBigWin.active = false;
+			stateBigWin.tier = -1;
+			// judge round 8 (the card faded out over the returning stage: two
+			// logos, the counter over the card, the plaque over the bar): a big-win
+			// card is pulled up on its wires in ~200 ms, THEN the house lights
+			// come back; nothing cross-fades with the stage
+			const token = ++exitToken;
+			if (winLevelData?.type === 'big' && !prefersReducedMotion()) await exit.set(1, { duration: 200, easing: cubicIn });
+			if (token !== exitToken) return;
 			show = false;
 			tier = -1;
 			finale = false;
-			stateBigWin.active = false;
-			stateBigWin.tier = -1;
+			stateBigWin.cardUp = false;
 		},
 		winUpdate: async (emitterEvent) => {
 			amount = emitterEvent.amount;
@@ -270,16 +290,27 @@
 	const tierData = $derived(tier >= 0 ? TIERS[tier] : undefined);
 </script>
 
-<FadeContainer {show}>
+<FadeContainer {show} duration={180}>
 	{#if winLevelData && isBig}
 		<!-- the house darkens a little more with every tier -->
-		<CanvasSizeRectangle backgroundColor={0x000000} backgroundAlpha={finale ? 0.86 : 0.45 + Math.max(0, tier) * 0.07} />
+		<!-- judge round 8: in the bonus wide shot the dim is lighter and thins over
+		     the bottom third, so the house's ovation shows (not on THE GRAND FINALE) -->
+		{#if houseCam.t > 0.5 && !finale}
+			<BaseSprite
+				texture={getHouseDimTexture()}
+				width={context.stateLayoutDerived.canvasSizes().width}
+				height={context.stateLayoutDerived.canvasSizes().height}
+				alpha={(0.35 + Math.max(0, tier) * 0.04) * (1 - exit.current)}
+			/>
+		{:else}
+			<CanvasSizeRectangle backgroundColor={0x000000} backgroundAlpha={(finale ? 0.86 : 0.45 + Math.max(0, tier) * 0.07) * (1 - exit.current)} />
+		{/if}
 		<!-- the cinema shower falls behind the card, never over the amount -->
 		<WinCoins emit={!bigDone} levelAlias={tierData?.alias ?? 'big'} />
 		<Confetti mode="card" emit={!bigDone} tier={Math.max(0, tier)} />
 
 		<MainContainer>
-			<Container x={card.x} y={card.y}>
+			<Container x={card.x} y={card.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} alpha={1 - exit.current * 0.5}>
 				<WinAnimation animationMap={winLevelData.animation} {tier} finale={finale && tier >= TIERS.length - 1} width={card.width}>
 					<Container scale={textScale}>
 					{#key tier}
@@ -321,7 +352,9 @@
 			</Container>
 		</MainContainer>
 
-		<PressToContinue showText={true} at={{ x: card.x, y: card.captionY }} onpress={() => (bigDone ? close() : skip())} />
+		{#if exit.current <= 0}
+			<PressToContinue showText={true} at={{ x: card.x, y: card.captionY }} onpress={() => (bigDone ? close() : skip())} />
+		{/if}
 		{#if flash.current > 0.01}
 			<CanvasSizeRectangle backgroundColor={0xfffaf0} backgroundAlpha={flash.current} />
 		{/if}

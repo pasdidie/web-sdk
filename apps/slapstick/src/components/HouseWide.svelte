@@ -13,7 +13,7 @@
 	import { getContextApp, getContextParent } from 'pixi-svelte';
 
 	import { getContext } from '../game/context';
-	import { houseRect, houseShot } from '../game/stage';
+	import { houseRect, houseShot, HOUSE_PIP } from '../game/stage';
 	import { prefersReducedMotion } from '../game/animationConfig';
 	import { cells, crowd, crowdTick, crowdReact, cellJump } from '../game/houseCrowd';
 	import HOUSE from '../game/house.json';
@@ -39,7 +39,29 @@
 	const plate = new PIXI.Sprite(PIXI.Texture.EMPTY);
 	root.addChild(plate);
 	const mine = HOUSE.cells.map((c, i) => ({ art: c, state: cells[i], sprite: new PIXI.Sprite(PIXI.Texture.EMPTY) })).filter((c) => (c.art.group === 'front') === front);
-	for (const c of mine) root.addChild(c.sprite);
+	// judge round 8: the near plane is lifted over the stage apron; its cheering
+	// cells are clipped to the band (else raised arms and the rows painted
+	// behind them float over the stage). White mask, alpha ramp = the band's feather.
+	const cellBox = new PIXI.Container();
+	root.addChild(cellBox);
+	let bandMask: PIXI.Sprite | null = null;
+	if (front) {
+		const el = document.createElement('canvas');
+		el.width = 4;
+		el.height = 256;
+		const g = el.getContext('2d')!;
+		const ramp = 60 / (HOUSE.height - HOUSE.nearY);
+		const grad = g.createLinearGradient(0, 0, 0, 256);
+		grad.addColorStop(0, 'rgba(255,255,255,0)');
+		grad.addColorStop(ramp, 'rgba(255,255,255,1)');
+		grad.addColorStop(1, 'rgba(255,255,255,1)');
+		g.fillStyle = grad;
+		g.fillRect(0, 0, 4, 256);
+		bandMask = new PIXI.Sprite(PIXI.Texture.from(el));
+		root.addChild(bandMask);
+		cellBox.mask = bandMask;
+	}
+	for (const c of mine) cellBox.addChild(c.sprite);
 
 	// the back layer owns the crowd's reactions
 	if (!front)
@@ -71,12 +93,29 @@
 			const r = houseRect(canvas, PARALLAX);
 			root.visible = !!r && !!tex('house_plate');
 			if (r && root.visible) {
+				const barTop = canvas.height - 163 * context.stateLayoutDerived.mainLayoutStandard().scale;
+				// judge round 8: with the board kept big, the stalls fell under the
+				// bar. The near plane (the stalls' last rows, the balcony rail) rises
+				// with the camera move (parallax: it is the plane closest to the lens)
+				// until its heads show above the bar, in front of the stage apron
+				// never over Pip's feet on the stage floor (stage.ts HOUSE_PIP)
+				const feet = r.y + HOUSE_PIP.y * HOUSE.height * r.k;
+				const nearTop = Math.max(barTop - 0.15 * canvas.height, feet + 0.012 * canvas.height);
+				const lift = front && shot ? Math.max(0, r.y + HOUSE.nearY * r.k - nearTop) * Math.min(1, Math.max(0, shot.t)) : 0;
 				if (front) {
 					const t = tex('house_near');
 					if (t && plate.texture !== t) plate.texture = t;
-					plate.position.set(r.x, r.y + HOUSE.nearY * r.k + crowd.lean * -5 * r.k);
+					plate.position.set(r.x, r.y - lift + HOUSE.nearY * r.k + crowd.lean * -5 * r.k);
 					plate.width = r.w;
 					plate.height = (HOUSE.height - HOUSE.nearY) * r.k;
+					if (bandMask) {
+						// only once lifted: in the plain balcony shot the cells stay whole
+						bandMask.visible = lift > 1;
+						cellBox.mask = lift > 1 ? bandMask : null;
+						bandMask.position.set(plate.x, plate.y - 12 * r.k);
+						bandMask.width = plate.width;
+						bandMask.height = plate.height + 12 * r.k;
+					}
 				} else {
 					const t = tex('house_plate');
 					if (t && plate.texture !== t) plate.texture = t;
@@ -90,9 +129,13 @@
 					c.sprite.alpha = c.state.level;
 					c.sprite.visible = c.state.level > 0.01;
 					const lean = c.state.front ? crowd.lean * -5 : crowd.lean * -2;
-					c.sprite.position.set(r.x + c.art.x * r.k, r.y + (c.art.y + cellJump(c.state) + lean) * r.k);
+					c.sprite.position.set(r.x + c.art.x * r.k, r.y - lift + (c.art.y + cellJump(c.state) + lean) * r.k);
 					c.sprite.width = c.art.w * r.k;
 					c.sprite.height = c.art.h * r.k;
+					// on screen (and above the bar): the idle crowd picks these first
+					const cx0 = r.x + c.art.x * r.k;
+					const cy0 = r.y - lift + c.art.y * r.k;
+					c.state.seen = cx0 < canvas.width && cx0 + c.sprite.width > 0 && cy0 < barTop - 20 && cy0 + c.sprite.height > 0;
 				}
 			}
 			frame = requestAnimationFrame(tick);

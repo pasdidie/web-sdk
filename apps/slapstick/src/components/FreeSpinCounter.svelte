@@ -25,6 +25,7 @@
 	import { SYMBOL_SIZE } from '../game/constants';
 	import { FRAME_GEOM } from '../game/stateGame.svelte';
 	import { prefersReducedMotion } from '../game/animationConfig';
+	import { stateBigWin } from '../game/stateBigWin.svelte';
 
 	const context = getContext();
 	const still = prefersReducedMotion();
@@ -89,7 +90,8 @@
 		still ? 0 : 0.05 * Math.exp(-Math.min(ds, fs) * 2.6) * Math.sin(Math.min(ds, fs) * 8) + 0.008 * Math.sin(t * 1.6),
 	);
 	const pop = $derived(fs > 0.7 ? 1 : fs < 0.18 ? 1 : 1 + 0.18 * Math.exp(-(fs - 0.18) * 7) * Math.sin((fs - 0.18) * 14));
-	const alpha = $derived(shown ? Math.min(1, ds / 0.15) : 0);
+	// judge round 8: the ticket steps out while a big-win card is up (it showed over the card)
+	const alpha = $derived(shown && !stateBigWin.cardUp ? Math.min(1, ds / 0.15) : 0);
 	// the count swaps while the card is edge-on (first half of the flip shows the old one)
 	const shownCount = $derived(fs < 0.18 ? prevCount : stateUi.freeSpinCounterCurrent);
 	const t_ = stateI18nDerived.translate;

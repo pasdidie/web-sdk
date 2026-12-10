@@ -17,6 +17,11 @@
 // (judge rounds 3 and 4: neither the same card again nor a small banner).
 export const stateBigWin = $state({
 	active: false,
+	// judge round 8 (two SLAPSTICK logos, the spin counter over the card): a
+	// full-screen card (big win / free spins end) is up or leaving; the hanging
+	// marquee sign and the spins-left ticket step out until it has gone
+	cardUp: false,
+	outroUp: false,
 	tier: -1,
 	from: 0,
 	maxWin: false,

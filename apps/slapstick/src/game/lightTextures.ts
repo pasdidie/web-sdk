@@ -6,7 +6,7 @@ import { Texture } from 'pixi.js';
  * the projector beam cone. Effects only, the symbol art itself is Gemini.
  */
 const CREAM = '242, 238, 228';
-const cache: Partial<Record<'halo' | 'beam', Texture>> = {};
+const cache: Partial<Record<'halo' | 'beam' | 'dim', Texture>> = {};
 
 const canvas = (width: number, height: number) => {
 	const element = document.createElement('canvas');
@@ -100,4 +100,22 @@ export const getShadowTexture = () => {
 	ctx.fillStyle = gradient;
 	ctx.fillRect(0, 0, size, size);
 	return (shadowTex = Texture.from(element));
+};
+
+/**
+ * judge round 8 (the big-win dim hid the cheering house): a vertical dim, full
+ * over the upper two thirds, thinning over the bottom third where the crowd
+ * cheers in the wide shot. Black, alpha only (stretched over the canvas).
+ */
+export const getHouseDimTexture = () => {
+	if (cache.dim) return cache.dim;
+	const { element, ctx } = canvas(4, 256);
+	const gradient = ctx.createLinearGradient(0, 0, 0, 256);
+	gradient.addColorStop(0, 'rgba(0, 0, 0, 1)');
+	gradient.addColorStop(0.55, 'rgba(0, 0, 0, 1)');
+	gradient.addColorStop(0.72, 'rgba(0, 0, 0, 0.4)');
+	gradient.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
+	ctx.fillStyle = gradient;
+	ctx.fillRect(0, 0, 4, 256);
+	return (cache.dim = Texture.from(element));
 };
