@@ -11,6 +11,7 @@
 	import { waitForTimeout } from 'utils-shared/wait';
 
 	import assets from '../game/assets';
+	import { stateApp } from '../game/stateApp';
 	import { prefersReducedMotion } from '../game/animationConfig';
 
 	type Props = { oncomplete?: () => void };
@@ -23,12 +24,21 @@
 	let count = $state<number | null>(3);
 
 	onMount(async () => {
-		if (!prefersReducedMotion()) {
-			for (const n of [3, 2, 1]) {
-				count = n;
-				await waitForTimeout(STEP_MS);
+		// user 2026-12-10: the template's black screen with the purple progress
+		// bar must never show -> the leader keeps counting until every game
+		// asset is loaded, then the title card, then the game's own title screen
+		const t0 = performance.now();
+		do {
+			if (!prefersReducedMotion()) {
+				for (const n of [3, 2, 1]) {
+					count = n;
+					await waitForTimeout(STEP_MS);
+				}
+			} else {
+				count = null;
+				await waitForTimeout(300);
 			}
-		}
+		} while (!stateApp.loaded && performance.now() - t0 < 30000); // cap: never hide an auth/RGS error modal forever
 		count = null;
 		await waitForTimeout(1400);
 		loading = false;

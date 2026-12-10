@@ -39,11 +39,7 @@ export default {
 		type: 'font',
 		src: new URL('../../assets/fonts/purpleFont/mm_purple.xml', import.meta.url).href,
 	},
-	progressBar: {
-		type: 'sprites',
-		src: new URL('../../assets/sprites/progressBar/progressBar.json', import.meta.url).href,
-		preload: true,
-	},
+	// progressBar (template purple bar) removed 2026-12-10: the HTML leader covers the load
 	// pass I: the template's localised FREE SPINS / WIN title atlases (freeSpins,
 	// winSmall) were never drawn and both carried a "totalwin.png" frame (Pixi
 	// cache key warning): removed
