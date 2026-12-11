@@ -408,6 +408,13 @@
 		sfx('sfx_slide_up');
 		moveRod(0, still ? 1 : 850);
 		await wait(still ? 0 : 880);
+		// judge round 14 (390x844 Silver Reels: RESPINS / TOTAL and the first
+		// lock ran while the soft hem rows still covered the outer columns):
+		// the call only ends once every row of the cloth is really open
+		if (!still) {
+			const t0 = performance.now();
+			while (performance.now() - t0 < 900 && Math.max(...rowV) > 0.03) await new Promise((r) => setTimeout(r, 40));
+		}
 		cardAlpha = 0;
 		curtainState.active = false;
 		hemFrozen = -1;

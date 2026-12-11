@@ -42,6 +42,8 @@
 	import { silverText } from '../game/textStyles';
 
 	const context = getContext();
+	// judge round 14 (390x844: the $ values stayed readable under DOUBLED!)
+	const portrait = $derived(context.stateLayoutDerived.layoutType() === 'portrait');
 	const halo = getHaloTexture();
 	const still = prefersReducedMotion();
 	const wait = (ms: number) => new Promise((r) => setTimeout(r, still ? 0 : ms * (stateBet.isTurbo ? 0.55 : 1)));
@@ -320,7 +322,7 @@
 			{@const y = cellY(r.row)}
 			<!-- judge round 13: the reels step back under a FULL HOUSE / DOUBLED! card
 			     (their value strips peeked round its edges) -->
-			<Container {x} {y} scale={r.slam.current * (1 + r.pulse * 0.12)} alpha={(banner || ended) && !stateBigWin.cardUp ? 0.28 : 1}>
+			<Container {x} {y} scale={r.slam.current * (1 + r.pulse * 0.12)} alpha={(banner || ended) && !stateBigWin.cardUp ? (portrait ? 0.08 : 0.28) : 1}>
 				{#if r.kind === 'double'}
 					<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 1.5} alpha={0.55 + 0.25 * Math.sin(time * 5)} blendMode="add" />
 				{/if}

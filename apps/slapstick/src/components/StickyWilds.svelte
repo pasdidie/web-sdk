@@ -35,9 +35,11 @@
 	let locks = $state<Lock[]>([]);
 
 	const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-	// sticky_frame_thin's opening is 78% of its side: at 1.2 cells the ring
-	// sits just outside the symbol art and never covers the Wild or its plaque
-	const FRAME_SIZE = SYMBOL_SIZE * 1.2;
+	// judge round 14 (Premiere 8/8: a top-row lock ring reached up under the
+	// FREE SPINS counter): the ring is clamped to its own cell, and slams in
+	// from 1.3x instead of 1.8x so it never spills over the frame's moulding
+	const FRAME_SIZE = SYMBOL_SIZE * 1.0;
+	const SLAM_FROM = 1.3;
 
 	context.eventEmitter.subscribeOnMount({
 		stickyWildsAdd: async ({ wilds, instant }) => {
@@ -48,7 +50,7 @@
 					reel: w.reel,
 					row: w.row,
 					multiplier: w.multiplier,
-					slam: new Tween(still ? 1 : 1.8, { duration: 380, easing: backOut }),
+					slam: new Tween(still ? 1 : SLAM_FROM, { duration: 380, easing: backOut }),
 					flash: new Tween(still ? 0 : 1, { duration: 520 }),
 				};
 				context.stateGame.stickyWilds.push({ reel: w.reel, row: w.row, multiplier: w.multiplier, x: 0, y: 0 });

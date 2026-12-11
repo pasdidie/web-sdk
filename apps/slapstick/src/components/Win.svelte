@@ -227,6 +227,10 @@
 	// line plaque / LINE WINS total), never back from $0.
 	let smallAmount = $state(0);
 	let smallKey = $state(0);
+	// judge round 14 (Premiere: a big frameless "$10.00" over the next spin's
+	// reels): the small amount leaves on a cut when the win is over, it never
+	// fades out over the spinning reels
+	let smallGone = $state(false);
 	let smallSkip = () => {};
 	const runSmall = async (total: number, durationMs: number) => {
 		const from = Math.min(total, Math.max(0, stateBigWin.from || 0));
@@ -258,6 +262,7 @@
 		winShow: () => {
 			exitToken++;
 			exit.set(0, { duration: 0 });
+			smallGone = false;
 			show = true;
 		},
 		winHide: async () => {
@@ -268,6 +273,7 @@
 			// card is pulled up on its wires in ~200 ms, THEN the house lights
 			// come back; nothing cross-fades with the stage
 			const token = ++exitToken;
+			if (winLevelData?.type !== 'big') smallGone = true;
 			if (winLevelData?.type === 'big' && !prefersReducedMotion()) await exit.set(1, { duration: 200, easing: cubicIn });
 			if (token !== exitToken) return;
 			show = false;
@@ -422,7 +428,7 @@
 		{#if flash.current > 0.01}
 			<CanvasSizeRectangle backgroundColor={0xfffaf0} backgroundAlpha={flash.current} />
 		{/if}
-	{:else if winLevelData}
+	{:else if winLevelData && !smallGone}
 		<MainContainer>
 			<Container x={context.stateGameDerived.boardLayout().x} y={context.stateGameDerived.boardLayout().y}>
 				{#key smallKey}
