@@ -149,7 +149,9 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// so like a big win the bar stays put during the line show
 		const nextEvent = bookEvents.find((e) => (e as any).index === (bookEvent as any).index + 1);
 		const capNext = nextEvent?.type === 'wincap';
-		const bigNext = capNext || (winLevelMap[nextSetWin?.winLevel as WinLevel]?.type ?? '') === 'big';
+		// (a round below its price shows its big win as a plain one: no card)
+		const bigNext =
+			capNext || ((winLevelMap[nextSetWin?.winLevel as WinLevel]?.type ?? '') === 'big' && !belowCost(bookEvents));
 		const wins = bookEvent.wins;
 		const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -191,15 +193,16 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const lineAmount = (win: (typeof wins)[number]) => Math.max(0, Math.min(win.win, headroom - running));
 		const showLine = async (win: (typeof wins)[number], ms: number) => {
 			const amount = lineAmount(win);
-			stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount, multiplier: win.meta.multiplier };
+			// judge round 15 (the card opened straight on SENSATIONAL $105, no
+			// count-up, no climb): before a big win the lines are shown WITHOUT
+			// amounts (frames, badge, light) and the bar stays on the pre-spin
+			// total; the card then counts the whole win from $0 through every tier
+			// and the bar mirrors it (winBase + card), so nothing ever goes down.
+			// Small / medium wins keep their plaque amounts and the climbing bar.
+			stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount, multiplier: win.meta.multiplier, quiet: bigNext };
 			stateGame.winLine = win.positions;
 			running += amount;
-			// judge round 14 (FS: the plaque read $80 while the bar sat on the old
-			// total until the card counted): the bar climbs with every plaque,
-			// before a big win too; the card then counts only the rest, from the
-			// spin's running total, so no number ever goes down
-			stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, winBase + running);
-			if (bigNext && !capNext) stateBigWin.from = Math.max(stateBigWin.from, running);
+			if (!bigNext) stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, winBase + running);
 			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_small' });
 			playCells(win.positions);
 			await wait(ms);
@@ -208,10 +211,12 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		if (wins.length === 1) {
 			const win = wins[0];
 			const amount = lineAmount(win);
-			stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount, multiplier: win.meta.multiplier };
+			stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount, multiplier: win.meta.multiplier, quiet: bigNext };
 			stateGame.winLine = win.positions;
-			stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, winBase + amount);
-			if (!bigNext || !capNext) stateBigWin.from = amount;
+			if (!bigNext) {
+				stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, winBase + amount);
+				stateBigWin.from = amount;
+			}
 			await animateSymbols({ positions: win.positions });
 		} else if (bigNext) {
 			// lines one by one (even in turbo, quickly), then straight to the card

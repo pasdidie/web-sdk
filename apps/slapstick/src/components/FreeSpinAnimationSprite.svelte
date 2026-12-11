@@ -55,7 +55,10 @@
 			return;
 		}
 		let landedSent = false;
-		const t0 = performance.now();
+		// judge round 15 (1080: "PRESS ANYWHERE" crossed "SILVER REELS TOTAL" while
+		// the card was still falling): the 1.2 s fallback counts SIMULATED time;
+		// on a slow renderer real time ran past it while the card was still up
+		let simT = 0;
 		let vel = 0;
 		let rv = 0;
 		let last = performance.now();
@@ -64,6 +67,7 @@
 			// real time, integrated in small sub-steps so it lands on schedule
 			const dtAll = Math.min(0.25, (now - last) / 1000);
 			last = now;
+			simT += dtAll;
 			const k = 150;
 			const n = Math.max(1, Math.ceil(dtAll / 0.008));
 			const dt = dtAll / n;
@@ -78,7 +82,7 @@
 				swing += rv * dt;
 			}
 			// settled enough to read: within 2 % of rest and slow (or 1.2 s at most)
-			if (!landedSent && ((Math.abs(drop) < 0.02 && Math.abs(vel) < 0.15 && Math.abs(swing) < 0.03) || now - t0 > 1200)) {
+			if (!landedSent && ((Math.abs(drop) < 0.02 && Math.abs(vel) < 0.15 && Math.abs(swing) < 0.03) || simT > 1.2)) {
 				landedSent = true;
 				props.onlanded?.();
 			}

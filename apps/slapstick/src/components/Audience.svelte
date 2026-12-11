@@ -132,6 +132,15 @@
 
 	type Tomato = { stage: 'fly' | 'splat'; t0: number; from: PIXI.Point; to: PIXI.Point; apex: PIXI.Point; sprite: PIXI.Sprite };
 	const tomatoes: Tomato[] = [];
+	// judge round 15 (a splat stuck on the glass for several spins, over the next
+	// win's plaque): tomatoes run on the wall clock, not on the crowd's clamped
+	// clock (which slows down with the frame rate), and any tomato still on
+	// screen is wiped when a spin starts or a win shows
+	const wall = () => performance.now() / 1000;
+	const clearTomatoes = () => {
+		for (const tm of tomatoes) tm.sprite.destroy();
+		tomatoes.length = 0;
+	};
 
 	const throwTomato = (head: Head | null, g: Group | null) => {
 		const whole = tex('fx_tomato_whole');
@@ -161,12 +170,13 @@
 		const sprite = new PIXI.Sprite(flight);
 		sprite.anchor.set(0.5);
 		fx.addChild(sprite);
-		tomatoes.push({ stage: 'fly', t0: time, from, to, apex, sprite });
+		tomatoes.push({ stage: 'fly', t0: wall(), from, to, apex, sprite });
 		context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_pie_throw' });
 	};
 
 	context.eventEmitter.subscribeOnMount({
 		pipMood: ({ mood: m }) => {
+			if (m === 'crank') clearTomatoes();
 			if (m === 'anticipation') setMood('lean', 4000);
 			else if (m === 'winSmall') setMood('nod', 1400);
 			else if (m === 'winMedium') setMood('bounce', 1800);
@@ -177,6 +187,7 @@
 			cheerLevel = tier;
 			setMood('cheer', 60000);
 		},
+		winShow: () => clearTomatoes(),
 		winHide: () => {
 			if (mood === 'cheer') setMood('idle', 0);
 			cheerLevel = 0;
@@ -267,7 +278,7 @@
 				const tm = tomatoes[i];
 				const s = place.boardScale;
 				if (tm.stage === 'fly') {
-					const u = Math.min(1, (time - tm.t0) / FLY);
+					const u = Math.min(1, (wall() - tm.t0) / FLY);
 					const a = 1 - u;
 					tm.sprite.x = a * a * tm.from.x + 2 * a * u * tm.apex.x + u * u * tm.to.x;
 					tm.sprite.y = a * a * tm.from.y + 2 * a * u * tm.apex.y + u * u * tm.to.y;
@@ -277,7 +288,7 @@
 					tm.sprite.scale.set(size / Math.max(1, tm.sprite.texture.width));
 					if (u >= 1) {
 						tm.stage = 'splat';
-						tm.t0 = time;
+						tm.t0 = wall();
 						tm.sprite.texture = tex('fx_tomato_splat') ?? tm.sprite.texture;
 						tm.sprite.rotation = (Math.random() - 0.5) * 0.6;
 						shakeCamera(5, 260);
@@ -286,7 +297,7 @@
 						context.eventEmitter.broadcast({ type: 'pipFlinch' });
 					}
 				} else {
-					const u = Math.min(1, (time - tm.t0) / SPLAT);
+					const u = Math.min(1, (wall() - tm.t0) / SPLAT);
 					const pop = easeOutBack(Math.min(1, u * 5));
 					const size = SYMBOL_SIZE * s * 2.1 * (0.6 + 0.4 * pop);
 					tm.sprite.scale.set(size / Math.max(1, tm.sprite.texture.width));

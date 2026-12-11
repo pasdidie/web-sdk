@@ -94,7 +94,7 @@ export const stateGame = $state({
 	winLine: [] as Position[],
 	// line win details for the shown payline (WinLineOverlay.svelte): line
 	// number, its win (book amount, x100 bet multiples) and wild multiplier
-	winLineData: null as null | { lineIndex: number; amount: number; multiplier: number },
+	winLineData: null as null | { lineIndex: number; amount: number; multiplier: number; quiet?: boolean },
 	// multi-line wins: every winning line flashes together first, with the
 	// spin's total on an intertitle plaque
 	winAllLines: [] as Position[][],

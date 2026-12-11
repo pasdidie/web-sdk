@@ -59,6 +59,8 @@
 	import PressToContinue from './PressToContinue.svelte';
 	import PopIn from './PopIn.svelte';
 	import PortraitBoardShade from './PortraitBoardShade.svelte';
+	import MarqueeBulbs from './ui/MarqueeBulbs.svelte';
+	import { FRAME_GEOM } from '../game/stateGame.svelte';
 	import { SYMBOL_SIZE } from '../game/constants';
 	import { getContext } from '../game/context';
 	import { shakeCamera } from '../game/camera.svelte';
@@ -151,7 +153,10 @@
 		finale = finalAlias === 'max';
 		const x = total / BOOK_AMOUNT_MULTIPLIER; // win as a multiple of the bet
 		// never below what the player just saw (a line plaque), never above the total
-		const from = Math.min(total, Math.max(0, stateBigWin.from || 0));
+		// judge round 15: the card counts the whole win from the bottom of the
+		// climb, never from "$0.00" (a card reading BRAVO! $0.00 looks broken):
+		// it opens on 1x the bet, below the first tier
+		const from = Math.min(total, Math.max(BOOK_AMOUNT_MULTIPLIER, stateBigWin.from || 0));
 		const fx = from / BOOK_AMOUNT_MULTIPLIER;
 		stateBigWin.from = 0;
 		// the card opens on the tier the starting amount is already in
@@ -299,6 +304,13 @@
 	});
 
 	const isBig = $derived(winLevelData?.type === 'big');
+	// the small win's ticket: centred on the board's bottom moulding
+	const SMALL_W = SYMBOL_SIZE * 1.9;
+	const smallAt = $derived.by(() => {
+		const b = context.stateGameDerived.boardLayout();
+		const borderY = (FRAME_GEOM.visibleH - FRAME_GEOM.openH) / 2;
+		return { x: b.x, y: b.y + b.scale * (FRAME_GEOM.openH / 2 + borderY * 0.45), s: b.scale };
+	});
 	// pass I (judge round 5: Pip and his camera over the card, "PRESS ANYWHERE"
 	// on its moulding): the card is laid out in the free stage zone (right of
 	// Pip in landscape, above him in portrait) and the caption hangs under it.
@@ -403,7 +415,7 @@
 						y={SYMBOL_SIZE * 0.2}
 						alpha={amountShown ? 1 : 0}
 						maxWidth={cardInnerW}
-						text={bookEventAmountToCurrencyString(bigAmount)}
+						text={bookEventAmountToCurrencyString(Math.round(bigAmount))}
 						style={silverText(SYMBOL_SIZE * 1.05)}
 					/>
 					{#if tierData?.alias === 'max'}
@@ -429,15 +441,20 @@
 			<CanvasSizeRectangle backgroundColor={0xfffaf0} backgroundAlpha={flash.current} />
 		{/if}
 	{:else if winLevelData && !smallGone}
+		<!-- judge round 15 (a frameless "$2.00" floating over the symbols): the
+		     spin's amount hangs on the board's bottom moulding, on the same painted
+		     ticket as the line plaques, off the cells -->
 		<MainContainer>
-			<Container x={context.stateGameDerived.boardLayout().x} y={context.stateGameDerived.boardLayout().y}>
+			<Container x={smallAt.x} y={smallAt.y} scale={smallAt.s}>
 				{#key smallKey}
 					<PopIn>
+						<MarqueeBulbs item="ticket" width={SMALL_W} mode="gala" seed={0.35} />
 						<ResponsiveText
 							anchor={0.5}
-							maxWidth={context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale}
-							text={bookEventAmountToCurrencyString(smallAmount)}
-							style={silverText(SYMBOL_SIZE * 0.6)}
+							y={2}
+							maxWidth={SMALL_W * 0.74}
+							text={bookEventAmountToCurrencyString(Math.round(smallAmount))}
+							style={silverText(SYMBOL_SIZE * 0.36)}
 						/>
 					</PopIn>
 				{/key}

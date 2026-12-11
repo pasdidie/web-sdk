@@ -63,7 +63,7 @@
 	);
 	const value = $derived(
 		props.kind === 'win'
-			? bookEventAmountToCurrencyString(win.current)
+			? bookEventAmountToCurrencyString(Math.round(win.current))
 			: numberToCurrencyString(props.kind === 'balance' ? balance.current : stateBetDerived.betCost()),
 	);
 	const tappable = $derived(props.kind === 'bet' && !playing && !stateUi.freeSpinCounterShow);

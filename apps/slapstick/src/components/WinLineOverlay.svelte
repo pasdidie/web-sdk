@@ -174,17 +174,21 @@
 			style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: '700', fontSize: SYMBOL_SIZE * 0.24, fill: 0xffffff, stroke: { color: 0x111111, width: 3 } }}
 		/>
 	</Container>
-	<Container x={plaqueX} y={plaqueY} scale={plaquePop} visible={plaquePop > 0.01}>
-		<MarqueeBulbs item="ticket" width={PLAQUE_W} mode="gala" seed={0.7} />
-		<ResponsiveText
-			anchor={0.5}
-			y={1}
-			maxWidth={PLAQUE_W * 0.74}
-			text={bookEventAmountToCurrencyString(count.current)}
-			style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.28, fill: 0xffffff, letterSpacing: 2 }}
-		/>
+	<!-- judge round 15: before a big win (data.quiet) the line shows no amount,
+	     the big-win card counts the whole win; only the Wild multiplier chip stays -->
+	<Container x={plaqueX} y={plaqueY} scale={plaquePop} visible={plaquePop > 0.01 && (!data.quiet || !!mult)}>
+		{#if !data.quiet}
+			<MarqueeBulbs item="ticket" width={PLAQUE_W} mode="gala" seed={0.7} />
+			<ResponsiveText
+				anchor={0.5}
+				y={1}
+				maxWidth={PLAQUE_W * 0.74}
+				text={bookEventAmountToCurrencyString(Math.round(count.current))}
+				style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.28, fill: 0xffffff, letterSpacing: 2 }}
+			/>
+		{/if}
 		{#if mult}
-			<Container x={-PLAQUE_W / 2 - 30} y={0} scale={multPulse}>
+			<Container x={data.quiet ? 0 : -PLAQUE_W / 2 - 30} y={0} scale={multPulse}>
 				<Sprite key="badge_mult" anchor={0.5} width={78} height={78} />
 				<Text anchor={0.5} y={1} text={`x${mult}`} style={{ fontFamily: 'Limelight, serif', fontSize: 28, fill: 0xffffff }} />
 			</Container>
@@ -197,6 +201,6 @@
 	<Container x={center.x + bannerX} y={center.y} alpha={Math.min(1, bannerAge / 160)}>
 		<MarqueeBulbs item="ticket" width={BANNER_W} mode="gala" seed={0.2} />
 		<Text anchor={0.5} y={-BANNER_W * 0.075} text={t('LINE WINS')} style={silverText(SYMBOL_SIZE * 0.12)} />
-		<Text anchor={0.5} y={BANNER_W * 0.035} text={bookEventAmountToCurrencyString(bannerCount.current)} style={silverText(SYMBOL_SIZE * 0.26)} />
+		<Text anchor={0.5} y={BANNER_W * 0.035} text={bookEventAmountToCurrencyString(Math.round(bannerCount.current))} style={silverText(SYMBOL_SIZE * 0.26)} />
 	</Container>
 {/if}
