@@ -9,6 +9,7 @@ import { stateXstateDerived } from './stateXstate';
 import { playBet, convertTorResumableBet } from './utils';
 import { stateGame, stateGameDerived } from './stateGame.svelte';
 import config from './config';
+import { AUTOPLAY_GAP_MS } from './constants';
 
 const primaryMachines = createPrimaryMachines<Bet>({
 	onResumeGameActive: (betToResume) => convertTorResumableBet(betToResume),
@@ -22,7 +23,11 @@ const primaryMachines = createPrimaryMachines<Bet>({
 	},
 	onNewGameStart: async () => {
 		if ((stateBet.isTurbo && stateXstateDerived.isAutoBetting()) || stateBet.isSpaceHold) return;
+		// 2026-12-12 (user: base rhythm too fast): autoplay at normal speed takes
+		// a short breath between spins instead of chaining them back to back
+		if (stateXstateDerived.isAutoBetting() && !stateBet.isTurbo) await new Promise((r) => setTimeout(r, AUTOPLAY_GAP_MS));
 		stateBet.winBookEventAmount = 0;
+		stateGame.spinStartedAt = stateBet.isTurbo ? 0 : performance.now();
 		// Silver Reels rounds have no reveal: the reels must not start spinning
 		if (stateBet.activeBetModeKey.toLowerCase() === 'reels') return;
 		await stateGameDerived.enhancedBoard.preSpin({

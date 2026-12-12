@@ -259,7 +259,7 @@
 		cancelAnimationFrame(rafId);
 		smallAmount = total;
 		// already counted on the plaque: a short look, else the usual 300 ms
-		await Promise.race([sleep(from >= total ? 520 : 300), new Promise<void>((r) => (smallSkip = r))]);
+		await Promise.race([sleep((from >= total ? 520 : 300) * (stateBet.isTurbo ? 1 : 1.4)), new Promise<void>((r) => (smallSkip = r))]);
 		smallSkip = () => {};
 	};
 
@@ -299,7 +299,10 @@
 				);
 				return;
 			}
-			await runSmall(emitterEvent.amount, emitterEvent.winLevelData?.presentDuration ?? 600);
+			// 2026-12-12 (user: base rhythm too fast): small / medium counts run ~35%
+			// longer at normal speed, turbo keeps them short
+			const d = emitterEvent.winLevelData?.presentDuration ?? 600;
+			await runSmall(emitterEvent.amount, stateBet.isTurbo ? d * 0.7 : d * 1.35);
 		},
 	});
 

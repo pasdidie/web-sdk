@@ -9,7 +9,7 @@
 	 * Positions are laid out for a 1080-wide stage at K = 1 and scaled by K
 	 * around the centre of a W-wide stage (tablet: W 1920, K 1.5).
 	 */
-	import { stateUi } from 'state-shared';
+	import { stateUi, stateBet, stateI18nDerived } from 'state-shared';
 	import { BLACK } from 'constants-shared/colors';
 	import { MainContainer } from 'components-layout';
 	import { Container, Rectangle } from 'pixi-svelte';
@@ -21,6 +21,7 @@
 	import BuyBonusSign from './BuyBonusSign.svelte';
 	import FsHide from './FsHide.svelte';
 	import Readout from './Readout.svelte';
+	import ToggleTag from './ToggleTag.svelte';
 
 	type Props = { ui: LayoutUiProps; W: number; K: number };
 	const props: Props = $props();
@@ -66,6 +67,9 @@
 	<Container x={X(770)} y={yA} scale={BTN}>
 		{@render props.ui.buttonTurbo({ anchor: 0.5 })}
 	</Container>
+	<!-- 2026-12-12 (user: turbo on did not show enough): lit TURBO ticket on the desk rim,
+	     stage left (Pip stands over the turbo side of the floor and would hide it) -->
+	<ToggleTag on={stateBet.isTurbo} text={stateI18nDerived.translate('TURBO')} x={X(205)} y={yA - 146 * props.K} width={230 * props.K} seed={0.27} />
 	<Container x={X(970)} y={yA} scale={BTN * 0.9}>
 		{@render props.ui.buttonSoundSwitch({ anchor: 0.5 })}
 	</Container>

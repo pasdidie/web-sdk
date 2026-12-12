@@ -10,6 +10,7 @@
 	import { onMount } from 'svelte';
 	import { BaseSprite, Container, Sprite, getContextApp } from 'pixi-svelte';
 	import { getContext } from 'components-ui-pixi/src/context';
+	import { stateBet } from 'state-shared';
 
 	import { prefersReducedMotion } from '../../game/animationConfig';
 	import meta from '../../game/uiMarquee.json';
@@ -47,6 +48,9 @@
 			level = Array.from({ length: n }, (_, i) => {
 				let t: number;
 				if (still) t = 0.55;
+				// 2026-12-12 (user: turbo on did not show enough): in turbo the whole rail
+				// races (double speed while a spin plays), so the desk itself says it
+				else if (stateBet.isTurbo) t = (Math.floor(time * (p ? 28 : 10)) + i) % 3 === 0 ? 1.15 : 0.32;
 				else if (p) t = (Math.floor(time * 14) + i) % 4 === 0 ? 1.1 : 0.25;
 				else {
 					const breathe = 0.5 + 0.5 * Math.sin(time * 1.3);

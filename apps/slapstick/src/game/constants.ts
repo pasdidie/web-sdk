@@ -54,23 +54,37 @@ const SPECIAL_SYMBOL_SIZE = 1;
 // plain spin. Short wind-up (backIn pre-spin), fast strip, reels start 90 ms
 // apart and land ~200 ms apart (padding 1 x 3 symbols per reel), each with a
 // small overshoot (0.16 symbol) that springs back.
+// 2026-12-12 (user: "le rythme de base de la machine est trop rapide"): the
+// normal spin is slower and steadier. Reels start 140 ms apart and each one
+// rolls two strips of padding (was one), so they land ~270 ms apart instead
+// of ~140; a minimum spin time (MIN_SPIN_MS, game/actor.ts + reveal) holds the
+// first stop at ~1.1-1.2 s from the press. Turbo keeps the old fast timing so
+// the contrast is obvious.
 const SPIN_OPTIONS_SHARED = {
 	reelBounceBackSpeed: 0.16,
 	reelSpinSpeedBeforeBounce: 3.2,
-	reelPaddingMultiplierNormal: 1,
 	reelPaddingMultiplierAnticipated: 8,
-	reelSpinDelay: 90,
 };
 
 export const SPIN_OPTIONS_DEFAULT = {
 	...SPIN_OPTIONS_SHARED,
+	reelPaddingMultiplierNormal: 2,
+	reelSpinDelay: 140,
 	reelPreSpinSpeed: 3,
 	reelSpinSpeed: 4.4,
 	reelBounceSizeMulti: 0.24,
 };
 
+// time from the press before the reels may start landing (normal speed only)
+export const MIN_SPIN_MS = 480;
+// pause before the line wins show, and before the next autoplay spin (normal speed)
+export const WIN_BEAT_MS = 260;
+export const AUTOPLAY_GAP_MS = 420;
+
 export const SPIN_OPTIONS_FAST = {
 	...SPIN_OPTIONS_SHARED,
+	reelPaddingMultiplierNormal: 1,
+	reelSpinDelay: 90,
 	reelPreSpinSpeed: 5,
 	reelSpinSpeed: 5,
 	reelBounceSizeMulti: 0.05,

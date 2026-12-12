@@ -66,6 +66,7 @@
 			? bookEventAmountToCurrencyString(Math.round(win.current))
 			: numberToCurrencyString(props.kind === 'balance' ? balance.current : stateBetDerived.betCost()),
 	);
+	const anteLit = $derived(props.kind === 'bet' && stateBet.activeBetModeKey.toLowerCase() === 'ante');
 	const tappable = $derived(props.kind === 'bet' && !playing && !stateUi.freeSpinCounterShow);
 
 	const onpress = () => {
@@ -84,7 +85,7 @@
 	const valueStyle = $derived({
 		fontFamily: 'Limelight, serif',
 		fontSize: props.valueSize,
-		fill: 0xffffff,
+		fill: anteLit ? 0xffe7a3 : 0xffffff,
 		stroke: { color: 0x0b0a08, width: Math.max(2, props.valueSize * 0.08) },
 	});
 </script>
@@ -97,7 +98,8 @@
 	hitArea={new PixiRectangle(-props.width / 2, -H / 2 - props.labelSize * 1.3, props.width, H + props.labelSize * 1.3)}
 	onpointerup={onpress}
 >
-	<MarqueeBulbs item="ticket" width={props.width} mode={playing ? 'spin' : 'off'} {seed} />
+	<!-- 2026-12-12 (user: Double Chance on did not show enough): the BET window lights up while it raises the cost -->
+	<MarqueeBulbs item="ticket" width={props.width} mode={playing ? 'spin' : anteLit ? 'gala' : 'off'} {seed} />
 	<Container y={-H / 2 - props.labelSize * 0.15}>
 		<SharpText anchor={{ x: 0.5, y: 1 }} text={label} style={captionStyle} maxWidth={props.width * 1.05} />
 	</Container>

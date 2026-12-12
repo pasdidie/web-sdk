@@ -123,7 +123,7 @@
 			if (pressT >= 0.36 && pressT - dt < 0.36) flash = 1;
 			flash *= Math.exp(-dt * 4);
 			const glowGoal =
-				mode === 'off' ? 0 : mode === 'fast' || mode === 'spin' ? 0.45 + 0.15 * Math.sin(time * 5) : mode === 'hover' ? 0.22 : mode === 'gala' ? 0.42 : 0;
+				mode === 'off' ? 0 : mode === 'fast' ? 0.72 + 0.2 * Math.sin(time * 6) : mode === 'spin' ? 0.45 + 0.15 * Math.sin(time * 5) : mode === 'hover' ? 0.22 : mode === 'gala' ? 0.42 : 0;
 			glow += (Math.max(glowGoal, flash, lap ? 0.7 : 0) - glow) * (1 - Math.exp(-12 * dt));
 			const n = bulbs.length;
 			level = bulbs.map((_, i) => {

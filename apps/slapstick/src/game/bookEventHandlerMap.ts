@@ -14,6 +14,7 @@ import type { BookEvent, BookEventOfType, BookEventContext } from './typesBookEv
 import type { Position } from './types';
 import config from './config';
 import { BOOK_AMOUNT_MULTIPLIER } from 'constants-shared/bet';
+import { MIN_SPIN_MS, WIN_BEAT_MS } from './constants';
 import { pickLossGag } from './lossGags';
 import { houseCam, houseCamTo as camMove, houseReveal } from './houseCam.svelte';
 import { houseWideAvailable } from './stage';
@@ -118,6 +119,14 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// a base spin never plays in the wide shot (safety: an interrupted feature)
 		if (bookEvent.gameType === 'basegame' && !stateGame.holdActive && houseCam.t > 0) houseCam.t = 0;
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'crank' });
+		// 2026-12-12 (user: base rhythm too fast): at normal speed the reels roll
+		// at least MIN_SPIN_MS from the press before they may start landing
+		const startedAt = stateGame.spinStartedAt;
+		stateGame.spinStartedAt = 0;
+		if (startedAt > 0 && !stateBet.isTurbo) {
+			const left = MIN_SPIN_MS - (performance.now() - startedAt);
+			if (left > 0) await new Promise((r) => setTimeout(r, left));
+		}
 		await stateGameDerived.enhancedBoard.spin({
 			revealEvent: bookEvent,
 			paddingBoard: config.paddingReels[bookEvent.gameType],
@@ -137,6 +146,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 	},
 	winInfo: async (bookEvent: BookEventOfType<'winInfo'>, { bookEvents }: BookEventContext) => {
 		syncCap(bookEvents);
+		// 2026-12-12: a short beat after the last reel lands before the win shows (normal speed)
+		if (!stateBet.isTurbo) await new Promise((r) => setTimeout(r, WIN_BEAT_MS));
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_small' });
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'winSmall' });
 		stateGame.winSpotlight = true;
@@ -225,7 +236,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		} else {
 			if (!stateBet.isTurbo) {
 				// 1) each line on its own: 0.6 s a line (0.45 s before a big win)
-				const perLine = bigNext ? 450 : Math.max(500, Math.min(650, 2600 / wins.length));
+				const perLine = bigNext ? 450 : Math.max(650, Math.min(800, 3200 / wins.length));
 				await sequence(wins, async (win) => showLine(win, perLine));
 				stateGame.winLine = [];
 				stateGame.winLineData = null;

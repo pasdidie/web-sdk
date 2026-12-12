@@ -41,11 +41,13 @@
 		return 'idle';
 	});
 	const s = $derived(props.size);
+	// 2026-12-12 (user: turbo on did not show enough): the lit turbo piece stands a size up
+	const turboOn = $derived(!!props.active && props.icon === 'turbo' && !props.disabled);
 </script>
 
 <Container
 	y={props.pressed ? 3 : 0}
-	scale={props.pressed ? 0.93 : props.hovered && !props.disabled ? 1.05 : 1}
+	scale={props.pressed ? 0.93 : (props.hovered && !props.disabled ? 1.05 : 1) * (turboOn ? 1.1 : 1)}
 >
 	<MarqueeBulbs {item} width={s * 0.98} {mode} seed={SEED[props.icon] ?? 0} tint={props.disabled ? 0x9a9a9a : 0xffffff} />
 	{#if item === 'blank'}

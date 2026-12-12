@@ -50,6 +50,7 @@
 	import MARQUEE from '../game/marquee.json';
 	import ProjectorBeam from './ProjectorBeam.svelte';
 	import GameClock from './GameClock.svelte';
+	import ModeCues from './ModeCues.svelte';
 	import MarqueeButtonArt from './ui/MarqueeButtonArt.svelte';
 	import MarqueeSpinArt from './ui/MarqueeSpinArt.svelte';
 	import MarqueeTicket from './ui/MarqueeTicket.svelte';
@@ -289,7 +290,7 @@
 	// corner to the screen. Measured on the background art (game/stage.ts).
 	const topDecor = $derived.by(() => {
 		const type = context.stateLayoutDerived.layoutType();
-		if (type === 'landscape') return { marquee: null, beam: null };
+		if (type === 'landscape') return { marquee: null, beam: null, beam2: null };
 		const board = context.stateGameDerived.boardLayout();
 		const to = { x: board.x, y: board.y };
 		const spread = board.height * board.scale * 1.75;
@@ -299,12 +300,13 @@
 			const top = artToMain(384, 6, PORTRAIT_BASE.bg);
 			const main = context.stateLayoutDerived.mainLayout();
 			const visibleTop = main.height / 2 - context.stateLayoutDerived.canvasSizes().height / 2 / main.scale;
-			return { marquee: { x: top.x, y: Math.max(top.y, visibleTop + 6 * top.k), width: 420 * top.k }, beam: null };
+			return { marquee: { x: top.x, y: Math.max(top.y, visibleTop + 6 * top.k), width: 420 * top.k }, beam: null, beam2: null };
 		}
 		// fixed: the hanging sign and the booth stay put while the bonus camera pulls back
 		const top = artToMain(204, 22, undefined, true);
 		const corner = artToMain(1400, -40, undefined, true);
-		return { marquee: { x: top.x, y: top.y, width: 340 * top.k }, beam: { from: corner, to, spread } };
+		const corner2 = artToMain(1260, -40, undefined, true);
+		return { marquee: { x: top.x, y: top.y, width: 340 * top.k }, beam: { from: corner, to, spread }, beam2: { from: corner2, to, spread: spread * 0.9 } };
 	});
 
 	// Pixi draws canvas text once and never re-renders it when a web font
@@ -382,6 +384,10 @@
 			<Container alpha={camAlpha}>
 				<MainContainer>
 					<ProjectorBeam {...topDecor.beam} />
+					<!-- 2026-12-12: Double Chance on = the second projector in the booth lights up too -->
+					{#if topDecor.beam2 && stateBet.activeBetModeKey.toLowerCase() === 'ante' && context.stateGame.gameType !== 'freegame'}
+						<ProjectorBeam {...topDecor.beam2} />
+					{/if}
 				</MainContainer>
 			</Container>
 		{/if}
@@ -395,6 +401,8 @@
 		</MainContainer>
 		<!-- pass I: the free spins count hangs over the frame's top moulding -->
 		<FreeSpinCounter />
+		<!-- 2026-12-12: Double Chance's lit ticket hangs on the same moulding while it is on -->
+		<ModeCues layer="board" />
 
 		<!-- the front row of the house: over the footlights, under the bar (desktop base game); judge round 7: under the
 		     transition so the film-leader disc never shows heads over it -->
@@ -462,6 +470,9 @@
 				/>
 			</Container>
 		</MainContainer>
+
+		<!-- 2026-12-12: TURBO / DOUBLE CHANCE ON / OFF intertitle, over the stage and Pip, under the bar -->
+		<ModeCues layer="toast" />
 
 		<!-- the open menu column must sit above Pip and his camera (judge round 2:
 		     the menu buttons were hidden behind his legs) -->

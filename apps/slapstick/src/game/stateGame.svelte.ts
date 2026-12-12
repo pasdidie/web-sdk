@@ -105,6 +105,8 @@ export const stateGame = $state({
 	stickyWilds: [] as StickyWild[],
 	// true during a Premiere (sticky Wilds) free spin round
 	premiere: false,
+	// performance.now() when the current base spin was pressed (MIN_SPIN_MS), 0 when none
+	spinStartedAt: 0,
 });
 
 // Landscape: the screen sits a little right of centre and above the UI bar,

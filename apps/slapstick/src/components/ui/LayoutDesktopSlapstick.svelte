@@ -11,7 +11,7 @@
 	 * Only labels and buttons of the shared UI are reused (same behaviour,
 	 * replay / social wording untouched); the menu column is the shared one.
 	 */
-	import { stateUi } from 'state-shared';
+	import { stateUi, stateBet, stateI18nDerived } from 'state-shared';
 	import { BLACK } from 'constants-shared/colors';
 	import { MainContainer } from 'components-layout';
 	import { Container, Rectangle } from 'pixi-svelte';
@@ -24,6 +24,7 @@
 	import FsHide from './FsHide.svelte';
 	import ConsoleMarquee from './ConsoleMarquee.svelte';
 	import Readout from './Readout.svelte';
+	import ToggleTag from './ToggleTag.svelte';
 
 	const props: LayoutUiProps = $props();
 	const context = getContext();
@@ -78,6 +79,8 @@
 		<Container x={1128} y={MID} scale={BTN}>
 			{@render props.buttonTurbo({ anchor: 0.5 })}
 		</Container>
+		<!-- 2026-12-12 (user: turbo on did not show enough): a lit TURBO ticket stands on the desk rim over the button while it is on -->
+		<ToggleTag on={stateBet.isTurbo} text={stateI18nDerived.translate('TURBO')} x={1128} y={-84} width={226} seed={0.27} />
 
 		<!-- right wing: − bet + · win -->
 		<FsHide x={1220} y={MID} scale={BTN}>
