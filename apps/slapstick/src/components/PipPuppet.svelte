@@ -155,6 +155,8 @@
 		// pass F2: closed eyes (from the ecstatic edit) over the calm mouth
 		// (tools/assets/build_pip_sleep_head.py)
 		asleep: 'pip3_head_asleep',
+		// round 2 art: a real blink frame (eyes shut, calm mouth), same engraving
+		closed: 'pip3_head_closed',
 	} as const;
 	type HeadKey = keyof typeof HEADS;
 
@@ -869,14 +871,14 @@
 			}
 			// blink every 2.5-5 s while calm (the closed-eye head, 130 ms)
 			if (!still && mood === 'idle' && head === 'neutral' && time > nextBlink) {
-				setHead('asleep');
+				setHead('closed');
 				headFade = 1;
 				blinkUntil = time + 0.13;
 				nextBlink = time + 2.5 + Math.random() * 2.5;
 			}
 			if (blinkUntil > 0 && time > blinkUntil) {
 				blinkUntil = -1;
-				if (head === 'asleep' && mood !== 'asleep') {
+				if (head === 'closed') {
 					setHead(mood === 'idle' ? idlePose().head : POSES[mood].head);
 					headFade = 1;
 				}
@@ -1008,10 +1010,14 @@
 	const tipLift = $derived(tipT > TIP_REACH && tipT < TIP_LIFT_END ? Math.sin((Math.PI * (tipT - TIP_REACH)) / (TIP_LIFT_END - TIP_REACH)) : 0);
 	// on a big win the hat hops off the head a beat after each jump and lands back
 	// epic / max: the hat is tossed high (and spins) on every hop
-	const hatHop = $derived(Math.max(0, Math.sin(time * hopRate - 0.9)) * (22 + (tall ? 0 : Math.max(0, bigTier - 3) * 45)) * wBig);
+	// round 2 (art director: the tossed hat hung over the logo): a lower toss with
+	// a clear parabola (up fast, a short hang, caught back on the head)
+	const hatHopU = $derived(Math.max(0, Math.sin(time * hopRate - 0.9)));
+	const hatHop = $derived(hatHopU * hatHopU * (2 - hatHopU) * (22 + (tall ? 0 : Math.max(0, bigTier - 3) * 18)) * wBig);
 	const hatSpin = $derived(bigTier >= 4 ? Math.max(0, Math.sin(time * hopRate - 0.9)) * 0.5 * wBig * Math.sign(Math.sin(time * hopRate * 0.5)) : 0);
 	const HAT_BASE_Y = HAT.at[1] - NECK.y;
-	const hatY = $derived(HAT_BASE_Y - (hatLift.current + TIP_LIFT * tipLift + hatHop) * (1 - guard.current * 0.9));
+	const HAT_MAX_LIFT = 70; // rig units above the head: keeps the hat clear of the hanging logo
+	const hatY = $derived(HAT_BASE_Y - Math.min(HAT_MAX_LIFT, hatLift.current + TIP_LIFT * tipLift + hatHop) * (1 - guard.current * 0.9));
 	// round 1 (judge B: overlapping action): the hat trails the body sway by ~150 ms
 	const hatLag = $derived(still ? 0 : (Math.sin((time - 0.15) * 0.7) - Math.sin(time * 0.7)) * 0.068 * 2.2 * (1 - wBig));
 	const hatRot = $derived(hatTilt.current - 0.35 * tipLift + hatSpin + hatLag);
@@ -1029,9 +1035,16 @@
 	// space (y down), then to rotations relative to the painted A-pose for
 	// ArmMesh (angle-weighted skinning: rigid segments, curved joints).
 	type ArmAbs = { up: number; fore: number; hand: number };
+	// round 2 (art director: arms read as rubber tubes): the forearm never folds
+	// past what the painted sleeve crease can carry, and a straight arm raised
+	// high gets a little natural bend so it never reads as one long tube
+	const ELBOW_MIN = -2.45;
+	const ELBOW_MAX = 2.05;
 	const fromPose = (a: ArmAngles, rest: Rest): ArmAbs => {
 		const up = Math.PI / 2 + a.a1;
-		const fore = up + a.a2;
+		const raised = Math.max(0, Math.min(1, (Math.abs(a.a1) - 1.6) / 1.0));
+		const a2 = Math.max(ELBOW_MIN, Math.min(ELBOW_MAX, a.a2 + Math.sign(a.a1 || 1) * 0.28 * raised * (Math.abs(a.a2) < 0.6 ? 1 : 0)));
+		const fore = up + a2;
 		return { up, fore, hand: fore + (rest.hand - rest.fore) };
 	};
 	const blendAbs = (a: ArmAbs, b: ArmAbs, w: number): ArmAbs => ({
@@ -1124,6 +1137,11 @@
 	const openA = $derived(Math.max(0, Math.min(1, openAmount.current)));
 
 	const scale = $derived(props.height / PUPPET_HEIGHT);
+	// round 2 (art director: the fine hatching crawls at 920 and on phones): a
+	// coarser-hatching LOD of the same painting (same crops and meshes, half the
+	// texture size) whenever Pip is drawn under ~420 CSS px tall
+	const lod = $derived(props.height * context.stateLayoutDerived.mainLayout().scale < 420);
+	const tex = (key: string) => (lod ? key.replace('pip3_', 'pip3lod_') : key);
 
 	// ---- body skinning (hips only): affine matrices [a, b, c, d, tx, ty]
 	type M = number[];
@@ -1240,7 +1258,7 @@
 		     arms are skinned meshes of the same drawing, so sleeves bend in one
 		     piece and meet the coat exactly; heads, hat and umbrella are cut from
 		     the same painting / its Gemini edits (tools/assets/build_pip3.py). -->
-		<SkinnedMesh key={rig.meshes.body.key} verts={rig.meshes.body.verts} uvs={rig.meshes.body.uvs} indices={rig.meshes.body.indices} weights={rig.meshes.body.weights} size={[1, 1]} {bones} />
+		<SkinnedMesh key={tex(rig.meshes.body.key)} verts={rig.meshes.body.verts} uvs={rig.meshes.body.uvs} indices={rig.meshes.body.indices} weights={rig.meshes.body.weights} size={[1, 1]} {bones} />
 		<!-- free spins: a white carnation on the lapel (a painted popcorn
 		     kernel, tools/assets/build_pip_gala.py); blooms in with a pop -->
 		<Sprite
@@ -1267,7 +1285,7 @@
 				visible={openA > 0.01}
 			/>
 			<Sprite
-				key={UMB.key}
+				key={tex(UMB.key)}
 				anchor={{ x: UMB.anchor[0], y: UMB.anchor[1] }}
 				width={UMB.size[0]}
 				height={UMB.size[1]}
@@ -1277,8 +1295,8 @@
 			/>
 		</Container>
 
-		<ArmMesh key={rig.meshes.armR.key} verts={rig.meshes.armR.verts} uvs={rig.meshes.armR.uvs} indices={rig.meshes.armR.indices} fractions={rig.meshes.armR.fractions} shoulder={SH_R} elbow={EL_R} wrist={WR_R} angles={meshR} />
-		<ArmMesh key={rig.meshes.armL.key} verts={rig.meshes.armL.verts} uvs={rig.meshes.armL.uvs} indices={rig.meshes.armL.indices} fractions={rig.meshes.armL.fractions} shoulder={SH_L} elbow={EL_L} wrist={WR_L} angles={meshL} />
+		<ArmMesh key={tex(rig.meshes.armR.key)} verts={rig.meshes.armR.verts} uvs={rig.meshes.armR.uvs} indices={rig.meshes.armR.indices} fractions={rig.meshes.armR.fractions} shoulder={SH_R} elbow={EL_R} wrist={WR_R} angles={meshR} />
+		<ArmMesh key={tex(rig.meshes.armL.key)} verts={rig.meshes.armL.verts} uvs={rig.meshes.armL.uvs} indices={rig.meshes.armL.indices} fractions={rig.meshes.armL.fractions} shoulder={SH_L} elbow={EL_L} wrist={WR_L} angles={meshL} />
 
 		<!-- head on the collar; both head slots stay mounted (pixi-svelte appends a
 		     sprite mounted later by an {#if} on top of its siblings) -->

@@ -146,6 +146,9 @@
 	const signW = $derived(cardW * 0.78);
 	const signH = $derived(signW / (1432 / 523));
 	const finale = $derived(tierNow >= 4 ? 0.02 * Math.sin(t * 9) : 0);
+	// marquee card (1685x1035): its black panel spans x 14..86 %, y 20..88 %
+	const marqW = $derived(cardW / 0.72);
+	const marqH = $derived(marqW * (1035 / 1685));
 
 	// ---------------------------------------------------------------- THE GRAND FINALE
 	// judge round 4: "GRAND FINALE reuses the SENSATIONAL template". Its own
@@ -188,7 +191,7 @@
 <!-- THE GRAND FINALE: spotlight behind the card + the full-height curtain.
      Always mounted (pixi-svelte puts late {#if} mounts on top of siblings),
      shown only on the finale. -->
-<Container visible={!!props.finale}>
+<Container visible={false}>
 	<!-- judge round 11: not in the bonus wide shot (the closed cloth left a black
 	     gap under the card and hid the house); the house stays, dimmed, behind it -->
 	<!-- the spotlight on the cloth, under the card -->
@@ -204,15 +207,19 @@
 <Container scale={(1 + punch) * finaleScale}>
 	<Container y={pivotY + dropY} rotation={swing + kick + finale}>
 		<Container y={-pivotY} scale={{ x: (taut + jolt) * grow.current * turn, y: (taut + jolt) * grow.current }}>
-			<Sprite anchor={0.5} key="banner_frame" width={bannerWidth} height={bannerHeight} />
-			<!-- 1: the silver screen frame slams round the card (always mounted, under the text) -->
+			<!-- round 2 art (art director: one generic box for every tier): a card
+			     family. BRAVO! is the plain intertitle; from WHAT LUCK! the bulb
+			     marquee card (same black panel, silver bulb border, deco crest)
+			     slams in round it; THE GRAND FINALE sits on its own full painting
+			     (Win.svelte), so no card art of its own here -->
+			<Sprite anchor={0.5} key="banner_frame" width={bannerWidth} height={bannerHeight} visible={!finaleOn} />
 			<Sprite
-				anchor={0.5}
-				key="frame_screen"
-				width={frameW * (1.35 - 0.35 * frameIn)}
-				height={frameH * (1.35 - 0.35 * frameIn)}
-				alpha={since(1) < 0 ? 1 : Math.min(1, 0.6 + frameAt / 0.3)}
-				visible={!finaleOn}
+				anchor={{ x: 0.5, y: 0.54 }}
+				key="card_marquee"
+				width={marqW * (1.3 - 0.3 * frameIn)}
+				height={marqH * (1.3 - 0.3 * frameIn)}
+				alpha={since(1) < 0 ? 0 : Math.min(1, since(1) / 0.08)}
+				visible={since(1) >= 0 && !finaleOn}
 			/>
 			{@render props.children()}
 		</Container>
@@ -223,7 +230,7 @@
 		y={-cardH * 0.5 - signH * 0.62 - Math.max(0, signDrop) * cardH * 0.22}
 		alpha={since(3) < 0 ? 0 : Math.min(1, since(3) / 0.12)}
 		rotation={since(3) < 0 ? 0 : 0.03 * Math.exp(-since(3) * 2) * Math.sin(since(3) * 6)}
-		visible={since(3) >= 0 && !finaleOn}
+		visible={false}
 	>
 		<Sprite anchor={0.5} key="marquee_sign" width={signW} height={signH} />
 	</Container>

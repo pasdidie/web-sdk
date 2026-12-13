@@ -313,7 +313,7 @@
 	// phones, his parts are drawn ~3-5x smaller than their pixels): mipmaps with
 	// trilinear filtering on the downscaled paintings (Pip's rig, the camera,
 	// the symbols). The source is unloaded once so the GPU re-creates it with mips.
-	const MIP_KEY = /^(pip3_|cam3_|sym_)/;
+	const MIP_KEY = /^(pip3_|pip3lod_|cam3_|sym_)/;
 	const mipmapped = new Set<string>();
 	const mipPass = () => {
 		const all = context.stateApp.loadedAssets as Record<string, any>;

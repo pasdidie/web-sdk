@@ -97,6 +97,13 @@
 	let feature = $state<'freeSpins' | 'silverReels'>('freeSpins');
 	// judge round 11 ("PRESS ANYWHERE" showed before the card): the caption waits for it to settle
 	let landed = $state(false);
+	// round 2 (player judge: a $8.50 feature took ~30 s with a total card to tap):
+	// a total under 20x the bet closes itself 1.5 s after the card has landed
+	$effect(() => {
+		if (!landed || !show || maxWin || amount / 100 >= 20) return;
+		const id = setTimeout(() => oncomplete(), 1500);
+		return () => clearTimeout(id);
+	});
 
 	context.eventEmitter.subscribeOnMount({
 		freeSpinOutroShow: () => {

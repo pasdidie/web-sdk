@@ -43,7 +43,7 @@
 	 *   full height on both sides, the biggest knock (WinAnimationSprite finale).
 	 */
 	import { onDestroy } from 'svelte';
-	import { Container, Text } from 'pixi-svelte';
+	import { Container, Sprite, Text } from 'pixi-svelte';
 	import { stateI18nDerived, stateBet } from 'state-shared';
 	import { FadeContainer, ResponsiveText } from 'components-pixi';
 	import { Tween } from 'svelte/motion';
@@ -89,6 +89,8 @@
 		{ alias: 'max', from: 5000, music: 'bgm_winlevel_max' },
 	];
 	const titleOf = (i: number) => TIER_TITLES[TIERS[i].alias];
+	// lettered tier words (assets/processed/r2 title_*.webp): width / height
+	const TITLE_ASPECT: Record<string, number> = { big: 890 / 260, superwin: 894 / 163, mega: 891 / 147, epic: 896 / 148, max: 905 / 147 };
 	// whole count-up per final tier (s)
 	const TOTAL_S: Record<string, number> = { big: 2.6, superwin: 3.6, mega: 4.4, epic: 5, max: 8 };
 	const HOLD_MS = 800; // round 1 (judge B: 1.6 s still hold) // final amount on screen before the card leaves on its own
@@ -434,23 +436,30 @@
 			{#if portrait && !wide}
 				<PortraitBoardShade alpha={0.8 * (1 - Math.max(0, exit.current))} />
 			{/if}
+			{#if finale && tier >= TIERS.length - 1}
+				<!-- round 2 art: THE GRAND FINALE is one complete painting (proscenium,
+				     drapes, valance and the marquee card), its card panel centred on the
+				     card and the plate always covering the whole screen -->
+				{@const mainL = context.stateLayoutDerived.mainLayout()}
+				{@const cvs = context.stateLayoutDerived.canvasSizes()}
+				{@const vl = mainL.width / 2 - cvs.width / 2 / mainL.scale}
+				{@const vt = mainL.height / 2 - cvs.height / 2 / mainL.scale}
+				{@const vr = vl + cvs.width / mainL.scale}
+				{@const vb = vt + cvs.height / mainL.scale}
+				{@const pw = 1.03 * Math.max((cardAt.width * 0.86) / 0.39, (cardAt.x - vl) / 0.505, (vr - cardAt.x) / 0.495, ((cardAt.y - vt) / 0.52) * (1920 / 1080), ((vb - cardAt.y) / 0.48) * (1920 / 1080))}
+				<Sprite key="card_grandfinale" anchor={{ x: 0.505, y: 0.52 }} x={cardAt.x} y={cardAt.y} width={pw} height={pw * (1080 / 1920)} alpha={1 - Math.max(0, exit.current)} />
+			{/if}
 			<Container x={cardAt.x} y={cardAt.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} alpha={1}>
 				<WinAnimation animationMap={winLevelData.animation} {tier} wide={wide || portrait} finale={finale && tier >= TIERS.length - 1} width={cardAt.width} onlanded={() => { if (landed && !cardSettled) cardSettled = true; }}>
 					<Container scale={textScale}>
 					{#key tier}
 						{#if tierData}
 							<PopIn y={-SYMBOL_SIZE * 0.92} fade={false} amp={0.28}>
-								<ResponsiveText
-									anchor={0.5}
-									maxWidth={cardInnerW * (finale ? 0.9 : 1)}
-									text={t(titleOf(tier))}
-									style={{
-										fontFamily: 'Limelight, serif',
-										fontSize: SYMBOL_SIZE * (0.4 + tier * 0.025),
-										fill: 0xf2eee4,
-										letterSpacing: 4,
-									}}
-								/>
+								<!-- round 2 art (art director: typed tier words): the lettered
+								     tier word painted for each tier, sized inside the card -->
+								{@const asp = TITLE_ASPECT[tierData.alias] ?? 6}
+								{@const th = Math.min(SYMBOL_SIZE * (0.5 + tier * 0.03), (cardInnerW * (finale ? 0.9 : 0.96)) / asp)}
+								<Sprite anchor={0.5} key={`title_${tierData.alias}`} width={th * asp} height={th} />
 							</PopIn>
 						{/if}
 					{/key}

@@ -33,7 +33,8 @@
 	// ticket window art 691x237 (bbox 5..686 x 4..232)
 	const portrait = $derived(context.stateLayoutDerived.layoutType() === 'portrait');
 	const TW = $derived(SYMBOL_SIZE * (portrait ? 2.7 : 3.4));
-	const TH = $derived(TW * (237 / 691));
+	// round 2 art: one plaque family (riveted silver, plaque_long 1217x416) for the counters
+	const TH = $derived(TW * (416 / 1217));
 
 	const board = $derived(context.stateGameDerived.boardLayout());
 	// landscape: centred on the frame's top moulding, a touch above it.
@@ -41,8 +42,13 @@
 	// under the frame instead, over the footlights, left of Pip
 	const frameTop = $derived(board.y - FRAME_GEOM.visibleH * 0.5 * board.scale);
 	const frameBottom = $derived(board.y + FRAME_GEOM.visibleH * 0.5 * board.scale);
+	// never above the visible canvas top (the wide house puts the frame near the top)
+	const visTop = $derived(context.stateLayoutDerived.mainLayout().height / 2 - context.stateLayoutDerived.canvasSizes().height / 2 / context.stateLayoutDerived.mainLayout().scale);
 	const x = $derived(portrait ? board.x - SYMBOL_SIZE * 0.55 : board.x);
-	const y = $derived(portrait ? frameBottom + TH * 0.55 : frameTop - TH * 0.08);
+	// round 2 (art director: the plaque cropped the frame's top rail): it hangs above the frame
+	// no room above the frame (the wide house): the plaque stands on the stage under it
+	const roomAbove = $derived(frameTop - visTop >= TH * 0.95);
+	const y = $derived(portrait || !roomAbove ? frameBottom + TH * 0.55 : frameTop - TH * 0.4);
 
 	let t = $state(0);
 	let shownAt = $state(-1);
@@ -100,7 +106,7 @@
 <MainContainer>
 	<Container {x} y={y - drop * TH * 3} rotation={swing} visible={shown} {alpha}>
 		<Container scale={{ x: 1, y: flipScale }}>
-			<Sprite key="ui5_ticket" anchor={0.5} width={TW} height={TH} />
+			<Sprite key="plaque_long" anchor={0.5} width={TW} height={TH} />
 			<Text
 				anchor={0.5}
 				y={-TH * 0.17}

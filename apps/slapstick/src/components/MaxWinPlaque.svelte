@@ -16,7 +16,8 @@
 	const props: Props = $props();
 	const t = stateI18nDerived.translate;
 
-	const height = $derived(props.width * (768 / 1376)); // intertitle_frame.png
+	const SW = $derived(props.width * 1.42);
+	const SH = $derived(SW * (800 / 2179));
 	const maxWin = `${config.betModes.base.max_win.toLocaleString('en-US')}×`;
 
 	// round 1 (judge C: "nothing on the base screen says what can be won"):
@@ -50,10 +51,14 @@
 	});
 </script>
 
-<Container x={props.x} y={props.y - height} rotation={swing}>
-	<Container y={height}>
-		<Sprite key="intertitle_frame" anchor={0.5} width={props.width} height={height} />
-		<Text anchor={0.5} y={-height * 0.17} alpha={fade} text={t(BILLS[ix][0])} style={silverText(props.width * 0.085)} />
-		<Text anchor={0.5} y={height * 0.12} alpha={fade} text={BILLS[ix][0] === 'WIN UP TO' ? BILLS[ix][1] : t(BILLS[ix][1])} style={silverText(props.width * BILLS[ix][2])} />
+<!-- round 2 art (art director: a small hard rectangle with live text, floating
+     unanchored): the blank marquee sign of the logo, hung from its own chains
+     (sign_blank 2179x800, lit panel at x 11..89 %, y 40..90 %); it swings from
+     the chains' top -->
+<Container x={props.x} y={props.y - SH * 0.65} rotation={swing}>
+	<Sprite key="sign_blank" anchor={{ x: 0.5, y: 0 }} width={SW} height={SH} />
+	<Container y={SH * 0.65}>
+		<Text anchor={0.5} y={-SH * 0.1} alpha={fade} text={t(BILLS[ix][0])} style={silverText(SW * 0.05)} />
+		<Text anchor={0.5} y={SH * 0.09} alpha={fade} text={BILLS[ix][0] === 'WIN UP TO' ? BILLS[ix][1] : t(BILLS[ix][1])} style={silverText(Math.min(SH * 0.22, SW * BILLS[ix][2] * 0.58))} />
 	</Container>
 </Container>

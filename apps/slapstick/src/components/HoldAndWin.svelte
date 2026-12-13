@@ -340,9 +340,12 @@
 
 	// the respins / total tickets (ui5_ticket.png 691x237, the free spins counter's art)
 	const TKW = SYMBOL_SIZE * 3.2;
-	const TKH = TKW * (237 / 691);
+	const TKH = TKW * (416 / 1217); // plaque_long (round 2 plaque family)
 	const frameTopY = $derived((top + bottom) / 2 - FRAME_GEOM.visibleH * 0.5);
 	const frameBottomY = $derived((top + bottom) / 2 + FRAME_GEOM.visibleH * 0.5);
+	// round 2: no room above the frame (wide house) -> RESPINS and TOTAL side by side on the stage under it
+	const visTopY = $derived(context.stateLayoutDerived.mainLayout().height / 2 - context.stateLayoutDerived.canvasSizes().height / 2 / context.stateLayoutDerived.mainLayout().scale);
+	const respinsBelow = $derived(frameTopY - visTopY < TKH * 0.95);
 </script>
 
 {#if active}
@@ -399,14 +402,14 @@
 		<!-- judge round 8 ("RESPINS" and "TOTAL" unreadable at 920x520): both on
 		     the painted ticket of the free spins counter, hung over the frame's top
 		     moulding (respins left) and under its bottom one (the total) -->
-		<Container x={boardCenterX} y={frameTopY - TKH * 0.06} scale={1 + bulbFlash * 0.12} visible={!stateBigWin.cardUp && !ended}>
-			<Sprite key="ui5_ticket" anchor={0.5} width={TKW} height={TKH} />
+		<Container x={respinsBelow ? boardCenterX - TKW * 0.56 : boardCenterX} y={respinsBelow ? frameBottomY + TKH * 0.12 : frameTopY - TKH * 0.4} scale={1 + bulbFlash * 0.12} visible={!stateBigWin.cardUp && !ended}>
+			<Sprite key="plaque_long" anchor={0.5} width={TKW} height={TKH} />
 			<Text anchor={0.5} y={-TKH * 0.18} text="RESPINS" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
 			<Text anchor={0.5} y={TKH * 0.15} text={`${respins}`} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
 		</Container>
 		{#if total > 0 && !ended}
-			<Container x={boardCenterX} y={frameBottomY + TKH * 0.12} visible={!stateBigWin.cardUp} scale={totalBump.current}>
-				<Sprite key="ui5_ticket" anchor={0.5} width={TKW} height={TKH} />
+			<Container x={respinsBelow ? boardCenterX + TKW * 0.56 : boardCenterX} y={frameBottomY + TKH * 0.12} visible={!stateBigWin.cardUp} scale={totalBump.current}>
+				<Sprite key="plaque_long" anchor={0.5} width={TKW} height={TKH} />
 				<Text anchor={0.5} y={-TKH * 0.18} text="TOTAL" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
 				<Text anchor={0.5} y={TKH * 0.15} text={money(total)} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
 			</Container>
@@ -414,7 +417,7 @@
 		{#each flies as f (f.key)}
 			{@const u = Math.max(0, Math.min(1, (nowMs - f.t0) / 350))}
 			{@const e = u * u * u}
-			{@const tx = boardCenterX}
+			{@const tx = respinsBelow ? boardCenterX + TKW * 0.56 : boardCenterX}
 			{@const ty = frameBottomY + TKH * 0.12}
 			{#if u > 0 && u < 1}
 				<Text anchor={0.5} x={f.x0 + (tx - f.x0) * e} y={f.y0 + (ty - f.y0) * e - Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.6} scale={1 - 0.3 * u} text={f.text} style={silverText(SYMBOL_SIZE * 0.3, { stroke: { color: 0x000000, width: 7 } })} />

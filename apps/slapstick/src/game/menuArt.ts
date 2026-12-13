@@ -8,6 +8,10 @@ export const panelArt = {
 	frame: new URL('../../assets/sprites/slapstick/menu/panel_frame.webp', import.meta.url).href,
 	// pass E: the bar's painted marquee ticket (silver rim, bulbs) as the BUY button
 	button: new URL('../../assets/sprites/slapstick/ui/v5/ticket.webp', import.meta.url).href,
+	// round 2 art (art director: a stock iOS toggle): the painted projector
+	// switch, lever left = off, lever right with the lamp lit = on (aligned pair)
+	switchOff: new URL('../../assets/sprites/slapstick/ui/r2/switch_off.webp', import.meta.url).href,
+	switchOn: new URL('../../assets/sprites/slapstick/ui/r2/switch_on.webp', import.meta.url).href,
 };
 
 // pass H2 (judge round 4: the cards showed a cartoon Pip in a black tuxedo,

@@ -116,7 +116,8 @@
 				height={(PANEL_SIZES.width * 0.9) / INTERTITLE_RATIO}
 			/>
 			{#if props.framed}
-				<Sprite anchor={0.5} key="frame_screen" width={FRAME_W} height={FRAME_H} />
+				<!-- round 2 art: the same bulb marquee card as the big-win tiers (one card family) -->
+				<Sprite anchor={{ x: 0.5, y: 0.54 }} key="card_marquee" width={(BANNER_W * (1096 / 1376)) / 0.72} height={((BANNER_W * (1096 / 1376)) / 0.72) * (1035 / 1685)} />
 			{/if}
 			{@render props.children({ sizes: BACKGROUND_SIZES })}
 			</Container>

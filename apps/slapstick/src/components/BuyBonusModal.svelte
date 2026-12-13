@@ -184,9 +184,9 @@
 							disabled={!anteOn && !affordable(ante)}
 							onclick={toggleAnte}
 						>
-							<span class="lbl off">{L.off()}</span>
-							<span class="lbl on">{L.on()}</span>
-							<span class="knob"></span>
+							<img class="sw sw-off" src={panelArt.switchOff} alt="" />
+							<img class="sw sw-on" src={panelArt.switchOn} alt="" />
+							<span class="lbl">{anteOn ? L.on() : L.off()}</span>
 						</button>
 					</div>
 				{/if}
@@ -495,62 +495,55 @@
 		font-size: 13px;
 		color: #b4ad9f;
 	}
+	/* round 2 art: the painted projector switch (two aligned paintings cross-faded) */
 	.switch {
 		position: relative;
 		flex: none;
-		width: 96px;
-		height: 42px;
-		padding: 0;
+		width: 92px;
+		height: 92px;
+		padding: 0 0 18px;
 		border: none;
-		border-radius: 999px;
-		background: #050505;
-		box-shadow: inset 0 0 0 1px rgba(242, 238, 228, 0.5), inset 0 3px 6px rgba(0, 0, 0, 0.9);
-		transition: box-shadow 0.25s, background 0.25s;
+		background: none;
+		cursor: pointer;
+		transition: transform 0.12s;
 	}
-	.switch.on {
-		background: #2a2926;
-		box-shadow: inset 0 0 0 1px #fffdf6, 0 0 14px rgba(255, 255, 255, 0.3);
+	.switch:active {
+		transform: scale(0.96);
 	}
 	.switch:disabled {
 		opacity: 0.4;
 	}
+	.sw {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 92px;
+		height: 71px;
+		transition: opacity 0.22s;
+		pointer-events: none;
+	}
+	.sw-on {
+		opacity: 0;
+	}
+	.switch.on .sw-on {
+		opacity: 1;
+	}
+	.switch.on .sw-off {
+		opacity: 0;
+	}
 	.lbl {
 		position: absolute;
-		top: 50%;
-		transform: translateY(-50%);
+		left: 0;
+		right: 0;
+		bottom: 0;
+		text-align: center;
 		font-family: 'Limelight', serif;
 		font-size: 13px;
 		letter-spacing: 0.1em;
-		transition: opacity 0.2s;
-	}
-	.lbl.off {
-		right: 14px;
 		color: #7d776c;
 	}
-	.lbl.on {
-		left: 16px;
+	.switch.on .lbl {
 		color: #fffdf6;
-		opacity: 0;
-	}
-	.switch.on .lbl.on {
-		opacity: 1;
-	}
-	.switch.on .lbl.off {
-		opacity: 0;
-	}
-	.knob {
-		position: absolute;
-		top: 4px;
-		left: 4px;
-		width: 34px;
-		height: 34px;
-		border-radius: 50%;
-		background: radial-gradient(circle at 40% 35%, #fffdf6, #cfcabf 45%, #57534b);
-		box-shadow: 0 0 0 1px #000, 0 2px 4px rgba(0, 0, 0, 0.7);
-		transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
-	}
-	.switch.on .knob {
-		transform: translateX(54px) rotate(360deg);
 	}
 
 	/* ---------------------------------------------------------- footer */
@@ -786,13 +779,16 @@
 			font-size: 16px;
 		}
 		.switch {
-			height: 32px;
+			width: 64px;
+			height: 62px;
+			padding-bottom: 14px;
+		}
+		.sw {
+			width: 64px;
+			height: 49px;
 		}
 		.lbl {
-			font-size: 14px;
-		}
-		.knob {
-			height: 26px;
+			font-size: 12px;
 		}
 		footer {
 			padding-top: 2px;
@@ -831,7 +827,7 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.knob,
+		.sw,
 		.tile,
 		.art img {
 			transition: none;

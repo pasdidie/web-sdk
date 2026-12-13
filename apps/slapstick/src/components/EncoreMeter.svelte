@@ -44,16 +44,21 @@
 	// same ticket window as the FREE SPINS counter (691x237), a little smaller
 	const FS_TW = $derived(SYMBOL_SIZE * (portrait ? 2.7 : 3.4));
 	const TW = $derived(SYMBOL_SIZE * (portrait ? 1.9 : 2.3));
-	const TH = $derived(TW * (237 / 691));
+	const TH = $derived(TW * (457 / 1095)); // plaque_medium (round 2 plaque family)
 
 	const board = $derived(context.stateGameDerived.boardLayout());
 	const frameTop = $derived(board.y - FRAME_GEOM.visibleH * 0.5 * board.scale);
 	const frameBottom = $derived(board.y + FRAME_GEOM.visibleH * 0.5 * board.scale);
+	// never above the visible canvas top (the wide house puts the frame near the top)
+	const visTop = $derived(context.stateLayoutDerived.mainLayout().height / 2 - context.stateLayoutDerived.canvasSizes().height / 2 / context.stateLayoutDerived.mainLayout().scale);
 	// landscape: on the top moulding, right of the FREE SPINS ticket.
 	// portrait: Pip stands right of the FREE SPINS ticket, so ENCORE hangs
 	// under that ticket, on the stage floor
 	const x = $derived(portrait ? board.x - SYMBOL_SIZE * 0.55 : board.x + FS_TW * 0.5 + TW * 0.6);
-	const y = $derived(portrait ? frameBottom + FS_TW * (237 / 691) * 1.1 + TH * 0.6 : frameTop - TH * 0.02);
+	const FS_TH = $derived(FS_TW * (416 / 1217));
+	// same row as the FREE SPINS plaque: above the frame, or on the stage under it
+	const roomAbove = $derived(frameTop - visTop >= FS_TH * 0.95);
+	const y = $derived(portrait ? frameBottom + FS_TH * 1.1 + TH * 0.6 : roomAbove ? frameTop - FS_TH * 0.4 : frameBottom + FS_TH * 0.55);
 
 	// board cell centre -> main coordinates
 	const cellMain = (reel: number, row: number) => ({
@@ -163,7 +168,7 @@
 <MainContainer>
 	<Container {x} y={y - drop * TH * 3} rotation={swing + stepKick * 0.3} scale={levelScale * (1 + stepKick)} visible={shown} {alpha}>
 		<!-- always mounted (pixi-svelte appends a late mount on top of the figure) -->
-		<Container visible={level === 0}><Sprite key="ui5_ticket" anchor={0.5} width={TW} height={TH} /></Container>
+		<Container visible={level === 0}><Sprite key="plaque_medium" anchor={0.5} width={TW} height={TH} /></Container>
 		<Container visible={level > 0}><MarqueeBulbs item="ticket" width={TW} mode={level > 0 ? 'gala' : 'off'} seed={0.5} /></Container>
 		<BaseSprite texture={halo} anchor={0.5} width={TW * 1.3} height={TH * 2.2} alpha={inkFlash * 0.7} blendMode="add" />
 		<Text
