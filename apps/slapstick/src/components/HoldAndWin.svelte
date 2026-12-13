@@ -170,6 +170,7 @@
 		}
 	};
 
+	let lastDim = $state(false);
 	context.eventEmitter.subscribeOnMount({
 		holdShow: async ({ coins, respins: n, onRevealed }) => {
 			reels = [];
@@ -210,8 +211,12 @@
 			if (!still) {
 				const empty = slots.filter((sl) => !occupied.has(sl.key)).sort((a, b) => a.row - b.row || a.reel - b.reel);
 				const t0 = performance.now();
-				const run = stateBet.isTurbo ? 260 : 620;
-				const step = stateBet.isTurbo ? 60 : 120;
+				// round 2: the last respin (nothing left after it) runs 40 % slower and
+				// dims the locked reels, so the empty slots carry the tension
+				const last = respins <= 1 && !stateBet.isTurbo;
+				lastDim = last;
+				const run = (stateBet.isTurbo ? 260 : 620) * (last ? 1.4 : 1);
+				const step = (stateBet.isTurbo ? 60 : 120) * (last ? 1.4 : 1);
 				const next: Record<string, number> = {};
 				empty.forEach((sl, i) => (next[sl.key] = t0 + run + i * step + (empty.length === 1 ? 400 : 0)));
 				spinUntil = next;
@@ -219,6 +224,7 @@
 				const endAt = Math.max(t0, ...Object.values(next));
 				await new Promise((r) => setTimeout(r, endAt - t0));
 				spinUntil = {};
+				lastDim = false;
 			}
 			if (newCoins.length) {
 				context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
@@ -380,7 +386,7 @@
 			{@const y = cellY(r.row)}
 			<!-- judge round 13: the reels step back under a FULL HOUSE / DOUBLED! card
 			     (their value strips peeked round its edges) -->
-			<Container {x} y={y + r.drop.current * SYMBOL_SIZE} scale={{ x: r.slam.current * (1 + r.pulse * 0.12), y: (2 - r.slam.current) * (1 + r.pulse * 0.12) }} alpha={(banner || ended) && !stateBigWin.cardUp ? (portrait ? 0.08 : 0.28) : 1}>
+			<Container {x} y={y + r.drop.current * SYMBOL_SIZE} scale={{ x: r.slam.current * (1 + r.pulse * 0.12), y: (2 - r.slam.current) * (1 + r.pulse * 0.12) }} alpha={(banner || ended) && !stateBigWin.cardUp ? (portrait ? 0.08 : 0.28) : lastDim ? 0.6 : 1}>
 				{#if r.kind === 'double'}
 					<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 1.5} alpha={0.55 + 0.25 * Math.sin(time * 5)} blendMode="add" />
 				{/if}

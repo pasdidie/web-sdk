@@ -139,6 +139,25 @@ type BookEventUpdateGlobalMult = {
 	globalMult: number;
 };
 
+// math v5: a projector scatter landing with 1-3 film canisters (no feature)
+// collects them: amount = their sum, x100 like the other amounts
+type BookEventCanisterCollect = {
+	index: number;
+	type: 'canisterCollect';
+	scatters: Position[];
+	coins: (Position & { value: number })[];
+	amount: number;
+};
+
+// math v5: a retrigger inside the Matinee turns the rest of it into the
+// Premiere (sticky Wilds with x2/x3/x5), ENCORE kept
+type BookEventPremiereUpgrade = {
+	index: number;
+	type: 'premiereUpgrade';
+	spinsLeft: number;
+	globalMult: number;
+};
+
 // customised
 type BookEventCreateBonusSnapshot = {
 	index: number;
@@ -164,6 +183,8 @@ export type BookEvent =
 	| BookEventHoldRespin
 	| BookEventHoldEnd
 	| BookEventUpdateGlobalMult
+	| BookEventCanisterCollect
+	| BookEventPremiereUpgrade
 	// customised
 	| BookEventCreateBonusSnapshot;
 

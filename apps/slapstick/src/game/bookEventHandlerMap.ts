@@ -321,6 +321,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		stateBigWin.roundTop = -1;
 		// Premiere = the sticky-Wild buy feature (math mode "super")
 		stateGame.premiere = stateBet.activeBetModeKey.toLowerCase() === 'super';
+		stateGame.premiereUpgraded = false;
 		stateGame.stickyWilds = [];
 		// animate scatters
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'freeSpins' });
@@ -365,7 +366,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		await eventEmitter.broadcastAsync({ type: 'drawerButtonShow' });
 		eventEmitter.broadcast({ type: 'drawerFold' });
 	},
-	freeSpinRetrigger: async (bookEvent: BookEventOfType<'freeSpinRetrigger'>) => {
+	freeSpinRetrigger: async (bookEvent: BookEventOfType<'freeSpinRetrigger'>, { bookEvents }: BookEventContext) => {
 		// Pass C: a short curtain call ("+4 SPINS" on the hanging card, no
 		// countdown) instead of the press-to-continue panel; the scene stays the
 		// free-spins theatre behind the cloth.
@@ -376,6 +377,16 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		stateGame.winSpotlight = true;
 		await animateSymbols({ positions: bookEvent.positions });
 		stateGame.winSpotlight = false;
+		// math v5: this retrigger upgrades the Matinee to the Premiere; the
+		// upgrade plays one curtain call for both (the spins and the Premiere)
+		const upgradeNext = (bookEvents ?? []).some(
+			(e) => e.type === 'premiereUpgrade' && (e as any).index === (bookEvent as any).index + 1,
+		);
+		if (upgradeNext) {
+			stateGame.upgradeAdded = added;
+			stateUi.freeSpinCounterTotal = bookEvent.totalFs;
+			return;
+		}
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'pno_retrigger' });
 		await eventEmitter.broadcastAsync({ type: 'uiHide' });
 		await eventEmitter.broadcastAsync({
@@ -489,6 +500,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 				stateGame.gameType = 'basegame';
 				stateGame.stickyWilds = [];
 				stateGame.premiere = false;
+				stateGame.premiereUpgraded = false;
 				stateGame.encore = 0;
 				// the last free spin's board stays on screen: its Wilds lose their
 				// free-spin multiplier plaques (x2 / x3 / x5 do not exist in the base game)
@@ -628,12 +640,18 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// as the buy takes the same canisters to the Silver Reels board.
 		const natural = bookEvents.some((e) => e.type === 'reveal');
 		if (natural) {
-			eventEmitter.broadcast({ type: 'pipMood', mood: 'point' });
+			// round 2 (lead animator): the 4th canister is a beat of its own: a
+			// 0.4 s freeze with a flash, Pip watching at once, then the canisters
+			// light up and the curtain comes without a dead gap
+			eventEmitter.broadcast({ type: 'pipMood', mood: 'watch' });
 			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_nice' });
+			eventEmitter.broadcast({ type: 'boardFrameGlowShow' });
 			shakeCamera(8, 420);
+			if (!stateBet.isTurbo) await new Promise((r) => setTimeout(r, 400));
 			const positions = bookEvent.coins.map((c) => ({ reel: c.reel, row: c.row }));
-			await Promise.race([animateSymbols({ positions }), new Promise((r) => setTimeout(r, 1400))]);
-			if (!stateBet.isTurbo) await new Promise((r) => setTimeout(r, 250));
+			eventEmitter.broadcast({ type: 'pipMood', mood: 'point' });
+			await Promise.race([animateSymbols({ positions }), new Promise((r) => setTimeout(r, stateBet.isTurbo ? 500 : 900))]);
+			eventEmitter.broadcast({ type: 'boardFrameGlowHide' });
 		}
 		stateGame.holdActive = true;
 		// a bought Silver Reels round has no reveal: settle anything still spinning
@@ -670,7 +688,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 	// the Wilds on screen as small thrown hats, then the figure ticks up.
 	updateGlobalMult: async (bookEvent: BookEventOfType<'updateGlobalMult'>) => {
 		const value = bookEvent.globalMult;
-		if (stateGame.premiere) return;
+		if (stateGame.premiere && !stateGame.premiereUpgraded) return;
 		const before = stateGame.encore;
 		if (before === 0 || value < before) {
 			// resumed round (snapshot) or first show: no flight, just the figure
@@ -683,7 +701,9 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			reel.reelState.symbols.flatMap((sym, i) => ((sym.rawSymbol as any)?.name === 'W' ? [{ reel: r, row: i }] : [])),
 		);
 		// visible rows only (padded index 1..3), at most the Wilds this spin added
-		const shown = wilds.filter((w) => w.row >= 1 && w.row <= 3).slice(0, Math.max(1, value - before));
+		// an upgraded Premiere: only the Wilds that just locked feed the meter
+		const fresh = stateGame.premiereUpgraded ? stateGame.newWilds : null;
+		const shown = (fresh ?? wilds.filter((w) => w.row >= 1 && w.row <= 3)).slice(0, Math.max(1, value - before));
 		if (!stateBet.isTurbo) {
 			eventEmitter.broadcast({ type: 'pipMood', mood: 'point' });
 			shakeCamera(4, 240);
@@ -698,7 +718,46 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 	// v2: Premiere free spins. New Wilds lock in place for the rest of the round.
 	stickyWilds: async (bookEvent: BookEventOfType<'stickyWilds'>) => {
 		stateGame.premiere = true;
+		stateGame.newWilds = bookEvent.newWilds.map((w) => ({ reel: w.reel, row: w.row }));
 		await eventEmitter.broadcastAsync({ type: 'stickyWildsAdd', wilds: bookEvent.newWilds });
+	},
+	// math v5: the projector collects the film canisters (1-3, no feature)
+	canisterCollect: async (bookEvent: BookEventOfType<'canisterCollect'>, { bookEvents }: BookEventContext) => {
+		syncCap(bookEvents);
+		await eventEmitter.broadcastAsync({
+			type: 'canisterCollect',
+			scatters: bookEvent.scatters,
+			coins: bookEvent.coins,
+			fast: stateBet.isTurbo,
+		});
+		// the haul is on the bar; the win that follows (lines + haul) counts on from the lines
+		const before = roundTotalBefore(bookEvents, (bookEvent as any).index);
+		stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, capped(before + bookEvent.amount));
+		stateBigWin.from = capped(before + bookEvent.amount);
+	},
+	// math v5: a retrigger inside the Matinee turns the rest into the Premiere
+	premiereUpgrade: async (bookEvent: BookEventOfType<'premiereUpgrade'>) => {
+		const added = stateGame.upgradeAdded;
+		stateGame.upgradeAdded = 0;
+		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_superfreespin' });
+		await eventEmitter.broadcastAsync({ type: 'uiHide' });
+		await eventEmitter.broadcastAsync({
+			type: 'transition',
+			countdown: false,
+			title: 'THE PREMIERE',
+			sub: `${added > 0 ? `+${added} SPINS · ` : ''}EVERY WILD STICKS · ENCORE ×${bookEvent.globalMult} KEPT`,
+			onClosed: () => {
+				stateGame.premiere = true;
+				stateGame.premiereUpgraded = true;
+				if (stateGame.encore < bookEvent.globalMult) stateGame.encore = bookEvent.globalMult;
+				eventEmitter.broadcast({ type: 'freeSpinCounterUpdate', current: undefined, total: stateUi.freeSpinCounterTotal });
+			},
+		});
+		eventEmitter.broadcast({ type: 'pipMood', mood: 'winBig' });
+		shakeCamera(8, 500);
+		await new Promise((r) => setTimeout(r, stateBet.isTurbo ? 200 : 700));
+		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
+		await eventEmitter.broadcastAsync({ type: 'uiShow' });
 	},
 	// customised
 	createBonusSnapshot: async (bookEvent: BookEventOfType<'createBonusSnapshot'>, context: BookEventContext) => {
@@ -722,6 +781,10 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		if (lastUpdateGlobalMultEvent) playBookEvent(lastUpdateGlobalMultEvent, { bookEvents });
 		// resumed Premiere round: put every Wild locked so far back on the screen
 		const stickyEvents = bookEvents.filter((e) => e.type === 'stickyWilds') as BookEventOfType<'stickyWilds'>[];
+		if (bookEvents.some((e) => e.type === 'premiereUpgrade')) {
+			stateGame.premiere = true;
+			stateGame.premiereUpgraded = true;
+		}
 		if (stickyEvents.length) {
 			stateGame.premiere = true;
 			await eventEmitter.broadcastAsync({

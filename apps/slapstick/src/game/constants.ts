@@ -290,6 +290,6 @@ export const SCATTER_LAND_SOUND_MAP = {
 
 // Free-spin counts mirror math/games/slapstick/game_config.py freespin_triggers
 // (not exported in config_fe_slapstick.json). Display-only.
-export const FREE_SPINS_AWARDED = 8;
+export const FREE_SPINS_AWARDED = 10;
 export const FREE_SPINS_RETRIGGER = 4;
 export const WILD_MULTIPLIERS = [2, 3, 5];

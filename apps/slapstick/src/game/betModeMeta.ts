@@ -44,17 +44,17 @@ type BonusTier = {
 	dialogSocial: string;
 };
 
-// Math v2: two buy features. Matinee = the classic 8 free spins with Wild
-// multipliers; Premiere = 8 free spins where every Wild sticks until the end.
+// Math v2: two buy features. Matinee = 10 free spins with Wild
+// multipliers; Premiere = 10 free spins where every Wild sticks until the end.
 const bonusTiers: BonusTier[] = [
 	{
 		mode: 'bonus',
 		title: 'Matinee',
-		description: '8 free spins, every Wild adds +1 ENCORE.',
+		description: '10 free spins, every Wild adds +1 ENCORE.',
 		dialog:
-			'Buy the Matinee: 8 free spins straight away. Every Wild that lands adds +1 to the ENCORE multiplier for the rest of the round. Same return to player as the base game.',
+			'Buy the Matinee: 10 free spins straight away. Every Wild that lands adds +1 to the ENCORE multiplier for the rest of the round. Same return to player as the base game.',
 		dialogSocial:
-			'Play the Matinee: 8 free spins straight away. Every Wild that lands adds +1 to the ENCORE multiplier for the rest of the round. Same return as regular play.',
+			'Play the Matinee: 10 free spins straight away. Every Wild that lands adds +1 to the ENCORE multiplier for the rest of the round. Same return as regular play.',
 	},
 	// v3: Silver Reels, a hold & win feature (very different from the reels)
 	{
@@ -69,11 +69,11 @@ const bonusTiers: BonusTier[] = [
 	{
 		mode: 'super',
 		title: 'Premiere',
-		description: '8 free spins, every Wild sticks until the end.',
+		description: '10 free spins, every Wild sticks until the end.',
 		dialog:
-			'Buy the Premiere: 8 free spins where every Wild that lands stays locked in place, with its multiplier, until the last spin. Same return to player as the base game.',
+			'Buy the Premiere: 10 free spins where every Wild that lands stays locked in place, with its multiplier, until the last spin. Same return to player as the base game.',
 		dialogSocial:
-			'Play the Premiere: 8 free spins where every Wild that lands stays locked in place, with its multiplier, until the last spin. Same return as regular play.',
+			'Play the Premiere: 10 free spins where every Wild that lands stays locked in place, with its multiplier, until the last spin. Same return as regular play.',
 	},
 ];
 

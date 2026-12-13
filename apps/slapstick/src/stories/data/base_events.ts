@@ -5,63 +5,65 @@ export default {
 		"board": [
 			[
 				{
+					"name": "L3"
+				},
+				{
 					"name": "S",
 					"scatter": true
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L2"
+				}
+			],
+			[
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "W",
+					"wild": true,
+					"multiplier": 1
+				},
+				{
+					"name": "L1"
 				},
 				{
 					"name": "C",
 					"prize": 10
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "H1"
-				},
-				{
-					"name": "H1"
 				}
 			],
 			[
-				{
-					"name": "H2"
-				},
 				{
 					"name": "S",
 					"scatter": true
 				},
 				{
-					"name": "H2"
+					"name": "L1"
+				},
+				{
+					"name": "L1"
 				},
 				{
 					"name": "H3"
 				},
 				{
 					"name": "H3"
-				}
-			],
-			[
-				{
-					"name": "H2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
 				}
 			]
 		],
 		"paddingPositions": [
-			18,
-			17,
-			68
+			1,
+			4,
+			41
 		],
 		"gameType": "basegame",
 		"anticipation": [
@@ -83,12 +85,12 @@ export default {
 	"winInfo": {
 		"index": 1,
 		"type": "winInfo",
-		"totalWin": 200,
+		"totalWin": 100,
 		"wins": [
 			{
-				"symbol": "L1",
+				"symbol": "L3",
 				"kind": 3,
-				"win": 200,
+				"win": 100,
 				"positions": [
 					{
 						"reel": 0,
@@ -106,7 +108,7 @@ export default {
 				"meta": {
 					"lineIndex": 1,
 					"multiplier": 1,
-					"winWithoutMult": 200,
+					"winWithoutMult": 100,
 					"globalMult": 1,
 					"lineMultiplier": 1
 				}
@@ -116,8 +118,8 @@ export default {
 	"setWin": {
 		"index": 2,
 		"type": "setWin",
-		"amount": 200,
-		"winLevel": 4
+		"amount": 100,
+		"winLevel": 3
 	},
 	"pieGag": {
 		"index": 1,
@@ -125,18 +127,22 @@ export default {
 		"positions": [
 			{
 				"reel": 0,
-				"row": 1
+				"row": 3
+			},
+			{
+				"reel": 2,
+				"row": 3
 			}
 		]
 	},
 	"freeSpinTrigger": {
 		"index": 2,
 		"type": "freeSpinTrigger",
-		"totalFs": 8,
+		"totalFs": 10,
 		"positions": [
 			{
 				"reel": 0,
-				"row": 1
+				"row": 3
 			},
 			{
 				"reel": 1,
@@ -144,7 +150,7 @@ export default {
 			},
 			{
 				"reel": 2,
-				"row": 1
+				"row": 3
 			}
 		]
 	},
@@ -152,23 +158,23 @@ export default {
 		"index": 3,
 		"type": "updateFreeSpin",
 		"amount": 0,
-		"total": 8
+		"total": 10
 	},
 	"updateGlobalMult": {
-		"index": 14,
+		"index": 5,
 		"type": "updateGlobalMult",
 		"globalMult": 2
 	},
 	"freeSpinEnd": {
-		"index": 34,
+		"index": 43,
 		"type": "freeSpinEnd",
-		"amount": 1200,
+		"amount": 1300,
 		"winLevel": 4
 	},
 	"freeSpinRetrigger": {
-		"index": 37,
+		"index": 23,
 		"type": "freeSpinRetrigger",
-		"totalFs": 12,
+		"totalFs": 14,
 		"positions": [
 			{
 				"reel": 0,
@@ -180,12 +186,30 @@ export default {
 			},
 			{
 				"reel": 2,
-				"row": 1
+				"row": 3
 			}
 		]
 	},
+	"premiereUpgrade": {
+		"index": 24,
+		"type": "premiereUpgrade",
+		"spinsLeft": 8,
+		"globalMult": 1
+	},
+	"stickyWilds": {
+		"index": 27,
+		"type": "stickyWilds",
+		"newWilds": [
+			{
+				"reel": 0,
+				"row": 3,
+				"multiplier": 2
+			}
+		],
+		"totalSticky": 1
+	},
 	"wincap": {
-		"index": 37,
+		"index": 53,
 		"type": "wincap",
 		"amount": 500000
 	}

@@ -105,6 +105,12 @@ export const stateGame = $state({
 	stickyWilds: [] as StickyWild[],
 	// true during a Premiere (sticky Wilds) free spin round
 	premiere: false,
+	// math v5: a Matinee upgraded to the Premiere keeps its ENCORE meter
+	premiereUpgraded: false,
+	// the spins a retrigger added just before an upgrade (one curtain call for both)
+	upgradeAdded: 0,
+	// padded positions of the Wilds that locked on this Premiere spin
+	newWilds: [] as { reel: number; row: number }[],
 	// math v4: Matinee ENCORE multiplier on screen (EncoreMeter.svelte), 0 = hidden
 	encore: 0,
 	// performance.now() when the current base spin was pressed (MIN_SPIN_MS), 0 when none

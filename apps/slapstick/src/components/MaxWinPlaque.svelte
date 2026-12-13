@@ -24,8 +24,9 @@
 	// the hanging billing card turns over every few seconds to the next line
 	const BILLS: [string, string, number][] = [
 		['WIN UP TO', maxWin, 0.19],
-		['3 PROJECTORS', '8 FREE SPINS', 0.12],
+		['3 PROJECTORS', '10 FREE SPINS', 0.12],
 		['4 FILM CANISTERS', 'SILVER REELS', 0.11],
+		['PROJECTOR + CANISTERS', 'COLLECT THEIR VALUES', 0.1],
 		['FREE SPINS', 'EVERY WILD +1 ENCORE', 0.1],
 		['DOUBLE CHANCE', 'FREE SPINS ×2', 0.12],
 	];

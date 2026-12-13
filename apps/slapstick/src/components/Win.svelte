@@ -162,9 +162,12 @@
 		// round 2 (lead animator: THE GRAND FINALE counted $4,954 -> $5,000): the
 		// finale climbs from the bet through EVERY tier over its own ~8 s; other
 		// cards open on 1x the bet (never "$0.00"), below the first tier
+		// a repeat card opens on its tier: its count starts at that tier's
+		// threshold, never "SENSATIONAL! $1.00"
+		const repeatFloor = repeat ? (TIERS[finalIdx]?.from ?? 0) * BOOK_AMOUNT_MULTIPLIER : 0;
 		const from = grandFinale
 			? Math.min(total, BOOK_AMOUNT_MULTIPLIER)
-			: Math.min(total, Math.max(BOOK_AMOUNT_MULTIPLIER, stateBigWin.from || 0));
+			: Math.min(total, Math.max(BOOK_AMOUNT_MULTIPLIER, repeatFloor, stateBigWin.from || 0));
 		const fx = from / BOOK_AMOUNT_MULTIPLIER;
 		stateBigWin.from = 0;
 		// the card opens on the tier the starting amount is already in
@@ -403,6 +406,16 @@
 		if (portrait || !(p.height > 0) || !Number.isFinite(p.y)) return cardAt.x;
 		return Math.max(cardAt.x, p.x + p.height * 0.62 + 380);
 	});
+	// the finale plate's width: covers the visible canvas around the card panel
+	const gfW = $derived.by(() => {
+		const mainL = context.stateLayoutDerived.mainLayout();
+		const cvs = context.stateLayoutDerived.canvasSizes();
+		const vl = mainL.width / 2 - cvs.width / 2 / mainL.scale;
+		const vt = mainL.height / 2 - cvs.height / 2 / mainL.scale;
+		const vr = vl + cvs.width / mainL.scale;
+		const vb = vt + cvs.height / mainL.scale;
+		return 1.03 * Math.max((cardAt.width * 0.86) / 0.39, (cardAt.x - vl) / 0.505, (vr - cardAt.x) / 0.495, ((cardAt.y - vt) / 0.52) * (1920 / 1080), ((vb - cardAt.y) / 0.48) * (1920 / 1080));
+	});
 	if (import.meta.env.DEV) $effect(() => void ((globalThis as any).__card = { ...card, nominalW, canvasW: context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale, board: context.stateGameDerived.boardLayout(), pip: stateBigWin.pipFeet, zone: stateBigWin.zone, wide }));
 </script>
 
@@ -436,19 +449,11 @@
 			{#if portrait && !wide}
 				<PortraitBoardShade alpha={0.8 * (1 - Math.max(0, exit.current))} />
 			{/if}
-			{#if finale && tier >= TIERS.length - 1}
-				<!-- round 2 art: THE GRAND FINALE is one complete painting (proscenium,
-				     drapes, valance and the marquee card), its card panel centred on the
-				     card and the plate always covering the whole screen -->
-				{@const mainL = context.stateLayoutDerived.mainLayout()}
-				{@const cvs = context.stateLayoutDerived.canvasSizes()}
-				{@const vl = mainL.width / 2 - cvs.width / 2 / mainL.scale}
-				{@const vt = mainL.height / 2 - cvs.height / 2 / mainL.scale}
-				{@const vr = vl + cvs.width / mainL.scale}
-				{@const vb = vt + cvs.height / mainL.scale}
-				{@const pw = 1.03 * Math.max((cardAt.width * 0.86) / 0.39, (cardAt.x - vl) / 0.505, (vr - cardAt.x) / 0.495, ((cardAt.y - vt) / 0.52) * (1920 / 1080), ((vb - cardAt.y) / 0.48) * (1920 / 1080))}
-				<Sprite key="card_grandfinale" anchor={{ x: 0.505, y: 0.52 }} x={cardAt.x} y={cardAt.y} width={pw} height={pw * (1080 / 1920)} alpha={1 - Math.max(0, exit.current)} />
-			{/if}
+			<!-- round 2 art: THE GRAND FINALE is one complete painting (proscenium,
+			     drapes, valance and the marquee card), its card panel centred on the
+			     card and the plate always covering the whole screen. Always mounted
+			     (a late {#if} mount went on TOP of the card: an empty finale card) -->
+			<Sprite key="card_grandfinale" anchor={{ x: 0.505, y: 0.52 }} x={cardAt.x} y={cardAt.y} width={gfW} height={gfW * (1080 / 1920)} visible={finale && tier >= TIERS.length - 1} alpha={1 - Math.max(0, exit.current)} />
 			<Container x={cardAt.x} y={cardAt.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} alpha={1}>
 				<WinAnimation animationMap={winLevelData.animation} {tier} wide={wide || portrait} finale={finale && tier >= TIERS.length - 1} width={cardAt.width} onlanded={() => { if (landed && !cardSettled) cardSettled = true; }}>
 					<Container scale={textScale}>

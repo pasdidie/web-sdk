@@ -114,7 +114,7 @@
 		<div>
 			<h2>{t('Scatter — the projector')}</h2>
 			<p>{t('Lands anywhere and is not part of a line.')} <strong>3</strong> {t('Scatters start')} <strong>{FREE_SPINS_AWARDED}</strong> {t('free spins.')}</p>
-			<p class="sk-note">{t('3 Scatters during the free spins add')} +{FREE_SPINS_RETRIGGER} {t('spins.')}</p>
+			<p class="sk-note">{t('3 Scatters during the free spins add')} +{FREE_SPINS_RETRIGGER} {t('spins.')} {t('In the Matinee they also turn the rest of the round into the Premiere (sticky Wilds, ENCORE kept).')}</p>
 		</div>
 	</div>
 
@@ -123,6 +123,7 @@
 		<div>
 			<h2>{t('Film canister')}</h2>
 			<p>{t('Carries a value from 1× to 250× and is not part of a line.')} <strong>4</strong> {t('or more start Silver Reels, where the values pay.')}</p>
+			<p class="sk-note">{t('1 to 3 canisters with 1 or 2 Scatters: the projector collects them and pays their values. One feature per spin.')}</p>
 		</div>
 	</div>
 

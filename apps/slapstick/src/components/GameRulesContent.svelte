@@ -114,7 +114,8 @@
 		<div>
 			<h2>{t('Film canister')}</h2>
 			<p>
-				{t('A Film canister carries a value from 1× to 250× the bet. It is not part of a line. 4 or more Film canisters on the screen start Silver Reels with every canister locked in place.')}
+				{t('A Film canister carries a value from 1× to 250× the bet. It is not part of a line. 4 or more Film canisters on the screen start Silver Reels with every canister locked in place. When 1 or 2 Scatters land with 1 to 3 Film canisters, the projector collects them: their values are paid.')}
+				{t('A spin starts at most one feature: free spins, Silver Reels or a projector collect.')}
 			</p>
 		</div>
 	</div>
@@ -126,6 +127,7 @@
 				{t('Scatters can land anywhere on the grid and do not form lines.')}
 				{t('3 Scatters trigger')} {FREE_SPINS_AWARDED} {t('free spins. During free spins, 3 Scatters add')} +{FREE_SPINS_RETRIGGER}
 				{t('extra spins, within the same round.')}
+				{t('In the Matinee, that retrigger also turns the rest of the round into the Premiere: from the next spin every Wild that lands locks in place with its ×2, ×3 or ×5 multiplier, and the ENCORE multiplier keeps growing and applying.')}
 			</p>
 		</div>
 	</div>
@@ -161,7 +163,7 @@
 			<div>
 				<h2>{t('Silver Reels')}</h2>
 				<p>
-					{t('4 or more Film canisters on a base game spin start Silver Reels with those canisters locked; it can also be bought. Film canisters pay nothing on lines: their values pay only inside the feature.')}
+					{t('4 or more Film canisters on a base game spin start Silver Reels with those canisters locked; it can also be bought. Film canisters pay nothing on lines: their values pay inside Silver Reels or when the projector collects them.')}
 					{t('A hold & win feature. 3 to 5 film canisters carrying a value (1× to 250×) lock on the screen and you get 3 respins. Every respin, each empty cell can land a new canister; each new canister locks in and resets the respins to 3. The feature ends when no respin is left or all 9 cells are filled.')}
 				</p>
 				<p>
