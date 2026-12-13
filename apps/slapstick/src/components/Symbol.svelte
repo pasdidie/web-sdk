@@ -83,7 +83,7 @@
 				anchor={0.5}
 				y={SYMBOL_SIZE * 0.4}
 				text={prizeText}
-				style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (prizeText.length > 5 ? 0.12 : 0.155), fill: 0x0f0d09, letterSpacing: 1 }}
+				style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (prizeText.length > 5 ? 0.16 : 0.2), fill: 0x0f0d09, letterSpacing: 1 }}
 			/>
 		{/if}
 	</Container>

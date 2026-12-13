@@ -343,7 +343,15 @@
 	}
 	:root .sk-feature { grid-template-columns: 1fr; justify-items: center; text-align: center; }
 	:root .sk-feature .sk-chips { justify-content: center; }
-	:root .sk-pay-grid { grid-template-columns: repeat(2, 1fr); }
+	/* round 2 (player judge: rules ~8-9 px, paytable values ~8 px on a phone):
+	   full-width paytable cards, body >= 15 px, values >= 20 px */
+	:root .sk-pay-grid { grid-template-columns: 1fr; }
+	:root .sk-panel-body { font-size: 15px; line-height: 1.5; }
+	:root .sk-pay-name { font-size: 13px; }
+	:root .sk-mult { font-size: 22px; }
+	:root .sk-mult small, :root .sk-cash { font-size: 13px; }
+	:root .sk-note, :root .sk-mode dl { font-size: 13px; }
+	:root .sk-disclaimer { font-size: 12px; }
 	:root .sk-lines { grid-template-columns: repeat(3, 1fr); }
 	:root .sk-controls { grid-template-columns: 1fr; }
 	:root .sk-rule { display: none; }

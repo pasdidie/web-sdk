@@ -363,7 +363,7 @@
 			{#if (spinUntil[sl.key] ?? 0) > nowMs}
 				<!-- a blurred strip running through the slot (pre-blurred reel art) -->
 				{@const ph = (nowMs / 70 + sl.reel * 0.37 + sl.row * 0.61) % 1}
-				<Sprite key="sym_L1_blur" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row) + (ph - 0.5) * SYMBOL_SIZE * 0.45} width={SYMBOL_SIZE * 0.78} height={SYMBOL_SIZE * 0.82} alpha={0.55} />
+				<Sprite key="sym_C_blur" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row) + (ph - 0.5) * SYMBOL_SIZE * 0.45} width={SYMBOL_SIZE * 0.78} height={SYMBOL_SIZE * 0.82} alpha={0.55} />
 			{:else if (spinUntil[sl.key] ?? 0) > 0 && nowMs - (spinUntil[sl.key] ?? 0) < 0}
 				<!-- -->
 			{/if}
@@ -381,15 +381,18 @@
 				{#if r.kind === 'double'}
 					<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 1.5} alpha={0.55 + 0.25 * Math.sin(time * 5)} blendMode="add" />
 				{/if}
-				<!-- dedicated silver reel coins (tools/assets/build_hold_reels.py); the x2 one wears a sunburst -->
-				<Sprite key={r.kind === 'double' ? 'hold_reel_x2' : 'hold_reel'} anchor={0.5} width={SYMBOL_SIZE * (r.kind === 'double' ? 1.02 : 0.9)} height={SYMBOL_SIZE * (r.kind === 'double' ? 1.02 : 0.9)} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.06} />
+				<!-- round 2 (art director / player: two icons for one mechanic): the
+				     Silver Reels board holds the same film canister as the reels, its
+				     value on the canister's own painted plate -->
+				<Sprite key="sym_C" anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.04} />
+				<Sprite key="sym_C_plate" anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} />
 				<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.3} height={SYMBOL_SIZE * 1.3} alpha={r.flash.current * 0.9} blendMode="add" />
 				{#if r.kind === 'double'}
-					<Text anchor={0.5} y={-SYMBOL_SIZE * 0.05} text="×2" style={silverText(SYMBOL_SIZE * 0.42)} />
+					<Text anchor={0.5} y={-SYMBOL_SIZE * 0.08} text="×2" style={silverText(SYMBOL_SIZE * 0.42)} />
 				{/if}
-				<Text anchor={0.5} y={SYMBOL_SIZE * 0.3} text={money(r.value)} style={silverText(SYMBOL_SIZE * 0.3, { stroke: { color: 0x000000, width: 7 } })} />
+				<Text anchor={0.5} y={SYMBOL_SIZE * 0.4} text={money(r.value).replace(/\.00(?=\D*$)/, '')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (money(r.value).length > 6 ? 0.16 : 0.2), fill: 0x0f0d09, letterSpacing: 1 }} />
 				<!-- round 1 (judge C): the value as a multiple of the bet too -->
-				<Text anchor={0.5} y={-SYMBOL_SIZE * 0.36} text={`${r.value}×`} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.17, fill: 0xd8d2c4, stroke: { color: 0x000000, width: 5 }, letterSpacing: 1 }} />
+				<Text anchor={0.5} y={-SYMBOL_SIZE * 0.42} text={`${r.value}×`} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.17, fill: 0xd8d2c4, stroke: { color: 0x000000, width: 5 }, letterSpacing: 1 }} />
 			</Container>
 		{/each}
 

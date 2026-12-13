@@ -29,6 +29,12 @@
 	import { getSymbolX } from '../game/utils';
 	import { prefersReducedMotion } from '../game/animationConfig';
 	import { stateBigWin } from '../game/stateBigWin.svelte';
+	import { shakeCamera } from '../game/camera.svelte';
+	import { getHaloTexture } from '../game/lightTextures';
+	import { BaseSprite } from 'pixi-svelte';
+	import MarqueeBulbs from './ui/MarqueeBulbs.svelte';
+
+	const halo = getHaloTexture();
 
 	const context = getContext();
 	const still = prefersReducedMotion();
@@ -95,8 +101,8 @@
 				punchAt = t;
 				return;
 			}
-			const STAGGER = 0.09;
-			const DUR = 0.42;
+			const STAGGER = 0.12;
+			const DUR = 0.45;
 			wilds.forEach((w, i) => {
 				const p = cellMain(w.reel, w.row);
 				flies.push({ id: nextId++, x0: p.x, y0: p.y, t0: t + i * STAGGER, dur: DUR });
@@ -105,19 +111,33 @@
 			const start = shownValue;
 			for (let i = 0; i < wilds.length; i++) {
 				await wait(((i ? STAGGER : 0) + (i ? 0 : DUR)) * 1000);
+				const before = shownValue;
 				shownValue = Math.min(value, start + i + 1);
 				punchAt = t;
 				context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_multiplier_update' } as any);
+				// round 2 (lead animator): Pip points at the meter on every impact; the
+				// meter steps up at x5 / x10 / x20 (bulbs on, a knock, bigger)
+				context.eventEmitter.broadcast({ type: 'pipMood', mood: 'point' } as any);
+				if ([5, 10, 20].some((m) => before < m && shownValue >= m)) {
+					stepAt = t;
+					shakeCamera(7, 380);
+				}
 			}
 			shownValue = value;
 			await wait(260);
 		},
 	});
 
+	let stepAt = $state(-1);
+	const level = $derived(shownValue >= 20 ? 3 : shownValue >= 10 ? 2 : shownValue >= 5 ? 1 : 0);
+	const levelScale = $derived(1 + level * 0.1);
+	const st = $derived(stepAt < 0 ? 10 : t - stepAt);
+	const stepKick = $derived(st > 0.8 ? 0 : 0.18 * Math.exp(-st * 6) * Math.cos(st * 18));
 	const ds = $derived(shownAt < 0 ? 10 : t - shownAt);
 	const drop = $derived(still ? 0 : Math.max(-0.08, Math.exp(-ds * 6) * Math.cos(ds * 13)));
 	const ps = $derived(punchAt < 0 ? 10 : t - punchAt);
-	const punch = $derived(ps > 0.6 ? 1 : 1 + 0.38 * Math.exp(-ps * 7) * Math.cos(ps * 16));
+	const punch = $derived(ps > 0.4 ? 1 : 1 + 0.25 * Math.exp(-ps * 14) * Math.cos(ps * 20));
+	const inkFlash = $derived(ps > 0.3 ? 0 : (1 - ps / 0.3) ** 2);
 	const swing = $derived(still ? 0 : 0.05 * Math.exp(-Math.min(ds, ps) * 2.6) * Math.sin(Math.min(ds, ps) * 8) + 0.008 * Math.sin(t * 1.4 + 1));
 	// steps out with the FREE SPINS ticket (end card) and under a big-win card
 	const alpha = $derived(shown && stateUi.freeSpinCounterShow && !stateBigWin.cardUp ? Math.min(1, ds / 0.15) : 0);
@@ -125,21 +145,27 @@
 	// a thrown hat: arc from its cell to the ticket, shrinking as it flies
 	const flyPos = (f: Fly) => {
 		const u = Math.max(0, Math.min(1, (t - f.t0) / f.dur));
-		const e = u * u * (3 - 2 * u);
-		const lift = Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.9;
+		// round 2 (lead animator: a thumbnail hat flew in 0.3 s): the full-size
+		// hat leaves its cell, arcs (ease-out across, ease-in down) and spins
+		const ex = 1 - (1 - u) * (1 - u);
+		const ey = u * u;
+		const lift = Math.sin(u * Math.PI) * SYMBOL_SIZE * 1.1;
 		return {
-			x: f.x0 + (x - f.x0) * e,
-			y: f.y0 + (y - f.y0) * e - lift,
-			s: SYMBOL_SIZE * board.scale * (0.62 - 0.32 * e),
+			x: f.x0 + (x - f.x0) * ex,
+			y: f.y0 + (y - f.y0) * ey - lift,
+			s: SYMBOL_SIZE * board.scale * (1.0 - 0.6 * u),
 			a: u <= 0 ? 0 : u >= 1 ? 0 : 1,
-			r: u * Math.PI * 1.6,
+			r: u * Math.PI * 2,
 		};
 	};
 </script>
 
 <MainContainer>
-	<Container {x} y={y - drop * TH * 3} rotation={swing} visible={shown} {alpha}>
-		<Sprite key="ui5_ticket" anchor={0.5} width={TW} height={TH} />
+	<Container {x} y={y - drop * TH * 3} rotation={swing + stepKick * 0.3} scale={levelScale * (1 + stepKick)} visible={shown} {alpha}>
+		<!-- always mounted (pixi-svelte appends a late mount on top of the figure) -->
+		<Container visible={level === 0}><Sprite key="ui5_ticket" anchor={0.5} width={TW} height={TH} /></Container>
+		<Container visible={level > 0}><MarqueeBulbs item="ticket" width={TW} mode={level > 0 ? 'gala' : 'off'} seed={0.5} /></Container>
+		<BaseSprite texture={halo} anchor={0.5} width={TW * 1.3} height={TH * 2.2} alpha={inkFlash * 0.7} blendMode="add" />
 		<Text
 			anchor={0.5}
 			y={-TH * 0.17}

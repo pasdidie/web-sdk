@@ -309,6 +309,35 @@
 		Promise.race([Promise.allSettled(faces), new Promise((r) => setTimeout(r, 3000))]).then(() => (fontsReady = true));
 	});
 
+	// round 2 (art director: Pip's fine hatching shimmered / moired at 920 and on
+	// phones, his parts are drawn ~3-5x smaller than their pixels): mipmaps with
+	// trilinear filtering on the downscaled paintings (Pip's rig, the camera,
+	// the symbols). The source is unloaded once so the GPU re-creates it with mips.
+	const MIP_KEY = /^(pip3_|cam3_|sym_)/;
+	const mipmapped = new Set<string>();
+	const mipPass = () => {
+		const all = context.stateApp.loadedAssets as Record<string, any>;
+		for (const [k, v] of Object.entries(all ?? {})) {
+			if (!MIP_KEY.test(k) || mipmapped.has(k)) continue;
+			const src = v?.source ?? v?.texture?.source;
+			if (!src || typeof src.unload !== 'function') continue;
+			mipmapped.add(k);
+			try {
+				src.autoGenerateMipmaps = true;
+				src.style.mipmapFilter = 'linear';
+				src.style.minFilter = 'linear';
+				src.unload();
+			} catch {}
+		}
+	};
+	// lazy assets keep arriving after the start: a few passes over the first minute
+	onMount(() => {
+		mipPass();
+		const id = setInterval(mipPass, 3000);
+		const stop = setTimeout(() => clearInterval(id), 60000);
+		return () => (clearInterval(id), clearTimeout(stop));
+	});
+
 	// pass C: loading screen -> game through the main curtain (was a black iris).
 	// This instance sits on top of the whole stage, used once.
 	let introCall = $state<(CurtainCallOptions & { id: number }) | null>(null);

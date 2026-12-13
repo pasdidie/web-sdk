@@ -95,9 +95,10 @@
 	const turn = 1;
 	const kick = $derived(ft > 3 ? 0 : 0.05 * Math.exp(-ft * 4.5) * Math.sin(ft * 9));
 	const jolt = $derived(ft > 1 ? 0 : 0.07 * Math.exp(-ft * 9) * Math.sin(ft * 28));
-	const grow = new Tween(1, { duration: 420, easing: backOut });
+	const grow = new Tween(1, { duration: 250, easing: backOut });
 	$effect(() => {
-		grow.set(1 + Math.max(0, props.tier ?? 0) * 0.06);
+		// round 2 (lead animator): clear scale steps per tier
+		grow.set([1, 1.08, 1.16, 1.25, 1.25][Math.min(4, Math.max(0, props.tier ?? 0))]);
 	});
 	// pass E (judge: "the same black card for the 5 tiers"): each tier DRESSES
 	// the card with another painted piece of the theatre, so every tier is its

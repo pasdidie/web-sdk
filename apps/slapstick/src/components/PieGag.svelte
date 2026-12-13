@@ -67,7 +67,7 @@
 
 	const throwOne = (p: Position) =>
 		new Promise<void>((resolve) => {
-			const turbo = stateBet.isTurbo ? 0.6 : 1;
+			const turbo = stateBet.isTurbo ? 0.4 : 1;
 			const from = { x: props.pipX + props.pipHeight * 0.12, y: props.pipY - props.pipHeight * 0.78 };
 			const to = cellPoint(p);
 			const apex = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 260 };
@@ -131,8 +131,8 @@
 				await wait(300);
 				return;
 			}
-			await wait(RELEASE_DELAY_MS * (stateBet.isTurbo ? 0.6 : 1));
-			const turbo = stateBet.isTurbo ? 0.6 : 1;
+			await wait(RELEASE_DELAY_MS * (stateBet.isTurbo ? 0.3 : 1));
+			const turbo = stateBet.isTurbo ? 0.4 : 1;
 			await Promise.all(
 				positions.map(async (p, i) => {
 					await wait(i * STAGGER_MS * turbo);

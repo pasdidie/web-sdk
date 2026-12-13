@@ -170,7 +170,10 @@ export const housePoint = (canvas: Canvas, fx: number, fy: number) => {
 export const stageAlpha = (canvas: Canvas) => {
 	const s = houseShot(canvas);
 	if (!s) return 1;
-	return 1 - Math.min(1, Math.max(0, s.t / 0.55)) ** 1.3;
+	// round 2 (lead animator: two prosceniums ghosted over each other for half
+	// the move): the stage plate hands over in the first few frames of the move
+	// (t < 0.1, ~2-3 frames on the ease-out), hidden by the motion, never a long dissolve
+	return 1 - Math.min(1, Math.max(0, s.t / 0.1));
 };
 
 /** cover rect of a background in canvas px; the portrait theatre is lifted;

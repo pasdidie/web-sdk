@@ -90,7 +90,7 @@
 	];
 	const titleOf = (i: number) => TIER_TITLES[TIERS[i].alias];
 	// whole count-up per final tier (s)
-	const TOTAL_S: Record<string, number> = { big: 3, superwin: 4.5, mega: 5.5, epic: 6.5, max: 8 };
+	const TOTAL_S: Record<string, number> = { big: 2.6, superwin: 3.6, mega: 4.4, epic: 5, max: 8 };
 	const HOLD_MS = 800; // round 1 (judge B: 1.6 s still hold) // final amount on screen before the card leaves on its own
 	const REPEAT_COUNT_MS = 1100; // a repeated tier: short count, short hold
 	const REPEAT_HOLD_MS = 900;
@@ -114,7 +114,6 @@
 	let close = () => {};
 
 	const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-	const easeInOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
 
 	// round 1 (judge B): the number punches on every new tier
 	const amtPunch = new Tween(1, { duration: 250, easing: backOut });
@@ -158,42 +157,39 @@
 		variant = variantIn;
 		finale = finalAlias === 'max';
 		const x = total / BOOK_AMOUNT_MULTIPLIER; // win as a multiple of the bet
-		// never below what the player just saw (a line plaque), never above the total
-		// judge round 15: the card counts the whole win from the bottom of the
-		// climb, never from "$0.00" (a card reading BRAVO! $0.00 looks broken):
-		// it opens on 1x the bet, below the first tier
-		const from = Math.min(total, Math.max(BOOK_AMOUNT_MULTIPLIER, stateBigWin.from || 0));
+		// round 2 (lead animator: THE GRAND FINALE counted $4,954 -> $5,000): the
+		// finale climbs from the bet through EVERY tier over its own ~8 s; other
+		// cards open on 1x the bet (never "$0.00"), below the first tier
+		const from = grandFinale
+			? Math.min(total, BOOK_AMOUNT_MULTIPLIER)
+			: Math.min(total, Math.max(BOOK_AMOUNT_MULTIPLIER, stateBigWin.from || 0));
 		const fx = from / BOOK_AMOUNT_MULTIPLIER;
 		stateBigWin.from = 0;
 		// the card opens on the tier the starting amount is already in
 		let startIdx = 0;
 		for (let i = 1; i <= finalIdx; i++) if (TIERS[i].from <= fx) startIdx = i;
-		// judge round 3: the cap gets a moment of its own, straight on the top
-		// card (no BRAVO... climb again), counting up from the round total the
-		// bar already showed
-		if (grandFinale || repeat) startIdx = finalIdx;
+		if (repeat) startIdx = finalIdx;
 		if (grandFinale && !prefersReducedMotion()) {
 			flash.set(1, { duration: 0 });
 			flash.set(0, { duration: 700, easing: cubicIn });
 		}
-		// the climb: start -> start of each further tier reached -> final amount
-		const marks = [fx, ...TIERS.slice(startIdx + 1, finalIdx + 1).map((tr) => Math.min(tr.from, x)), x];
-		const segs = marks.length - 1; // one segment per tier shown
-		const segMs = grandFinale
-			? 2600
+		// round 2 (lead animator: the count crawled ~0.6 s around every threshold,
+		// easeInOut per tier segment): ONE continuous, monotonic, slightly
+		// accelerating count for the whole win, in log space so 1x..5000x gives
+		// every tier its share; each tier fires the moment the count passes it
+		const totalMs = grandFinale
+			? 8000
 			: repeat
 				? REPEAT_COUNT_MS
-				: ((TOTAL_S[finalAlias] ?? 3) * 1000 * Math.max(0.45, (finalIdx - startIdx + 1) / (finalIdx + 1))) / segs;
+				: (TOTAL_S[finalAlias] ?? 3) * 1000 * Math.max(0.45, (finalIdx - startIdx + 1) / (finalIdx + 1));
 		bigDone = false;
 		stateBigWin.cardUp = true;
 		bigAmount = from;
-		// judge round 10 (a "SENSATIONAL!" card with no amount for a frame): the
-		// card always carries its amount, from the first frame (the starting
-		// amount, $0.00 at worst), and climbs once it has landed
 		amountShown = true;
 		landed = false;
 		cardSettled = false;
 		stateBigWin.active = true;
+		cardLock = null;
 		let skipped = false;
 		enterTier(startIdx);
 		if (prefersReducedMotion()) skipped = true;
@@ -201,21 +197,25 @@
 		await Promise.race([sleep(420), new Promise<void>((r) => (skip = () => ((skipped = true), r())))]);
 		skip = () => (skipped = true);
 		landed = true;
-		for (let s = 0; s < segs && !skipped; s++) {
-			const a = marks[s] * BOOK_AMOUNT_MULTIPLIER;
-			const b = Math.max(a, marks[s + 1] * BOOK_AMOUNT_MULTIPLIER);
+		const a = Math.max(1e-6, fx);
+		const lnA = Math.log(a);
+		const lnB = Math.log(Math.max(a, x));
+		if (!skipped && x > fx) {
 			await new Promise<void>((resolve) => {
 				const t0 = performance.now();
 				const tick = (ts: number) => {
-					const u = Math.min(1, (ts - t0) / segMs);
-					bigAmount = a + (b - a) * easeInOut(u);
+					const u = Math.min(1, (ts - t0) / totalMs);
+					const k = u ** 1.25;
+					const vx = Math.exp(lnA + (lnB - lnA) * k);
+					bigAmount = Math.min(total, vx * BOOK_AMOUNT_MULTIPLIER);
 					mirrorBar(total);
+					// fire every tier the count has passed
+					while (tier < finalIdx && TIERS[tier + 1].from <= vx + 1e-9) enterTier(tier + 1);
 					if (u >= 1 || skipped) return resolve();
 					rafId = requestAnimationFrame(tick);
 				};
 				rafId = requestAnimationFrame(tick);
 			});
-			if (!skipped && startIdx + s + 1 <= finalIdx) enterTier(startIdx + s + 1);
 		}
 		cancelAnimationFrame(rafId);
 		if (tier !== finalIdx) enterTier(finalIdx);
@@ -351,7 +351,17 @@
 		const main = context.stateLayoutDerived.mainLayout();
 		const canvasW = context.stateLayoutDerived.canvasSizes().width / main.scale;
 		if (portrait && !wide) return portraitCard(Math.min(nominalW * 1.2, canvasW * 0.7), PORTRAIT_EXT, { x: board.x, y: board.y });
-		if (!wide) return fitCard(Math.min(nominalW, canvasW * 0.72), CARD_EXT, { x: board.x, y: board.y }, 60);
+		if (!wide) {
+			// round 2 (art director / player: the card was pushed right over a half
+			// hidden board): centred on the board, sized to the stage height
+			const z = stateBigWin.zone;
+			const zh = (Number.isFinite(z.bottom) && Number.isFinite(z.top) ? z.bottom - z.top : main.height) - 20 - 60;
+			const w = Math.max(80, Math.min(nominalW, canvasW * 0.7, zh / (CARD_EXT.up + CARD_EXT.down)));
+			const top = (Number.isFinite(z.top) ? z.top : 0) + 10 + w * CARD_EXT.up;
+			const bottom = (Number.isFinite(z.bottom) ? z.bottom : main.height) - 10 - 60 - w * CARD_EXT.down;
+			const y = top > bottom ? (top + bottom) / 2 : Math.min(bottom, Math.max(top, board.y));
+			return { width: w, x: board.x, y, captionY: y + w * CARD_EXT.down + 8 };
+		}
 		// centred on the grid: as wide as the room on Pip's side allows (his body,
 		// not his camera: the card hangs in front of the tripod)
 		const p = stateBigWin.pipFeet;
@@ -368,8 +378,17 @@
 		const y = top > bottom ? (top + bottom) / 2 : Math.min(bottom, Math.max(top, board.y));
 		return { width: wFit, x: board.x, y, captionY: y + wFit * E.down + 8 };
 	});
+	// round 2 (lead animator: the plaque drifted left and right while counting,
+	// following Pip's moving zone): once landed the card's place is locked
+	// (only its 1-2 degree pendulum moves); a resize unlocks it
+	let cardLock = $state<null | { width: number; x: number; y: number; captionY: number; cw: number }>(null);
+	const canvasWNow = $derived(context.stateLayoutDerived.canvasSizes().width);
+	$effect(() => {
+		if (landed && !cardLock) cardLock = { ...card, cw: canvasWNow };
+	});
+	const cardAt = $derived(cardLock && cardLock.cw === canvasWNow ? cardLock : card);
 	// the title / amount block is sized for the nominal card: scale it with the card
-	const textScale = $derived(card.width / nominalW);
+	const textScale = $derived(cardAt.width / nominalW);
 	// the card's inner width in that block's units (title and amount stay inside)
 	const cardInnerW = $derived(nominalW * 0.62);
 	const tierData = $derived(tier >= 0 ? TIERS[tier] : undefined);
@@ -379,8 +398,8 @@
 	// right of Pip's camera, in its own band under the card
 	const captionX = $derived.by(() => {
 		const p = stateBigWin.pipFeet;
-		if (portrait || !(p.height > 0) || !Number.isFinite(p.y)) return card.x;
-		return Math.max(card.x, p.x + p.height * 0.62 + 380);
+		if (portrait || !(p.height > 0) || !Number.isFinite(p.y)) return cardAt.x;
+		return Math.max(cardAt.x, p.x + p.height * 0.62 + 380);
 	});
 	if (import.meta.env.DEV) $effect(() => void ((globalThis as any).__card = { ...card, nominalW, canvasW: context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale, board: context.stateGameDerived.boardLayout(), pip: stateBigWin.pipFeet, zone: stateBigWin.zone, wide }));
 </script>
@@ -395,7 +414,7 @@
 				texture={getHouseDimTexture()}
 				width={context.stateLayoutDerived.canvasSizes().width}
 				height={context.stateLayoutDerived.canvasSizes().height}
-				alpha={(finale ? 0.62 : (portrait ? 0.42 : 0.35) + Math.max(0, tier) * 0.04) * (1 - exit.current)}
+				alpha={(finale ? 0.62 : (portrait ? 0.42 : 0.35) + Math.max(0, tier) * 0.04) * (1 - Math.max(0, exit.current))}
 			/>
 		{:else}
 			<!-- round 1 (judge A: a hard-edged dark slab behind the card): a soft
@@ -404,7 +423,7 @@
 				texture={getHouseDimTexture()}
 				width={context.stateLayoutDerived.canvasSizes().width}
 				height={context.stateLayoutDerived.canvasSizes().height}
-				alpha={Math.min(0.95, (finale ? 0.85 : 0.6 + Math.max(0, tier) * 0.06)) * (1 - exit.current)}
+				alpha={Math.min(0.95, (finale ? 0.85 : 0.6 + Math.max(0, tier) * 0.06)) * (1 - Math.max(0, exit.current))}
 			/>
 		{/if}
 		<!-- the cinema shower falls behind the card, never over the amount -->
@@ -413,10 +432,10 @@
 
 		<MainContainer>
 			{#if portrait && !wide}
-				<PortraitBoardShade alpha={0.8 * (1 - exit.current)} />
+				<PortraitBoardShade alpha={0.8 * (1 - Math.max(0, exit.current))} />
 			{/if}
-			<Container x={card.x} y={card.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} alpha={1 - exit.current * 0.5}>
-				<WinAnimation animationMap={winLevelData.animation} {tier} wide={wide || portrait} finale={finale && tier >= TIERS.length - 1} width={card.width} onlanded={() => { if (landed && !cardSettled) cardSettled = true; }}>
+			<Container x={cardAt.x} y={cardAt.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} alpha={1}>
+				<WinAnimation animationMap={winLevelData.animation} {tier} wide={wide || portrait} finale={finale && tier >= TIERS.length - 1} width={cardAt.width} onlanded={() => { if (landed && !cardSettled) cardSettled = true; }}>
 					<Container scale={textScale}>
 					{#key tier}
 						{#if tierData}
@@ -467,10 +486,10 @@
 			</Container>
 		</MainContainer>
 
-		{#if exit.current <= 0}
+		{#if exit.current <= 0 && exit.target <= 0}
 			<!-- judge round 9: the caption waits for the card to land (the bar is still
 			     stepping aside during the first 0.4 s, it faded in over it) -->
-			<PressToContinue showText={landed && cardSettled} at={{ x: captionX, y: card.captionY }} onpress={() => (bigDone ? close() : skip())} />
+			<PressToContinue showText={landed && cardSettled} at={{ x: captionX, y: cardAt.captionY }} onpress={() => (bigDone ? close() : skip())} />
 		{/if}
 		{#if flash.current > 0.01}
 			<!-- round 1 (judge B: the finale opened on a white flash over a ghost of the

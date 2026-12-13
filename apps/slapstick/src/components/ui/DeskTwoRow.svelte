@@ -81,10 +81,12 @@
 	<!-- judge round 8 (390 px: the bet "+" was cut by the right edge): the row is
 	     drawn in by ~50 units, the "+" ends ~60 units inside the edge -->
 	<!-- round 1 (judge C: BUY BONUS clipped at the left edge) -->
-	<Container x={X(165)} y={yB + 48 * props.K} scale={1.0 * props.K}>
+	<!-- round 2 (player judge: a ~24 px tall BUY BONUS at 390): the sign is
+	     ~120 units tall (>= 44 px on a 390 phone), the balance narrows for it -->
+	<Container x={X(172)} y={yB + 48 * props.K} scale={1.3 * props.K}>
 		<BuyBonusSign anchor={0.5} />
 	</Container>
-	<Readout kind="balance" x={X(438)} y={yB + 48 * props.K} width={300 * props.K} labelSize={40 * props.K} valueSize={52 * props.K} />
+	<Readout kind="balance" x={X(470)} y={yB + 48 * props.K} width={260 * props.K} labelSize={40 * props.K} valueSize={50 * props.K} />
 	<FsHide x={X(648)} y={yB + 48 * props.K} scale={BTN * 0.85}>
 		{@render props.ui.buttonDecrease({ anchor: 0.5 })}
 	</FsHide>

@@ -70,7 +70,7 @@
 			// only a real switch (a bought round leaving or entering its mode is not one)
 			const plain = (k?: string) => k === 'ante' || k === 'base';
 			if (lastKey !== undefined && key !== lastKey && plain(key) && plain(lastKey))
-				show(key === 'ante' ? tr('DOUBLE CHANCE ON') : tr('DOUBLE CHANCE OFF'), key === 'ante' ? tr('FREE SPINS TWICE AS LIKELY') : tr('STANDARD BET'));
+				show(key === 'ante' ? tr('DOUBLE CHANCE ON') : tr('DOUBLE CHANCE OFF'), key === 'ante' ? tr('FREE SPINS TWICE AS LIKELY') : tr('STANDARD PLAY'));
 			lastKey = key;
 		});
 	});

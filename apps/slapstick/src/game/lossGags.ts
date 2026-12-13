@@ -31,7 +31,7 @@ let shown = 0;
 
 export const pickLossGag = (rand: () => number = Math.random): LossGag => {
 	const now = performance.now() / 1000;
-	const turboAuto = stateBet.isTurbo && stateBet.autoSpinsCounter > 0;
+	const turboAuto = stateBet.isTurbo; // round 2 (player judge): no loss gag at all in turbo
 	losses += 1;
 	let gag: LossGag = 'none';
 	if (!turboAuto && now - lastAny >= GAP_S) {

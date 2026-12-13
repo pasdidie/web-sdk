@@ -87,9 +87,19 @@
 		if (reached <= 0.5) return;
 		const steps = Math.max(2, Math.ceil(reached / 4));
 		const pts = Array.from({ length: steps + 1 }, (_, i) => wp.pointAt((reached * i) / steps));
+		const clear = SYMBOL_SIZE * 0.46;
+		const inCell = (p: { x: number; y: number }) => wp.nodes.some((n) => Math.abs(p.x - n.x) < clear && Math.abs(p.y - n.y) < clear);
 		const trace = (w: number, color: number, a: number) => {
-			g.moveTo(pts[0].x, pts[0].y);
-			for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+			let open = false;
+			for (let i = 0; i < pts.length; i++) {
+				if (inCell(pts[i])) {
+					open = false;
+					continue;
+				}
+				if (!open) g.moveTo(pts[i].x, pts[i].y);
+				else g.lineTo(pts[i].x, pts[i].y);
+				open = true;
+			}
 			g.stroke({ width: w, color, alpha: a * alpha, cap: 'butt', join: 'round' });
 		};
 		trace(width + 6, 0x000000, 0.55); // drop shadow
@@ -101,6 +111,7 @@
 		const hw = width * 0.09;
 		for (let d = HOLE_GAP * 0.5; d < reached; d += HOLE_GAP) {
 			const p = wp.pointAt(d);
+			if (inCell(p)) continue;
 			const t = wp.tangentAt(d);
 			const n = { x: -t.y, y: t.x };
 			for (const side of [-1, 1]) {
@@ -120,6 +131,7 @@
 				const d = lightAt - k * 3.2;
 				if (d < 0 || d > reached) continue;
 				const p = wp.pointAt(d);
+				if (inCell(p)) continue;
 				const a = (1 - k / 14) ** 1.6;
 				g.circle(p.x, p.y, width * (0.55 - k * 0.012)).fill({ color: 0xfff6dc, alpha: 0.12 * a * alpha });
 				g.circle(p.x, p.y, width * 0.2).fill({ color: 0xfffbea, alpha: 0.55 * a * alpha });
@@ -134,7 +146,10 @@
 		const reached = line.total * ease(progress);
 		// after unrolling the light loops along the strip every ~0.9 s
 		const loop = progress < 1 ? reached : ((elapsed - DRAW_MS) / 900) % 1 * line.total;
-		drawStrip(g, line, reached, STRIP, 1, loop);
+		// round 2 (lead animator: the strip and its sprocket disc ran across every
+		// winner's centre): the film only shows in the gutters between the cells,
+		// at 40 %, the winning pictures stay clear
+		drawStrip(g, line, reached, STRIP, 0.4, loop);
 	};
 
 	// light pools under the winning cells, lit when the light reaches them
@@ -159,7 +174,7 @@
 				y={p.y}
 				width={SYMBOL_SIZE * 1.55}
 				height={SYMBOL_SIZE * 1.55}
-				alpha={p.a * 0.55 * breathe}
+				alpha={p.a * 0.22 * breathe}
 				blendMode="add"
 			/>
 		{/each}

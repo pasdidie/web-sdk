@@ -21,7 +21,7 @@
 	 *   H1 camera: a glint crosses the lens, the body judders.
 	 * All layers stay mounted (pixi-svelte appends late mounts on top).
 	 */
-	import { BaseSprite, Container, Graphics, Sprite } from 'pixi-svelte';
+	import { BaseSprite, Container, Sprite } from 'pixi-svelte';
 	import { getHaloTexture } from '../game/lightTextures';
 
 	type Props = { assetKey: string; width: number; height: number; t: number; exit: number };
@@ -58,22 +58,14 @@
 
 	// ticket flip: scale.x = cos(2 pi u), darker back side
 	// round 1 (judge B: flip collapsed to a sliver): a turn that never drops below 35% width
-	const flip = $derived(name === 'L3' ? 0.35 + 0.65 * Math.abs(Math.cos(Math.PI * 2 * easeOutCubic(u))) : 1);
+	// round 2 (lead animator): the ticket gets a box-office stamp punch: it is
+	// pressed flat (0..0.12 s), snaps back with a flap of its stub side, settles
+	const flip = 1;
+	const punchSq = $derived(name !== 'L3' ? 0 : pp.t < 0.12 ? Math.sin((pp.t / 0.12) * (Math.PI / 2)) * 0.18 : 0.18 * Math.exp(-(pp.t - 0.12) * 10) * Math.cos((pp.t - 0.12) * 26));
+	const punchRot = $derived(name !== 'L3' || pp.t < 0.12 ? 0 : 0.16 * Math.exp(-(pp.t - 0.12) * 6) * Math.sin((pp.t - 0.12) * 20) * pp.exit);
 
 	// megaphone recoil + rings
-	const recoil = $derived(name === 'H3' ? Math.sin(Math.min(1, pp.t / 0.5) * Math.PI) * 22 * k * pp.exit : 0);
-	const drawRings = (g: import('pixi.js').Graphics) => {
-		if (name !== 'H3') return;
-		const mouth = at([118, 196]);
-		for (let i = 0; i < 3; i++) {
-			const p = clamp((pp.t - i * 0.12) / 0.55);
-			if (p <= 0 || p >= 1) continue;
-			const r = (30 + p * 150) * k;
-			g.arc(mouth.x, mouth.y, r, Math.PI * 0.72, Math.PI * 1.28);
-			g.stroke({ width: Math.max(1.2, 5 * k), color: 0xf2eee4, alpha: (1 - p) * 0.9 * pp.exit });
-		}
-	};
-
+	const recoil = $derived(name === 'H3' ? (pp.t < 0.08 ? -(pp.t / 0.08) * 14 * k : Math.exp(-(pp.t - 0.08) * 6) * Math.cos((pp.t - 0.08) * 18) * 34 * k) * pp.exit : 0);
 	// camera: glint sweep over the lens + judder
 	const glint = $derived(name === 'H1' ? Math.sin(clamp((pp.t - 0.08) / 0.5) * Math.PI) * pp.exit : 0);
 	const judder = $derived(name === 'H1' && pp.t < 0.6 ? Math.sin(pp.t * 70) * 4 * k * (1 - pp.t / 0.6) : 0);
@@ -106,8 +98,8 @@
 			</Container>
 		</Container>
 	{:else}
-		<Container x={recoil} scale={{ x: flip, y: 1 }}>
-			<Sprite key={pp.assetKey} anchor={0.5} width={pp.width} height={pp.height} tint={name === 'L3' && flip < 0.6 ? 0xb8b3a8 : 0xffffff} />
+		<Container x={recoil} rotation={punchRot} scale={{ x: flip * (1 + punchSq * 0.6), y: 1 - punchSq }}>
+			<Sprite key={pp.assetKey} anchor={0.5} width={pp.width} height={pp.height} />
 		</Container>
 		{#if P?.kernels}
 			{#each P.kernels as kn, i (kn.key)}
@@ -117,7 +109,13 @@
 			{/each}
 		{/if}
 	{/if}
-	<Graphics draw={(g) => drawRings(g)} />
+	{#if name === 'H3'}
+		{@const mouth = at([118, 196])}
+		{#each [0, 1, 2] as i (i)}
+			{@const p = clamp((pp.t - i * 0.12) / 0.55)}
+			<Sprite key="sym_S_aura" anchor={0.5} x={mouth.x - p * 40 * k} y={mouth.y} width={(60 + p * 300) * k} height={(60 + p * 300) * k} alpha={p > 0 && p < 1 ? (1 - p) * 0.7 * pp.exit : 0} blendMode="add" />
+		{/each}
+	{/if}
 	{#if name === 'H1'}
 		{@const lens = at([414, 282])}
 		<BaseSprite texture={halo} anchor={0.5} x={lens.x} y={lens.y} width={pp.width * 0.5} height={pp.width * 0.5} alpha={glint * 0.9} blendMode="add" />

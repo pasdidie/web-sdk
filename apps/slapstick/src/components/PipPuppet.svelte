@@ -332,6 +332,7 @@
 	let swingVelocity = 0;
 	let lastFlourish = 0;
 	let revertTimer: ReturnType<typeof setTimeout> | undefined;
+	let poseToken = 0;
 
 	const setHead = (next: HeadKey) => {
 		if (next === head) return;
@@ -357,16 +358,35 @@
 		if (next !== 'winBig') bigTier = 0;
 		if (next === 'idle' && mood !== 'idle') nextIdleAct = Math.min(nextIdleAct, time + 1.6);
 		if (next === 'anticipation' && mood !== 'anticipation') antT = 0;
+		const changed = next !== mood;
 		mood = next;
 		setHead(pose.head);
 		openAmount.set(pose.umbrellaOpen ? 1 : 0, still ? { instant: true } : undefined);
-		lean.set(pose.lean);
-		armCrank.set(pose.armCrank);
-		armUmbrella.set(pose.armUmbrella);
-		elbowCrank.set(pose.elbowCrank);
-		elbowUmbrella.set(pose.elbowUmbrella);
-		hatLift.set(pose.hatLift);
-		hatTilt.set(pose.hatTilt);
+		// round 2 (lead animator: pose changes jumped with no anticipation): a
+		// short counter-move against the coming pose (60-100 ms), then the action
+		// on the springs, which overshoot and settle
+		const counter = (sp: Spring<number>, to: number, k: number) => {
+			const d = to - sp.current;
+			if (Math.abs(d) > 0.05) sp.set(sp.current - d * k, { instant: true });
+		};
+		if (changed && !still) {
+			counter(lean, pose.lean, 0.35);
+			counter(armCrank, pose.armCrank, 0.18);
+			counter(armUmbrella, pose.armUmbrella, 0.18);
+		}
+		const token = ++poseToken;
+		const apply = () => {
+			if (token !== poseToken) return;
+			lean.set(pose.lean);
+			armCrank.set(pose.armCrank);
+			armUmbrella.set(pose.armUmbrella);
+			elbowCrank.set(pose.elbowCrank);
+			elbowUmbrella.set(pose.elbowUmbrella);
+			hatLift.set(pose.hatLift);
+			hatTilt.set(pose.hatTilt);
+		};
+		if (changed && !still) setTimeout(apply, 80);
+		else apply();
 		// a tip in progress always finishes (the hat must go back on the head)
 		if (next === 'winSmall' && !still && !cardOver && (tipT < 0 || tipT > TIP_LIFT_END)) tipT = 0;
 		clearTimeout(revertTimer);
@@ -637,6 +657,7 @@
 	// pass E: bits of business big enough to read at game size, never the
 	// same one twice in a row ("what is he thinking?" in each comment)
 	let lastAct = -1;
+	let actBag: number[] = [];
 	const hop = (h: number, at = 0) =>
 		setTimeout(() => jolt.set(-h).then(() => jolt.set(0)).catch(() => {}), at);
 	const idleAct = () => {
@@ -704,8 +725,12 @@
 			},
 		];
 		const list = context.stateGame.gameType === 'freegame' ? fsActs : acts;
-		let i = Math.floor(Math.random() * list.length);
-		if (i === lastAct) i = (i + 1) % list.length;
+		// shuffled bag: every bit of business once before any repeats
+		if (!actBag.length || actBag.some((k) => k >= list.length)) {
+			actBag = [...list.keys()].sort(() => Math.random() - 0.5);
+			if (actBag[0] === lastAct && actBag.length > 1) actBag.push(actBag.shift()!);
+		}
+		const i = actBag.shift()!;
 		lastAct = i;
 		selfAct = true;
 		try {
@@ -837,8 +862,10 @@
 			if (!still && mood === 'idle' && time > nextIdleAct) {
 				// round 1 (judge B: "idle is a still picture"): a readable bit of
 				// business every 2.5-4 s, the first one within ~1.6 s of settling
+				// round 2 (lead animator: the same gestures came back within 4 s): a
+				// held neutral with breathing / blinks, a gesture every 5-9 s
 				if (time - lastInteraction > 1.5) idleAct();
-				nextIdleAct = time + 2.5 + Math.random() * 1.5;
+				nextIdleAct = time + 5 + Math.random() * 4;
 			}
 			// blink every 2.5-5 s while calm (the closed-eye head, 130 ms)
 			if (!still && mood === 'idle' && head === 'neutral' && time > nextBlink) {

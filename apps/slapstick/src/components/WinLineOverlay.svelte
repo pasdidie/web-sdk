@@ -111,13 +111,11 @@
 	// between that cell and the next row, clamped inside the 3 rows, bigger.
 	const PLAQUE_W = SYMBOL_SIZE * 1.5; // ticket art width (691x237)
 	const PLAQUE_H = PLAQUE_W * (237 / 691);
-	const mid = $derived(line ? line.nodes[Math.floor(line.nodes.length / 2)] : { x: 0, y: 0 });
-	const plaqueX = $derived(mid.x);
-	const plaqueY = $derived.by(() => {
-		const below = mid.y + SYMBOL_SIZE * 0.5;
-		const want = below + PLAQUE_H * 0.5 > SYMBOL_SIZE * 3 - 6 ? mid.y - SYMBOL_SIZE * 0.5 : below;
-		return Math.max(PLAQUE_H * 0.5 + 6, Math.min(SYMBOL_SIZE * 3 - PLAQUE_H * 0.5 - 6, want));
-	});
+	// round 2 (lead animator: the plaque sat on the middle winner and hid it):
+	// the line's ticket hangs on the board's bottom moulding, under the reels,
+	// never on a cell
+	const plaqueX = $derived(cellPoint({ reel: 1, row: 2 }).x);
+	const plaqueY = SYMBOL_SIZE * 3 + PLAQUE_H * 0.42;
 
 	// --------------------------------------------------------- multi-line banner
 	const banner = $derived(context.stateGame.winBanner);
@@ -145,7 +143,7 @@
 
 {#each summaryCells as [k, c] (k)}
 	<Container x={c.x} y={c.y}>
-		<Sprite key="sym_S_aura" anchor={0.5} width={FRAME * 1.05} height={FRAME * 1.05} blendMode="add" alpha={0.55} rotation={spinT * 0.4 + c.x * 0.01} />
+		<Sprite key="sym_S_aura" anchor={0.5} width={FRAME * 1.05} height={FRAME * 1.05} blendMode="add" alpha={0.3} rotation={spinT * 0.4 + c.x * 0.01} />
 	</Container>
 {/each}
 {#if line}
@@ -154,7 +152,7 @@
 		<Container x={n.x} y={n.y} scale={framePop(age)} alpha={frameAlpha(age)} visible={age >= 0}>
 			<!-- round 1 (judge A: dotted cell rectangles read as code-drawn): the
 			     painted engraved burst ring behind each winning cell -->
-			<Sprite key="sym_S_aura" anchor={0.5} width={FRAME * 1.05} height={FRAME * 1.05} blendMode="add" alpha={age < 380 ? 0.8 : 0.55} rotation={spinT * 0.4 + i * 0.7} />
+			<Sprite key="sym_S_aura" anchor={0.5} width={FRAME * 1.05} height={FRAME * 1.05} blendMode="add" alpha={age < 380 ? 0.45 : 0.3} rotation={spinT * 0.4 + i * 0.7} />
 		</Container>
 	{/each}
 {/if}

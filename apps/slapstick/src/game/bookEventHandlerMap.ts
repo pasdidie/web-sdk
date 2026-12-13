@@ -33,10 +33,18 @@ const houseCamTo = (target: 0 | 1, ms: number, ref?: 'basegame' | 'freegame') =>
 // judge round 8: in, the camera reveals the whole house (pulls back past the
 // playing shot, holds on the crowd), then settles on a board kept big
 const REVEAL_MS = 2500;
+// round 2 (player judge: 10 s from trigger to the first free spin): the full
+// reveal of the house plays once per session, later features take a short move
+let revealedOnce = false;
 const houseCamIn = (ref: 'basegame' | 'freegame') => {
 	houseCam.ref = ref;
 	const wide = houseWideAvailable();
-	return Promise.all([camMove(1, wide ? CAM_IN_MS : 0, ref), houseReveal(wide ? REVEAL_MS : 0)]).then(() => {});
+	const first = !revealedOnce;
+	if (wide) revealedOnce = true;
+	return Promise.all([
+		camMove(1, wide ? (first ? CAM_IN_MS : Math.round(CAM_IN_MS * 0.6)) : 0, ref),
+		houseReveal(wide && first ? REVEAL_MS : 0),
+	]).then(() => {});
 };
 
 // judge round 3: the bar read $6,270 at the end of a 5,000x round. The books
@@ -186,8 +194,12 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		syncCap(bookEvents);
 		// 2026-12-12: a short beat after the last reel lands before the win shows (normal speed)
 		if (!stateBet.isTurbo) await new Promise((r) => setTimeout(r, WIN_BEAT_MS));
-		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_small' });
-		eventEmitter.broadcast({ type: 'pipMood', mood: 'winSmall' });
+		// round 2 (player judge: a full celebration for a spin that pays less than
+		// the bet): a sub-1x spin is a quiet one: no sting, no Pip celebration,
+		// one short look at the lines (~0.8 s), no line-by-line cycling
+		const subBet = bookEvent.totalWin < BOOK_AMOUNT_MULTIPLIER;
+		if (!subBet) eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_small' });
+		eventEmitter.broadcast({ type: 'pipMood', mood: subBet ? 'idle' : 'winSmall' });
 		stateGame.winSpotlight = true;
 		// Is a big-win screen coming right after this? Then no line cycling:
 		// the lines show once, together, and the big win takes over.
@@ -252,7 +264,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			stateGame.winLine = win.positions;
 			running += amount;
 			if (!bigNext) stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, winBase + running);
-			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_small' });
+			if (!subBet) eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_small' });
 			playCells(win.positions);
 			await wait(ms);
 		};
@@ -278,7 +290,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			stateGame.winAllLines = [];
 			await Promise.all([...pending.values()]);
 		} else {
-			if (!stateBet.isTurbo) {
+			if (!stateBet.isTurbo && !subBet) {
 				// 1) each line on its own: 0.6 s a line (0.45 s before a big win)
 				const perLine = bigNext ? 450 : Math.max(500, Math.min(650, 2600 / wins.length)); // review 6: was 650 to 800
 				await sequence(wins, async (win) => showLine(win, perLine));

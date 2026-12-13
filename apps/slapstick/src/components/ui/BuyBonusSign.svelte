@@ -76,8 +76,10 @@
 
 	const onpress = () => {
 		eventEmitter.broadcast({ type: 'soundPressGeneral' });
-		if (active) stateBet.activeBetModeKey = 'BASE';
-		else stateModal.modal = { name: 'buyBonus' };
+		// round 2 (player judge: a tap on the sign silently switched Double Chance
+		// off): the sign always opens the bonus screen, Double Chance is switched
+		// there (and its state shows beside BET)
+		stateModal.modal = { name: 'buyBonus' };
 	};
 
 	const modeFor = (hovered: boolean, pressed: boolean): BulbMode => {
@@ -107,16 +109,16 @@
 					anchor={0.5}
 					y={-13}
 					alpha={disabled ? 0.55 : 1}
-					text={stateI18nDerived.translate('DOUBLE CHANCE ON')}
-					style={lit ? { ...ink, fontSize: 22, letterSpacing: 1 } : { align: 'center', ...metalTextStyle(19, { fontWeight: '600' }), fill: 0xffffff, letterSpacing: 1 }}
+					text={i18nDerived.buyBonus()}
+					style={lit ? { ...ink, fontSize: 30, letterSpacing: 2 } : { align: 'center', ...metalTextStyle(27, { fontWeight: '600' }), fill: 0xffffff, letterSpacing: 2 }}
 					maxWidth={W * 0.84}
 				/>
 				<SharpText
 					anchor={0.5}
 					y={17}
 					alpha={disabled ? 0.55 : 0.9}
-					text={stateI18nDerived.translate('TAP TO TURN OFF')}
-					style={lit ? { ...ink, fontSize: 17, fill: 0x3a3226, letterSpacing: 2 } : { align: 'center', ...metalTextStyle(16, { fontWeight: '600' }), fill: 0xe8e2d2, letterSpacing: 2 }}
+					text={stateI18nDerived.translate('DOUBLE CHANCE ON')}
+					style={lit ? { ...ink, fontSize: 19, fill: 0x3a3226, letterSpacing: 1 } : { align: 'center', ...metalTextStyle(18, { fontWeight: '600' }), fill: 0xe8e2d2, letterSpacing: 1 }}
 					maxWidth={W * 0.84}
 				/>
 			{:else}

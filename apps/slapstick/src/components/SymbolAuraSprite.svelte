@@ -98,24 +98,28 @@
 	);
 	const haloScale = $derived(1.25 + winWave * 0.3);
 
-	// Hat: idle sway; win = hop with a tip of the brim.
-	// round 1 (judge B: the brim spin squashed the hat to a sliver): a big hop
-	// (22% of the cell) with a brim tilt, squash on the landing; the hat stays whole
-	const hatHop = $derived(props.motion === 'hat' && winning ? Math.min(1, ((t * 1000) % WIN_CYCLE_MS) / (WIN_CYCLE_MS * 0.7)) : 1);
-	const hatY = $derived(props.motion === 'hat' && winning && hatHop < 1 ? -Math.sin(Math.PI * hatHop) * height * 0.22 : 0);
-	const hatRotation = $derived(
-		props.motion !== 'hat' ? 0 : winning ? Math.sin((t * 1000 * Math.PI * 2) / WIN_CYCLE_MS) * 0.21 : Math.sin(t * 1.6) * 0.035,
-	);
+	// Hat: idle sway. round 2 (lead animator: one signature move under 0.8 s):
+	// anticipation squash (0.85 / 1.15), a hop of ~20 % of the cell with ONE
+	// turn on its crown in the air (never thinner than 30 %, the hat stays whole),
+	// then a landing squash that settles by 0.8 s
+	const ph = $derived(props.motion === 'hat' && winning ? ((t * 1000) % WIN_CYCLE_MS) / WIN_CYCLE_MS : -1);
+	const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+	const airU = $derived(ph < 0 ? -1 : clamp01((ph - 0.12) / 0.44)); // 0.1 s .. 0.45 s
+	const hatY = $derived(ph < 0 || airU <= 0 || airU >= 1 ? 0 : -Math.sin(Math.PI * airU) * height * 0.2);
+	const hatTurn = $derived(ph < 0 || airU <= 0 || airU >= 1 ? 1 : 0.3 + 0.7 * Math.abs(Math.cos(Math.PI * airU)));
+	const hatRotation = $derived(props.motion !== 'hat' ? 0 : ph >= 0 ? (airU > 0 && airU < 1 ? Math.sin(Math.PI * airU) * 0.12 : 0) : Math.sin(t * 1.6) * 0.035);
+	// squash: anticipation (0 .. 0.12) and landing (0.56 .. 1)
+	const hatSquash = $derived.by(() => {
+		if (ph < 0) return 0;
+		if (ph < 0.12) return Math.sin((ph / 0.12) * Math.PI) * 0.15;
+		if (ph > 0.56) return Math.exp(-(ph - 0.56) * 9) * Math.cos((ph - 0.56) * 22) * 0.15;
+		return 0;
+	});
 	// Projector: rattles while it runs (win).
 	const rattle = $derived(props.motion === 'projector' && winning ? Math.sin(t * 46) * 0.035 : 0);
 	const rattleY = $derived(props.motion === 'projector' && winning ? Math.sin(t * 61) * height * 0.012 : 0);
-	const bodyScale = $derived(landScale.current * (1 + winWave * (winCfg.scaleTo - 1)));
-	// Wild: the top hat spins once on its brim mid-hop (y-axis turn, cos scale)
-	const winU = $derived(winning ? Math.min(1, (t * 1000) / WIN_CYCLE_MS) : 0);
-	const brimSpin = 1;
-	// landing squash right after the hop (phase 0.7..0.9 of the cycle)
-	const landPh = $derived(props.motion === 'hat' && winning ? ((t * 1000) % WIN_CYCLE_MS) / WIN_CYCLE_MS : 0);
-	const hatSquash = $derived(landPh > 0.7 && landPh < 0.9 ? Math.sin(((landPh - 0.7) / 0.2) * Math.PI) * 0.12 : 0);
+	const bodyScale = $derived(landScale.current * (1 + (props.motion === 'hat' ? 0 : winWave * (winCfg.scaleTo - 1))));
+	const brimSpin = $derived(hatTurn);
 	// Scatter: the projector's spoked reels turn (SymbolParts)
 	const projectorParts = $derived(props.bodyKey === 'sym_S_body');
 </script>
@@ -141,7 +145,7 @@
 			blendMode="add"
 		/>
 	{/if}
-	<Container y={hatY + rattleY} rotation={hatRotation + rattle} scale={{ x: bodyScale * brimSpin * (1 + hatSquash), y: bodyScale * (1 - hatSquash * 0.85) }}>
+	<Container y={hatY + rattleY} rotation={hatRotation + rattle} scale={{ x: bodyScale * brimSpin * (1 + hatSquash), y: bodyScale * (1 - hatSquash) }}>
 		{#if projectorParts}
 			<SymbolParts assetKey={props.bodyKey} {width} {height} t={winning ? t : 0} exit={1} />
 		{:else}
