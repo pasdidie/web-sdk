@@ -205,7 +205,7 @@ export default {
 	win_winframe: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/win/winframe.webp', import.meta.url).href },
 	win_anticCol: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/win/anticCol.webp', import.meta.url).href },
 	win_lights: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/win/lights.webp', import.meta.url).href },
-	ui_console: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_console.webp', import.meta.url).href },
+	ui_console: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_console@4x.webp', import.meta.url).href },
 	ui_reel: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_reel.webp', import.meta.url).href },
 	icon_increase: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/icons/icon_increase.webp', import.meta.url).href },
 	icon_decrease: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/icons/icon_decrease.webp', import.meta.url).href },
