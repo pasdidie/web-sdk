@@ -12,8 +12,9 @@
 	 * Reduced motion: a steady, faint beam, no dust.
 	 */
 	import * as PIXI from 'pixi.js';
-	import { onMount } from 'svelte';
-	import { BaseSprite, Container, Graphics } from 'pixi-svelte';
+	import { onMount, onDestroy } from 'svelte';
+	import { BaseSprite, Container } from 'pixi-svelte';
+	import PixiAttach from './util/PixiAttach.svelte';
 
 	import { getContext } from '../game/context';
 	import { prefersReducedMotion } from '../game/animationConfig';
@@ -65,69 +66,85 @@
 		pipMood: ({ mood }: { mood: string }) => (spinning = mood === 'crank'),
 	});
 
-	let time = $state(0);
-	let level = $state(0.5);
-	type Mote = { u: number; v: number; s: number; vu: number; vv: number; ph: number };
-	const motes: Mote[] = Array.from({ length: 70 }, () => ({
-		u: Math.random(),
-		v: Math.random() * 2 - 1,
-		s: 0.6 + Math.random() * 1.6,
-		vu: (Math.random() - 0.5) * 0.02,
-		vv: (Math.random() - 0.5) * 0.05,
-		ph: Math.random() * 6.28,
-	}));
-	let tick = $state(0);
-
-	onMount(() => {
-		let last = performance.now();
-		let frame = requestAnimationFrame(function loop(now) {
-			const dt = Math.min(0.05, (now - last) / 1000);
-			last = now;
-			if (!still) {
-				time += dt;
-				const goal = spinning ? 1 : 0.72;
-				level += (goal - level) * (1 - Math.exp(-3 * dt));
-				for (const m of motes) {
-					m.u += m.vu * dt;
-					m.v += m.vv * dt + Math.sin(time * 0.6 + m.ph) * 0.01 * dt;
-					if (m.u < 0.05 || m.u > 0.95) m.vu *= -1;
-					if (m.v < -1 || m.v > 1) m.vv *= -1;
-				}
-				tick++;
-			}
-			frame = requestAnimationFrame(loop);
-		});
-		return () => cancelAnimationFrame(frame);
+	// perf (review 6): the motes are plain sprites mutated by the loop (was a Graphics
+	// redrawn every frame) and only the lamp level is reactive
+	let time = 0;
+	let level = 0.5;
+	let flicker = $state(0.5);
+	type Mote = { u: number; v: number; s: number; vu: number; vv: number; ph: number; sp: PIXI.Sprite };
+	const dot = (() => {
+		const c = document.createElement('canvas');
+		c.width = c.height = 16;
+		const g = c.getContext('2d')!;
+		const r = g.createRadialGradient(8, 8, 0, 8, 8, 8);
+		r.addColorStop(0, 'rgba(255,246,224,1)');
+		r.addColorStop(0.55, 'rgba(255,246,224,0.9)');
+		r.addColorStop(1, 'rgba(255,246,224,0)');
+		g.fillStyle = r;
+		g.fillRect(0, 0, 16, 16);
+		return PIXI.Texture.from(c);
+	})();
+	const dustLayer = new PIXI.Container({ eventMode: 'none', visible: !still });
+	const motes: Mote[] = Array.from({ length: 70 }, () => {
+		const sp = new PIXI.Sprite({ texture: dot, anchor: 0.5, blendMode: 'add' });
+		dustLayer.addChild(sp);
+		return {
+			u: Math.random(),
+			v: Math.random() * 2 - 1,
+			s: 0.6 + Math.random() * 1.6,
+			vu: (Math.random() - 0.5) * 0.02,
+			vv: (Math.random() - 0.5) * 0.05,
+			ph: Math.random() * 6.28,
+			sp,
+		};
+	});
+	onDestroy(() => {
+		dustLayer.destroy({ children: true });
+		dot.destroy(true);
 	});
 
 	const dx = $derived(props.to.x - props.from.x);
 	const dy = $derived(props.to.y - props.from.y);
 	const length = $derived(Math.hypot(dx, dy));
 	const angle = $derived(Math.atan2(dy, dx));
-	// a faint film-rate shutter shimmer + slow lamp breathing (kept subtle: a strong
-	// flicker read as a rendering bug)
-	const flicker = $derived(
-		still ? 0.5 : level * (0.88 + 0.03 * Math.sin(time * 2 * Math.PI * 18) + 0.04 * Math.sin(time * 1.3)),
-	);
 
-	const drawDust = (g: PIXI.Graphics) => {
-		void tick;
+	onMount(() => {
 		if (still) return;
-		for (const m of motes) {
-			const x = m.u * length;
-			const half = (props.spread / 2) * (0.03 + 0.97 * m.u);
-			const y = m.v * half;
-			// visible only inside the lit cone, brighter near its axis and the port
-			const inBeam = Math.max(0, 1 - Math.abs(m.v) ** 2) * (1 - 0.5 * m.u);
-			const tw = 0.6 + 0.4 * Math.sin(time * 3 + m.ph);
-			g.circle(x, y, m.s).fill({ color: 0xfff6e0, alpha: 0.4 * inBeam * tw * flicker });
-		}
-	};
+		let last = performance.now();
+		let frame = requestAnimationFrame(function loop(now) {
+			const dt = Math.min(0.05, (now - last) / 1000);
+			last = now;
+			time += dt;
+			const goal = spinning ? 1 : 0.72;
+			level += (goal - level) * (1 - Math.exp(-3 * dt));
+			// a faint film-rate shutter shimmer + slow lamp breathing (kept subtle: a strong
+			// flicker read as a rendering bug)
+			const f = level * (0.88 + 0.03 * Math.sin(time * 2 * Math.PI * 18) + 0.04 * Math.sin(time * 1.3));
+			flicker = Math.round(f * 100) / 100;
+			const L = length;
+			const spread = props.spread;
+			for (const m of motes) {
+				m.u += m.vu * dt;
+				m.v += m.vv * dt + Math.sin(time * 0.6 + m.ph) * 0.01 * dt;
+				if (m.u < 0.05 || m.u > 0.95) m.vu *= -1;
+				if (m.v < -1 || m.v > 1) m.vv *= -1;
+				const half = (spread / 2) * (0.03 + 0.97 * m.u);
+				// visible only inside the lit cone, brighter near its axis and the port
+				const inBeam = Math.max(0, 1 - Math.abs(m.v) ** 2) * (1 - 0.5 * m.u);
+				const tw = 0.6 + 0.4 * Math.sin(time * 3 + m.ph);
+				m.sp.position.set(m.u * L, m.v * half);
+				m.sp.width = m.sp.height = m.s * 2;
+				m.sp.alpha = 0.4 * inBeam * tw * f;
+			}
+			frame = requestAnimationFrame(loop);
+		});
+		return () => cancelAnimationFrame(frame);
+	});
 </script>
 
 <Container x={props.from.x} y={props.from.y} rotation={angle}>
 	<BaseSprite texture={beamTexture} anchor={{ x: 0, y: 0.5 }} width={length} height={props.spread} alpha={Math.min(0.6, flicker * 0.62)} blendMode="add" />
-	<Graphics draw={(g) => drawDust(g)} blendMode="add" />
+	<PixiAttach object={dustLayer} />
 </Container>
 <!-- the booth port glowing in the corner -->
 <BaseSprite texture={halo} anchor={0.5} x={props.from.x} y={props.from.y} width={props.spread * 0.55} height={props.spread * 0.55} alpha={0.2 * flicker} blendMode="add" />

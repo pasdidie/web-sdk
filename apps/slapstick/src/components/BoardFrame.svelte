@@ -81,5 +81,5 @@
 	height={FRAME_GEOM.spriteH * board.scale}
 	texScale={FRAME_GEOM.texScale * board.scale}
 	slice={FRAME_TEX.slice}
-	filters={[glow]}
+	filters={glowStrength.current > 0.01 ? [glow] : []}
 />

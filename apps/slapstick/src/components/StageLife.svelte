@@ -24,13 +24,15 @@
 	 * fades like filaments, never pops.
 	 */
 	import * as PIXI from 'pixi.js';
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
 	import { BaseSprite, Container, getContextApp } from 'pixi-svelte';
 
 	import { getContext } from '../game/context';
 	import { prefersReducedMotion } from '../game/animationConfig';
 	import { getHaloTexture } from '../game/lightTextures';
 	import lights from '../game/stageLights.json';
+	import { createBulbLayer } from '../game/bulbLayer';
+	import PixiAttach from './util/PixiAttach.svelte';
 
 	type Props = { theatre: Theatre; rect: BgRect };
 	const props: Props = $props();
@@ -64,7 +66,7 @@
 	const toY = (py: number) => props.rect.y + py * sx;
 
 	// win excitement
-	let excite = $state(0);
+	let excite = 0;
 	let exciteTarget = 0;
 	context.eventEmitter.subscribeOnMount({
 		winShow: () => (exciteTarget = 1),
@@ -74,8 +76,16 @@
 	// gala lighting: the free-spins theatre, and the portrait theatre during the
 	// free spins (portrait keeps its own composed painting, lit for the gala)
 	const gala = $derived(props.theatre === 'free' || (props.theatre === 'portrait' && context.stateGame.gameType === 'freegame'));
-	let time = $state(0);
-	let level = $state<number[]>([]);
+	// perf: time drives only the spill flicker (rounded) and the bulb layer (imperative)
+	let time = 0;
+	let spill = $state(0.04);
+	let level = new Float32Array(0);
+	const bulbLayer = createBulbLayer();
+	$effect(() => {
+		bulbLayer.build(textures);
+		level = new Float32Array(textures.length);
+	});
+	onDestroy(() => bulbLayer.destroy());
 
 	// target brightness of bulb i (0..1)
 	const target = (i: number, b: Bulb, archIndex: number, archCount: number) => {
@@ -105,15 +115,23 @@
 			const bulbs = data?.bulbs ?? [];
 			const archCount = bulbs.filter((b) => !b.foot).length;
 			let a = 0;
-			const next = bulbs.map((b, i) => {
+			const n = Math.min(bulbs.length, bulbLayer.count);
+			const k0 = sx;
+			for (let i = 0; i < n; i++) {
+				const b = bulbs[i];
 				const t = target(i, b, b.foot ? 0 : a, archCount);
 				if (!b.foot) a++;
-				const cur = level[i] ?? t;
+				const cur = level[i];
 				// filaments warm up fast and cool a little slower
 				const k = t > cur ? 32 : 13;
-				return cur + (t - cur) * (1 - Math.exp(-k * dt));
-			});
-			level = next;
+				const v = cur + (t - cur) * (1 - Math.exp(-k * dt));
+				level[i] = v;
+				bulbLayer.place(i, toX(b.at[0]), toY(b.at[1]), b.frame[2] * k0, b.frame[3] * k0);
+				bulbLayer.light(i, v * GAIN);
+			}
+			const f = still ? 0.04 : 0.04 + 0.02 * Math.sin(time * 23) * Math.sin(time * 7.3) + (Math.sin(time * 1.3) > 0.97 ? 0.03 : 0);
+			const fq = Math.round(f * 400) / 400;
+			if (fq !== spill) spill = fq;
 			frame = requestAnimationFrame(tick);
 		});
 		return () => cancelAnimationFrame(frame);
@@ -125,7 +143,7 @@
 		free: [357, 248, 1020, 628],
 		portrait: [160, 450, 610, 830],
 	};
-	const flicker = $derived(still ? 0.04 : 0.04 + 0.02 * Math.sin(time * 23) * Math.sin(time * 7.3) + (Math.sin(time * 1.3) > 0.97 ? 0.03 : 0));
+	const flicker = $derived(spill);
 </script>
 
 <!-- projector spill: a soft light around the cinema screen, under the board frame -->
@@ -141,27 +159,4 @@
 />
 
 <!-- the painting's own bulbs: their light patches added with their own intensity -->
-<Container>
-	{#each textures as tex, i (i)}
-		{@const b = data.bulbs[i]}
-		<BaseSprite
-			texture={tex}
-			x={toX(b.at[0])}
-			y={toY(b.at[1])}
-			width={b.frame[2] * sx}
-			height={b.frame[3] * sx}
-			alpha={Math.max(0, Math.min(1, (level[i] ?? 0) * GAIN))}
-			blendMode="add"
-		/>
-		<!-- the lit bulb's extra light (gain above 1): a second pass of its own patch -->
-		<BaseSprite
-			texture={tex}
-			x={toX(b.at[0])}
-			y={toY(b.at[1])}
-			width={b.frame[2] * sx}
-			height={b.frame[3] * sx}
-			alpha={Math.max(0, Math.min(1, (level[i] ?? 0) * GAIN - 1))}
-			blendMode="add"
-		/>
-	{/each}
-</Container>
+<PixiAttach object={bulbLayer.layer} />

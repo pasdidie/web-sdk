@@ -5,9 +5,9 @@
  */
 export const panelArt = {
 	// nine-slice Art Deco silver frame, black lacquer inside
-	frame: new URL('../../assets/sprites/slapstick/menu/panel_frame.png', import.meta.url).href,
+	frame: new URL('../../assets/sprites/slapstick/menu/panel_frame.webp', import.meta.url).href,
 	// pass E: the bar's painted marquee ticket (silver rim, bulbs) as the BUY button
-	button: new URL('../../assets/sprites/slapstick/ui/v5/ticket.png', import.meta.url).href,
+	button: new URL('../../assets/sprites/slapstick/ui/v5/ticket.webp', import.meta.url).href,
 };
 
 // pass H2 (judge round 4: the cards showed a cartoon Pip in a black tuxedo,
@@ -15,8 +15,8 @@ export const panelArt = {
 // (tools/assets/build_bonus_cards_pip.py); _v3 = Gemini edit of each card with Pip redrawn
 // in the card's own pencil style (tools/assets/build_bonus_cards_v3.py)
 export const bonusArt: Record<string, string> = {
-	ante: new URL('../../assets/sprites/slapstick/menu/card_ante_v3.jpg', import.meta.url).href,
-	bonus: new URL('../../assets/sprites/slapstick/menu/card_matinee_v3.jpg', import.meta.url).href,
-	super: new URL('../../assets/sprites/slapstick/menu/card_premiere_v3.jpg', import.meta.url).href,
-	reels: new URL('../../assets/sprites/slapstick/menu/card_reels.jpg', import.meta.url).href,
+	ante: new URL('../../assets/sprites/slapstick/menu/card_ante_v3.webp', import.meta.url).href,
+	bonus: new URL('../../assets/sprites/slapstick/menu/card_matinee_v3.webp', import.meta.url).href,
+	super: new URL('../../assets/sprites/slapstick/menu/card_premiere_v3.webp', import.meta.url).href,
+	reels: new URL('../../assets/sprites/slapstick/menu/card_reels.webp', import.meta.url).href,
 };

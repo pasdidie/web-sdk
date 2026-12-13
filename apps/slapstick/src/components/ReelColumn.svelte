@@ -24,7 +24,7 @@
 	const cfg = ANIMATION_CONFIG.reels;
 	const reduced = prefersReducedMotion();
 
-	const blur = new BlurFilter({ strengthX: 0, strengthY: 0, quality: 3 });
+	const blur = new BlurFilter({ strengthX: 0, strengthY: 0, quality: 1 }); // perf: 1 pass (was 3), the shipped *_blur sprites carry the streak
 	onDestroy(() => blur.destroy());
 
 	// Reel speed (board px per ms), measured on the first symbol's y. The SDK

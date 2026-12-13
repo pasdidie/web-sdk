@@ -18,6 +18,7 @@ import { MIN_SPIN_MS, WIN_BEAT_MS } from './constants';
 import { pickLossGag } from './lossGags';
 import { houseCam, houseCamTo as camMove, houseReveal } from './houseCam.svelte';
 import { houseWideAvailable } from './stage';
+import { stateApp } from './stateApp';
 
 // user request: in the bonus features the camera pulls back to the balcony
 // (game/houseCam.svelte.ts, game/stage.ts): in after the curtain opens on the
@@ -109,6 +110,9 @@ const animateSymbols = async ({ positions }: { positions: Position[] }) => {
 
 export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContext> = {
 	reveal: async (bookEvent: BookEventOfType<'reveal'>, { bookEvents }: BookEventContext) => {
+		// lazy art (wide house, free-spins stage, gag FX, Silver Reels) is normally in
+		// long before the first spin; never let a round reach it before it is
+		await stateApp.whenLazyLoaded();
 		const isBonusGame = checkIsMultipleRevealEvents({ bookEvents });
 		if (isBonusGame) {
 			eventEmitter.broadcast({ type: 'stopButtonEnable' });
@@ -236,7 +240,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		} else {
 			if (!stateBet.isTurbo) {
 				// 1) each line on its own: 0.6 s a line (0.45 s before a big win)
-				const perLine = bigNext ? 450 : Math.max(650, Math.min(800, 3200 / wins.length));
+				const perLine = bigNext ? 450 : Math.max(500, Math.min(650, 2600 / wins.length)); // review 6: was 650 to 800
 				await sequence(wins, async (win) => showLine(win, perLine));
 				stateGame.winLine = [];
 				stateGame.winLineData = null;

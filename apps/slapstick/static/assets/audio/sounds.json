@@ -1,9 +1,7 @@
 {
 	"src": [
 		"./assets/audio/sounds.ogg",
-		"./assets/audio/sounds.m4a",
-		"./assets/audio/sounds.mp3",
-		"./assets/audio/sounds.ac3"
+		"./assets/audio/sounds.m4a"
 	],
 	"config": {
 		"bgm_freespin": {
@@ -188,254 +186,260 @@
 		}
 	},
 	"sprite": {
-		"bgm_freespin": [
-			0,
-			101052.6,
-			true
-		],
-		"bgm_main": [
-			102053,
-			193846.1,
-			true
-		],
 		"bgm_winlevel_big": [
-			296899,
+			0,
 			8000.0,
 			true
 		],
 		"bgm_winlevel_epic": [
-			305899,
+			9000,
 			14545.4,
 			true
 		],
 		"bgm_winlevel_max": [
-			305899,
+			9000,
 			14545.4,
 			true
 		],
 		"bgm_winlevel_mega": [
-			305899,
+			9000,
 			14545.4,
 			true
 		],
 		"bgm_winlevel_superwin": [
-			296899,
+			0,
 			8000.0,
 			true
 		],
 		"jng_intro_fs": [
-			327144,
+			30245,
 			3921.1
 		],
 		"sfx_anticipation": [
-			335977,
+			39078,
 			1800.0,
 			true
 		],
 		"sfx_anticipation_start": [
-			338777,
+			41878,
 			971.4
 		],
 		"sfx_bigwin_coinloop": [
-			340748,
+			43849,
 			3600.0,
 			true
 		],
 		"sfx_btn_general": [
-			345348,
+			48449,
 			262.7
 		],
 		"sfx_btn_spin": [
-			346611,
+			49712,
 			608.0
 		],
 		"sfx_fs_respins": [
-			348219,
+			51320,
 			694.9
 		],
 		"sfx_multiplier_combine_a": [
-			351526,
+			54627,
 			183.9
 		],
 		"sfx_multiplier_combine_b": [
-			351526,
+			54627,
 			183.9
 		],
 		"sfx_multiplier_explosion_a": [
-			388979,
+			92080,
 			1168.5
 		],
 		"sfx_multiplier_explosion_b": [
-			388979,
+			92080,
 			1168.5
 		],
 		"sfx_multiplier_explosion_c": [
-			388979,
+			92080,
 			1168.5
 		],
 		"sfx_multiplier_landing": [
-			351526,
+			54627,
 			183.9
 		],
 		"sfx_multiplier_reset": [
-			352710,
+			55811,
 			91.4
 		],
 		"sfx_multiplier_up": [
-			351526,
+			54627,
 			183.9
 		],
 		"sfx_multiplier_update": [
-			351526,
+			54627,
 			183.9
 		],
 		"sfx_multiplier_win": [
-			351526,
+			54627,
 			183.9
 		],
 		"sfx_reel_stop_1": [
-			359602,
+			62703,
 			779.0
 		],
 		"sfx_reel_stop_2": [
-			361381,
+			64482,
 			752.4
 		],
 		"sfx_reel_stop_3": [
-			363134,
+			66235,
 			801.8
 		],
 		"sfx_reel_stop_4": [
-			364935,
+			68036,
 			735.3
 		],
 		"sfx_reel_stop_5": [
-			366671,
+			69772,
 			825.3
 		],
 		"sfx_royals_landing": [
-			357823,
+			60924,
 			779.0
 		],
 		"sfx_scatter_reveal": [
-			378597,
+			81698,
 			2200.0
 		],
 		"sfx_scatter_stop_1": [
-			368496,
+			71597,
 			2375.6
 		],
 		"sfx_scatter_stop_2": [
-			371872,
+			74973,
 			2376.7
 		],
 		"sfx_scatter_stop_3": [
-			375248,
+			78349,
 			2348.4
 		],
 		"sfx_scatter_stop_4": [
-			375248,
+			78349,
 			2348.4
 		],
 		"sfx_scatter_stop_5": [
-			375248,
+			78349,
 			2348.4
 		],
 		"sfx_scatter_win": [
-			378597,
+			81698,
 			2200.0
 		],
 		"sfx_scatter_win_v2": [
-			378597,
+			81698,
 			2200.0
 		],
 		"sfx_superfreespin": [
-			385779,
+			88880,
 			2200.0
 		],
 		"sfx_symbols_landing": [
-			357823,
+			60924,
 			779.0
 		],
 		"sfx_wild_explode": [
-			388979,
+			92080,
 			1168.5
 		],
 		"sfx_winlevel_end": [
-			395038,
+			98139,
 			1017.5
 		],
 		"sfx_winlevel_nice": [
-			391148,
+			94249,
 			2890.1
 		],
 		"sfx_winlevel_small": [
-			398750,
+			101851,
 			2365.5
 		],
 		"sfx_winlevel_standard": [
-			398750,
+			101851,
 			2365.5
 		],
 		"sfx_winlevel_substantial": [
-			391148,
+			94249,
 			2890.1
 		],
 		"sfx_youwon_panel": [
-			402116,
+			105217,
 			2946.9
 		],
 		"tumble_win_1": [
-			397055,
+			100156,
 			694.9
 		],
 		"tumble_win_2": [
-			397055,
+			100156,
 			694.9
 		],
 		"tumble_win_3": [
-			397055,
+			100156,
 			694.9
 		],
 		"tumble_win_4": [
-			397055,
+			100156,
 			694.9
 		],
 		"tumble_win_5": [
-			397055,
+			100156,
 			694.9
 		],
 		"pno_bet_up": [
-			324309,
+			27410,
 			1836.0
 		],
 		"pno_bet_down": [
-			321444,
+			24545,
 			1864.3
 		],
 		"pno_retrigger": [
-			332066,
+			35167,
 			2911.4
 		],
 		"sfx_pie_throw": [
-			355970,
+			59071,
 			852.8
 		],
 		"sfx_pie_splat": [
-			353802,
+			56903,
 			1168.5
 		],
 		"sfx_honk": [
-			349914,
+			53015,
 			612.4
 		],
 		"sfx_slide_up": [
-			383808,
+			86909,
 			971.4
 		],
 		"sfx_slide_down": [
-			381797,
+			84898,
 			1011.0
 		]
+	},
+	"streams": {
+		"bgm_main": {
+			"src": [
+				"./assets/audio/bgm_main.ogg",
+				"./assets/audio/bgm_main.m4a"
+			],
+			"loop": true
+		},
+		"bgm_freespin": {
+			"src": [
+				"./assets/audio/bgm_freespin.ogg",
+				"./assets/audio/bgm_freespin.m4a"
+			],
+			"loop": true
+		}
 	}
 }

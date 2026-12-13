@@ -78,7 +78,7 @@ export const SPIN_OPTIONS_DEFAULT = {
 // time from the press before the reels may start landing (normal speed only)
 export const MIN_SPIN_MS = 480;
 // pause before the line wins show, and before the next autoplay spin (normal speed)
-export const WIN_BEAT_MS = 260;
+export const WIN_BEAT_MS = 180; // review 6: 260 read as sluggish next to a slow device
 export const AUTOPLAY_GAP_MS = 420;
 
 export const SPIN_OPTIONS_FAST = {

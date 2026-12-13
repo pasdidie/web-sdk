@@ -183,14 +183,23 @@
 	onMount(() => {
 		let frame = 0;
 		let last = performance.now();
+		let acc = 1;
 		const tick = (now: number) => {
 			const tex = app.stateApp.loadedAssets?.[P.key] as PIXI.Texture | undefined;
 			if (tex) for (const s of strips) if (s.mesh.texture !== tex) s.mesh.texture = tex;
-			const dt = Math.min(0.05, (now - last) / 1000);
+			// perf (review 6): heavy velvet moves slowly, 30 Hz is plenty; nothing at all
+			// while the drape is off screen (hidden theatre)
+			acc += Math.min(0.05, (now - last) / 1000);
 			last = now;
+			if (acc < 1 / 30 || !root.worldVisible) {
+				frame = requestAnimationFrame(tick);
+				return;
+			}
+			const dt = Math.min(0.066, acc);
+			acc = 0;
 			if (!still && tex) {
 				while (pushes.length) applyPush(pushes.shift()!);
-				const sub = 3;
+				const sub = 2;
 				for (let s = 0; s < sub; s++) step(dt / sub);
 			}
 			for (const s of strips) {

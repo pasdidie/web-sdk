@@ -13,7 +13,9 @@
 	 * gently; a hop on big wins. Reduced motion: steady, no sway.
 	 */
 	import * as PIXI from 'pixi.js';
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
+	import PixiAttach from './util/PixiAttach.svelte';
+	import { createBulbLayer } from '../game/bulbLayer';
 	import { BaseSprite, Container, Sprite, getContextApp } from 'pixi-svelte';
 
 	import { getContext } from '../game/context';
@@ -38,9 +40,10 @@
 		return bulbs.map((b) => new PIXI.Texture({ source: atlas.source, frame: new PIXI.Rectangle(b.frame[0], b.frame[1], b.frame[2], b.frame[3]) }));
 	});
 
-	let excite = $state(0);
+	let excite = 0;
 	let exciteTarget = 0;
 	let hop = $state(0);
+	let hopX = 0;
 	let hopV = 0;
 	context.eventEmitter.subscribeOnMount({
 		winShow: () => {
@@ -51,8 +54,19 @@
 	});
 
 	const gala = $derived(context.stateGame.gameType === 'freegame');
-	let time = $state(0);
-	let level = $state<number[]>(bulbs.map(() => 0.5));
+	// perf: plain time + an imperative bulb layer; only the sign's pose is reactive
+	let time = 0;
+	let sway = $state(0);
+	const level = new Float32Array(bulbs.length).fill(0.5);
+	const bulbLayer = createBulbLayer();
+	$effect(() => {
+		bulbLayer.build(textures);
+		textures.forEach((_, i) => {
+			const b = bulbs[i];
+			bulbLayer.place(i, b.at[0], b.at[1], b.frame[2], b.frame[3]);
+		});
+	});
+	onDestroy(() => bulbLayer.destroy());
 
 	const target = (i: number) => {
 		if (still) return 0.85;
@@ -73,30 +87,33 @@
 			const goal = Math.max(exciteTarget, context.stateGame.winSpotlight ? 0.8 : 0);
 			excite += (goal - excite) * (1 - Math.exp(-4 * dt));
 			// sign hop: a damped spring
-			hopV += (-hop * 90 - hopV * 9) * dt;
-			hop += hopV * dt;
-			level = bulbs.map((_, i) => {
+			hopV += (-hopX * 90 - hopV * 9) * dt;
+			hopX += hopV * dt;
+			const hq = Math.abs(hopX) < 0.02 && Math.abs(hopV) < 0.05 ? 0 : Math.round(hopX * 50) / 50;
+			if (hq !== hop) hop = hq;
+			const n = Math.min(bulbs.length, bulbLayer.count);
+			for (let i = 0; i < n; i++) {
 				const t = target(i);
-				const cur = level[i] ?? t;
-				return cur + (t - cur) * (1 - Math.exp(-(t > cur ? 30 : 12) * dt));
-			});
+				const cur = level[i];
+				const v = cur + (t - cur) * (1 - Math.exp(-(t > cur ? 30 : 12) * dt));
+				level[i] = v;
+				bulbLayer.light(i, v * 1.4);
+			}
+			const sw = still ? 0 : Math.sin(time * 0.9) * 0.012 + Math.sin(time * 2.3) * 0.004 + excite * Math.sin(time * 5) * 0.01;
+			sway = Math.round(sw * 4000) / 4000;
 			frame = requestAnimationFrame(tick);
 		});
 		return () => cancelAnimationFrame(frame);
 	});
 
 	// hangs from its chains: pivot well above the sign's top edge
-	const sway = $derived(still ? 0 : Math.sin(time * 0.9) * 0.012 + Math.sin(time * 2.3) * 0.004 + excite * Math.sin(time * 5) * 0.01);
+
 </script>
 
 <Container x={props.x} y={props.y + hop * scale} rotation={sway} {scale}>
 	<!-- local origin = the pivot above the sign's top-centre -->
 	<Container x={-W / 2} y={0}>
 		<Sprite key="marquee_sign" x={0} y={0} width={W} height={H} />
-		{#each textures as tex, i (i)}
-			{@const b = bulbs[i]}
-			<BaseSprite texture={tex} x={b.at[0]} y={b.at[1]} width={b.frame[2]} height={b.frame[3]} alpha={Math.min(1, (level[i] ?? 0) * 1.4)} blendMode="add" />
-			<BaseSprite texture={tex} x={b.at[0]} y={b.at[1]} width={b.frame[2]} height={b.frame[3]} alpha={Math.max(0, (level[i] ?? 0) * 1.4 - 1)} blendMode="add" />
-		{/each}
+		<PixiAttach object={bulbLayer.layer} />
 	</Container>
 </Container>

@@ -19,7 +19,8 @@
 	 * Reduced motion: steady, no chase.
 	 */
 	import * as PIXI from 'pixi.js';
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
+	import PixiAttach from '../util/PixiAttach.svelte';
 	import { BaseSprite, Container, Sprite, getContextApp } from 'pixi-svelte';
 
 	import { prefersReducedMotion } from '../../game/animationConfig';
@@ -62,7 +63,30 @@
 		return bulbs.map((b) => new PIXI.Texture({ source: atlas.source, frame: new PIXI.Rectangle(b.frame[0], b.frame[1], b.frame[2], b.frame[3]) }));
 	});
 
-	let level = $state<number[]>([]);
+	// perf (review 6): the bulbs are plain Pixi sprites mutated by the tick (was a
+	// reactive level array re-allocated every frame and two prop-synced sprites per bulb)
+	let level = new Float32Array(0);
+	const bulbLayer = new PIXI.Container({ eventMode: 'none' });
+	let lo: PIXI.Sprite[] = [];
+	let hi: PIXI.Sprite[] = [];
+	$effect(() => {
+		const tx = textures;
+		bulbLayer.removeChildren().forEach((c) => c.destroy());
+		lo = [];
+		hi = [];
+		tx.forEach((tex, i) => {
+			const b = bulbs[i];
+			const mk = () => {
+				const sp = new PIXI.Sprite({ texture: tex, x: b.at[0], y: b.at[1], width: b.frame[2], height: b.frame[3], blendMode: 'add', alpha: 0 });
+				bulbLayer.addChild(sp);
+				return sp;
+			};
+			lo.push(mk());
+			hi.push(mk());
+		});
+		level = new Float32Array(tx.length);
+	});
+	onDestroy(() => bulbLayer.destroy({ children: true }));
 	let time = (props.seed ?? 0) * 7.3;
 	let flash = 0;
 	// activation light show: seconds since the last press (two fast laps then a burst)
@@ -124,14 +148,23 @@
 			flash *= Math.exp(-dt * 4);
 			const glowGoal =
 				mode === 'off' ? 0 : mode === 'fast' ? 0.72 + 0.2 * Math.sin(time * 6) : mode === 'spin' ? 0.45 + 0.15 * Math.sin(time * 5) : mode === 'hover' ? 0.22 : mode === 'gala' ? 0.42 : 0;
-			glow += (Math.max(glowGoal, flash, lap ? 0.7 : 0) - glow) * (1 - Math.exp(-12 * dt));
-			const n = bulbs.length;
-			level = bulbs.map((_, i) => {
+			const g = glow + (Math.max(glowGoal, flash, lap ? 0.7 : 0) - glow) * (1 - Math.exp(-12 * dt));
+			// settle exactly (a decaying float re-triggers the reactive halo every frame)
+			const gq = g < 0.004 ? 0 : Math.round(g * 200) / 200;
+			if (gq !== glow) glow = gq;
+			const n = level.length;
+			for (let i = 0; i < n; i++) {
 				const base = lap ? 0.2 + 1.4 * head(i / n - pressT / 0.18, 8) : target(i, n, mode);
 				const t = Math.min(1.6, base + flash * 1.0);
-				const cur = level[i] ?? t;
-				return cur + (t - cur) * (1 - Math.exp(-(t > cur ? 28 : 9) * dt));
-			});
+				const cur = level[i];
+				const v = cur + (t - cur) * (1 - Math.exp(-(t > cur ? 28 : 9) * dt));
+				level[i] = v;
+				const l = v * 2.2;
+				lo[i].alpha = Math.min(1, l);
+				const h = Math.max(0, Math.min(1, l - 1));
+				hi[i].alpha = h;
+				hi[i].visible = h > 0.003;
+			}
 			frame = requestAnimationFrame(tick);
 		});
 		return () => cancelAnimationFrame(frame);
@@ -145,11 +178,6 @@
 		{#if props.base !== false}
 			<Sprite key={props.baseKey ?? `${prefix}_${props.item}`} x={0} y={0} width={W} height={H} tint={props.tint ?? 0xffffff} />
 		{/if}
-		{#each textures as tex, i (i)}
-			{@const b = bulbs[i]}
-			{@const l = (level[i] ?? 0) * 2.2}
-			<BaseSprite texture={tex} x={b.at[0]} y={b.at[1]} width={b.frame[2]} height={b.frame[3]} alpha={Math.min(1, l)} blendMode="add" eventMode="none" />
-			<BaseSprite texture={tex} x={b.at[0]} y={b.at[1]} width={b.frame[2]} height={b.frame[3]} alpha={Math.max(0, Math.min(1, l - 1))} blendMode="add" eventMode="none" />
-		{/each}
+		<PixiAttach object={bulbLayer} />
 	</Container>
 </Container>

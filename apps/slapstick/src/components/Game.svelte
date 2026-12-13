@@ -19,7 +19,6 @@
 	import HouseWide from './HouseWide.svelte';
 	import { stateBigWin } from '../game/stateBigWin.svelte';
 	import StageShadow from './StageShadow.svelte';
-	import { ColorMatrixFilter } from 'pixi.js';
 	import { UI, UiGameName, setMetalTextTheme, setUiSkin } from 'components-ui-pixi';
 	import { GameVersion, Modals } from 'components-ui-html';
 	import PayTableContent from './PayTableContent.svelte';
@@ -67,7 +66,8 @@
 	if (import.meta.env.DEV) (globalThis as any).__TMP = { ctx: context, houseCam, stateBigWin, stateBet, winLevelMap };
 
 	// Pixi renders filters at resolution 1 by default: on a retina canvas every
-	// glowing symbol went soft/blurry. Follow the render target instead.
+	// glowing symbol went soft/blurry. Follow the render target instead (now capped
+	// at 2x by stateApp's render options, and the stage-wide film filter is gone).
 	Filter.defaultOptions.resolution = 'inherit';
 
 	// Silver + Art Deco titles for the shared UI labels (default is Azure Anvil's gold).
@@ -119,21 +119,9 @@
 		},
 	});
 
-	// Tone match (stage integration): the actors' textures are warmer and their
-	// highlights brighter than the painted theatre (measured: Pip/camera p98
-	// 224-243 and R-B ~16, stage p98 ~222 and R-B ~4). Keep 45 % of their
-	// chroma, compress the top and lift the blacks a touch so they sit in the
-	// painting's tonal range under the same film grain.
-	const actorTone = (() => {
-		const f = new ColorMatrixFilter();
-		const s = 0.45; // chroma kept
-		const k = 0.86; // contrast scale
-		const o = 0.035; // black lift
-		const Y = [0.299, 0.587, 0.114];
-		const row = (c: number) => [0, 1, 2].map((j) => k * ((1 - s) * Y[j] + (j === c ? s : 0)));
-		f.matrix = [...row(0), 0, o, ...row(1), 0, o, ...row(2), 0, o + 0.004, 0, 0, 0, 1, 0] as unknown as typeof f.matrix;
-		return f;
-	})();
+	// Tone match (stage integration): the actors' warmer, brighter textures are
+	// matched to the painted theatre by tools/assets/bake_actor_tone.py (was a
+	// ColorMatrixFilter on their containers: 2 filter passes per frame).
 
 	// Monsieur Pip stands on the stage left of the screen (landscape), or
 	// below it on the left in portrait. Main-container coordinates.
@@ -424,9 +412,8 @@
 			<!-- grounded on the painted stage: contact shadows behind the actors,
 			     and their tones matched to the painting (StageShadow, actorTone) -->
 			<StageShadow {...pipPlacement} />
-			<Container filters={[actorTone]}>
-				<PipPuppet {...pipPlacement} />
-			</Container>
+			<!-- actorTone is baked into the textures (tools/assets/bake_actor_tone.py, perf) -->
+			<PipPuppet {...pipPlacement} />
 			<PieGag pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
 			<!-- desktop only (landscape puts buttons there); hidden during free spins, where the spin counter takes that corner -->
 			{#if context.stateLayoutDerived.layoutType() === 'desktop' && context.stateGame.gameType !== 'freegame' && !curtainState.active && !stateBigWin.active && !stateBigWin.cardUp && !stateBigWin.outroUp && houseCam.t <= 0}
@@ -455,7 +442,7 @@
 		     saturated sticker); round 8: drawn over the hanging sign (his hat
 		     stands under it, the cloud was hidden behind it) -->
 		<MainContainer>
-			<Container filters={[actorTone]}>
+			<Container>
 				<PipDizzy
 					pipX={pipPlacement.x}
 					pipY={pipPlacement.y}

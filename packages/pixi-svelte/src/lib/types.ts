@@ -18,6 +18,8 @@ export type LoadedAudio<TSoundName extends string> = {
 		[name: string]: [number, number] | [number, number, boolean];
 	};
 	config: Record<TSoundName, { volume: number }>;
+	/** opt-in: long music tracks streamed as their own html5 Howl instead of decoded in the sprite */
+	streams?: Record<string, { src: string[]; loop?: boolean }>;
 };
 export type LoadedAsset = LoadedSpine | LoadedSprite | LoadedSpriteSheet | LoadedAudio<string>;
 export type LoadedAssets = PIXI.Dict<LoadedAsset>;
@@ -31,7 +33,10 @@ export type RawAsset = RawSpine | RawSprite | RawSprites | RawSpriteSheet | RawA
 export type RawType = 'spine' | 'sprite' | 'sprites' | 'spriteSheet' | 'font' | 'audio';
 
 export type SpineSrc = { skeleton: string; atlas: string; scale?: number };
-export type Asset = { type: RawType; src: string | SpineSrc; preload?: boolean };
+/** lazy (opt-in): loaded in the background after `loaded`, see stateApp.whenLazyLoaded() */
+export type Asset = { type: RawType; src: string | SpineSrc; preload?: boolean; lazy?: boolean };
+/** opt-in renderer settings (games that pass none keep the template defaults) */
+export type RenderOptions = { maxResolution?: number; antialias?: boolean };
 export type Assets = PIXI.Dict<Asset>;
 
 export type ParticleSpawnOption =

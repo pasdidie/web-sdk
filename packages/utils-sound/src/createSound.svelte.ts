@@ -9,6 +9,43 @@ import { createPlayLoop } from './createPlayLoop.svelte';
 import { createPlayOnce } from './createPlayOnce.svelte';
 import type { FadeOptions, RateOptions, StopOptions } from './types';
 
+/**
+ * A Howl stand-in that sends the stream names (and the ids they return) to one html5
+ * Howl per track and everything else to the sprite Howl. Howler ids are global, so an
+ * id always identifies its owner. Only the methods the players call are routed.
+ */
+function routeStreams(sprite: Howl, streams: Record<string, { src: string[]; loop?: boolean }>): Howl {
+	const tracks: Record<string, Howl> = {};
+	const owner = new Map<number, Howl>();
+	const track = (name: string) =>
+		(tracks[name] ??= new Howl({ src: streams[name].src, html5: true, loop: streams[name].loop ?? true, preload: true }));
+	const of = (id?: number) => (id === undefined ? sprite : (owner.get(id) ?? sprite));
+	const router = {
+		play: (x?: string | number) => {
+			if (typeof x === 'string' && streams[x]) {
+				const h = track(x);
+				const id = h.play();
+				owner.set(id, h);
+				return id;
+			}
+			return typeof x === 'number' ? of(x).play(x) : sprite.play(x as string | undefined);
+		},
+		pause: (id?: number) => (of(id).pause(id), router),
+		stop: (id?: number) => (of(id).stop(id), router),
+		volume: (...a: [number?, number?]) => (a[1] === undefined ? sprite.volume(...(a as [])) : of(a[1]).volume(a[0] as number, a[1])),
+		fade: (from: number, to: number, duration: number, id?: number) => (of(id).fade(from, to, duration, id), router),
+		rate: (...a: [number?, number?]) => (a[1] === undefined ? sprite.rate(...(a as [])) : of(a[1]).rate(a[0] as number, a[1])),
+		on: (...a: Parameters<Howl['on']>) => (sprite.on(...a), router),
+		off: (...a: Parameters<Howl['off']>) => (sprite.off(...a), router),
+		once: (...a: Parameters<Howl['once']>) => (sprite.once(...a), router),
+		unload: () => {
+			sprite.unload();
+			Object.values(tracks).forEach((h) => h.unload());
+		},
+	};
+	return router as unknown as Howl;
+}
+
 function createSound<TSoundName extends string>() {
 	type PlayMusic = ReturnType<typeof createPlayMusic<TSoundName>>['play'];
 	type PlayLoop = ReturnType<typeof createPlayLoop<TSoundName>>['play'];
@@ -27,11 +64,14 @@ function createSound<TSoundName extends string>() {
 		// loadedAudio
 		loadedAudio = loadedAudioValue;
 
-		const howl = new Howl({
+		const spriteHowl = new Howl({
 			src: loadedAudio.src,
 			sprite: loadedAudio.sprite,
 			volume: 1,
 		});
+		// opt-in (sounds.json "streams"): long music plays from its own streamed html5 Howl,
+		// so it is never decoded into memory; every other game keeps the single sprite Howl
+		const howl = loadedAudio.streams ? routeStreams(spriteHowl, loadedAudio.streams) : spriteHowl;
 		// players
 		players = {
 			music: createPlayer<TSoundName, PlayMusic>({ loadedAudio, loop: true, howl, createPlay: createPlayMusic<TSoundName> }), // prettier-ignore

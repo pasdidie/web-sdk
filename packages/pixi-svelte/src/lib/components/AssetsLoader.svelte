@@ -16,7 +16,9 @@
 	const assetNameList = $derived(
 		context.stateApp.assets
 			? Object.keys(context.stateApp.assets).filter(
-					(key) => Boolean(context.stateApp.assets?.[key].preload) === false,
+					(key) =>
+						Boolean(context.stateApp.assets?.[key].preload) === false &&
+						!context.stateApp.assets?.[key].lazy,
 				)
 			: [],
 	);
@@ -28,6 +30,13 @@
 				)
 			: [],
 	);
+
+	const lazyNameList = $derived(
+		context.stateApp.assets
+			? Object.keys(context.stateApp.assets).filter((key) => context.stateApp.assets?.[key].lazy === true)
+			: [],
+	);
+	let lazyStarted = false;
 
 	let counter = 0;
 
@@ -88,6 +97,25 @@
 						};
 				}
 				context.stateApp.loaded = true;
+			})();
+		}
+	});
+
+	// opt-in background load of `lazy` assets, after the game is playable
+	$effect(() => {
+		if (context.stateApp.loaded && !lazyStarted) {
+			lazyStarted = true;
+			const names = lazyNameList;
+			(async () => {
+				if (names.length > 0) {
+					const lazyAssets = await loadAssets(names);
+					if (lazyAssets)
+						context.stateApp.loadedAssets = {
+							...context.stateApp.loadedAssets,
+							...lazyAssets,
+						};
+				}
+				context.stateApp.markLazyLoaded();
 			})();
 		}
 	});

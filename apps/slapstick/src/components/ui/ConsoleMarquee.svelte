@@ -7,7 +7,9 @@
 	 * a fast bright chase while a bet plays; smoothed like a filament.
 	 */
 	import * as PIXI from 'pixi.js';
-	import { onMount } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
+	import PixiAttach from '../util/PixiAttach.svelte';
+	import { createBulbLayer } from '../../game/bulbLayer';
 	import { BaseSprite, Container, Sprite, getContextApp } from 'pixi-svelte';
 	import { getContext } from 'components-ui-pixi/src/context';
 	import { stateBet } from 'state-shared';
@@ -36,7 +38,18 @@
 		return new PIXI.Texture({ source: atlas.source, frame: new PIXI.Rectangle(src.frame[0], src.frame[1], src.frame[2], src.frame[3]) });
 	});
 
-	let level = $state<number[]>([]);
+	// perf (review 6): glow passes lit directly (was a reactive level array per frame)
+	let level = new Float32Array(0);
+	const bulbLayer = createBulbLayer();
+	$effect(() => {
+		const tex = glowTex;
+		const count = n;
+		bulbLayer.build(tex ? Array.from({ length: count }, () => tex) : []);
+		for (let i = 0; i < bulbLayer.count; i++)
+			bulbLayer.place(i, i * gap - (src.c[0] - src.at[0]) * k, -(src.c[1] - src.at[1]) * k, src.frame[2] * k, src.frame[3] * k);
+		level = new Float32Array(count);
+	});
+	onDestroy(() => bulbLayer.destroy());
 	onMount(() => {
 		let time = 0;
 		let last = performance.now();
@@ -45,7 +58,8 @@
 			last = now;
 			time += dt;
 			const p = playing;
-			level = Array.from({ length: n }, (_, i) => {
+			const m = Math.min(level.length, bulbLayer.count);
+			for (let i = 0; i < m; i++) {
 				let t: number;
 				if (still) t = 0.55;
 				// 2026-12-12 (user: turbo on did not show enough): in turbo the whole rail
@@ -56,9 +70,11 @@
 					const breathe = 0.5 + 0.5 * Math.sin(time * 1.3);
 					t = (Math.floor(time * 3) + i) % 4 === 0 ? 0.85 : 0.12 + 0.08 * breathe;
 				}
-				const cur = level[i] ?? t;
-				return cur + (t - cur) * (1 - Math.exp(-(t > cur ? 28 : 9) * dt));
-			});
+				const cur = level[i];
+				const v = cur + (t - cur) * (1 - Math.exp(-(t > cur ? 28 : 9) * dt));
+				level[i] = v;
+				bulbLayer.light(i, v * 2.2);
+			}
 			frame = requestAnimationFrame(tick);
 		});
 		return () => cancelAnimationFrame(frame);
@@ -66,28 +82,8 @@
 </script>
 
 <Container x={props.x} y={props.y}>
-	{#each level as l, i (i)}
+	{#each { length: n } as _, i (i)}
 		<Sprite key="ui5_bulb" anchor={0.5} x={i * gap} y={0} width={D} height={D} />
-		{#if glowTex}
-			<!-- patch is centred on the bulb at (c - at) inside its frame -->
-			<BaseSprite
-				texture={glowTex}
-				x={i * gap - (src.c[0] - src.at[0]) * k}
-				y={-(src.c[1] - src.at[1]) * k}
-				width={src.frame[2] * k}
-				height={src.frame[3] * k}
-				alpha={Math.min(1, l * 2.2)}
-				blendMode="add"
-			/>
-			<BaseSprite
-				texture={glowTex}
-				x={i * gap - (src.c[0] - src.at[0]) * k}
-				y={-(src.c[1] - src.at[1]) * k}
-				width={src.frame[2] * k}
-				height={src.frame[3] * k}
-				alpha={Math.max(0, Math.min(1, l * 2.2 - 1))}
-				blendMode="add"
-			/>
-		{/if}
 	{/each}
+	<PixiAttach object={bulbLayer.layer} />
 </Container>
