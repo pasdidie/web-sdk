@@ -24,7 +24,8 @@
 	const BILLS: [string, string, number][] = [
 		['WIN UP TO', maxWin, 0.19],
 		['3 PROJECTORS', '8 FREE SPINS', 0.12],
-		['FREE SPINS', 'WILDS ×2 ×3 ×5', 0.11],
+		['4 FILM CANISTERS', 'SILVER REELS', 0.11],
+		['FREE SPINS', 'EVERY WILD +1 ENCORE', 0.1],
 		['DOUBLE CHANCE', 'FREE SPINS ×2', 0.12],
 	];
 	const HOLD = 4.2;

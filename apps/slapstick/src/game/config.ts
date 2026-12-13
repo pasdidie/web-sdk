@@ -26,7 +26,7 @@ export default {
 			"max_win": 5000.0
 		},
 		"bonus": {
-			"cost": 55.0,
+			"cost": 80.0,
 			"feature": false,
 			"buyBonus": true,
 			"rtp": 0.965,
@@ -75,13 +75,6 @@ export default {
 		]
 	},
 	"symbols": {
-		"H3": {
-			"paytable": [
-				{
-					"3": 5
-				}
-			]
-		},
 		"W": {
 			"paytable": [
 				{
@@ -91,20 +84,6 @@ export default {
 			"special_properties": [
 				"wild",
 				"multiplier"
-			]
-		},
-		"L1": {
-			"paytable": [
-				{
-					"3": 2
-				}
-			]
-		},
-		"H2": {
-			"paytable": [
-				{
-					"3": 10
-				}
 			]
 		},
 		"L2": {
@@ -121,10 +100,10 @@ export default {
 				}
 			]
 		},
-		"H1": {
+		"H2": {
 			"paytable": [
 				{
-					"3": 20
+					"3": 10
 				}
 			]
 		},
@@ -133,69 +112,39 @@ export default {
 			"special_properties": [
 				"scatter"
 			]
+		},
+		"H1": {
+			"paytable": [
+				{
+					"3": 20
+				}
+			]
+		},
+		"H3": {
+			"paytable": [
+				{
+					"3": 5
+				}
+			]
+		},
+		"C": {
+			"paytable": null,
+			"special_properties": [
+				"prize"
+			]
+		},
+		"L1": {
+			"paytable": [
+				{
+					"3": 2
+				}
+			]
 		}
 	},
 	"paddingReels": {
 		"basegame": [
 			[
 				{
-					"name": "W"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "S"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
 					"name": "L3"
 				},
 				{
@@ -208,10 +157,37 @@ export default {
 					"name": "L3"
 				},
 				{
+					"name": "L2"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "L3"
+				},
+				{
 					"name": "H1"
 				},
 				{
 					"name": "H1"
+				},
+				{
+					"name": "W"
+				},
+				{
+					"name": "C"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
 				},
 				{
 					"name": "H3"
@@ -220,16 +196,216 @@ export default {
 					"name": "H3"
 				},
 				{
+					"name": "S"
+				},
+				{
+					"name": "C"
+				},
+				{
+					"name": "L2"
+				},
+				{
 					"name": "H1"
 				},
 				{
 					"name": "H1"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "H3"
+				},
+				{
+					"name": "H3"
 				},
 				{
 					"name": "H2"
 				},
 				{
 					"name": "H2"
+				},
+				{
+					"name": "H2"
+				},
+				{
+					"name": "S"
+				},
+				{
+					"name": "H2"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "H2"
+				},
+				{
+					"name": "H2"
+				},
+				{
+					"name": "W"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "S"
+				},
+				{
+					"name": "C"
+				},
+				{
+					"name": "W"
+				},
+				{
+					"name": "H3"
+				},
+				{
+					"name": "H3"
+				},
+				{
+					"name": "H3"
+				},
+				{
+					"name": "H3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "W"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "C"
+				},
+				{
+					"name": "C"
+				},
+				{
+					"name": "C"
+				}
+			],
+			[
+				{
+					"name": "W"
+				},
+				{
+					"name": "S"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "W"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "C"
+				},
+				{
+					"name": "C"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "C"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "W"
+				},
+				{
+					"name": "L2"
 				},
 				{
 					"name": "H2"
@@ -253,6 +429,15 @@ export default {
 					"name": "H2"
 				},
 				{
+					"name": "L1"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L1"
+				},
+				{
 					"name": "L3"
 				},
 				{
@@ -271,13 +456,7 @@ export default {
 					"name": "L2"
 				},
 				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
+					"name": "H3"
 				},
 				{
 					"name": "H3"
@@ -286,13 +465,67 @@ export default {
 					"name": "S"
 				},
 				{
-					"name": "H3"
+					"name": "C"
+				},
+				{
+					"name": "H2"
+				},
+				{
+					"name": "H2"
+				},
+				{
+					"name": "H1"
+				},
+				{
+					"name": "H1"
+				},
+				{
+					"name": "C"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
 				},
 				{
 					"name": "H3"
 				},
 				{
 					"name": "H3"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "H3"
+				},
+				{
+					"name": "H3"
+				},
+				{
+					"name": "S"
+				},
+				{
+					"name": "W"
 				},
 				{
 					"name": "L3"
@@ -313,16 +546,22 @@ export default {
 					"name": "L2"
 				},
 				{
-					"name": "W"
+					"name": "L1"
 				},
 				{
-					"name": "W"
+					"name": "L1"
 				},
 				{
-					"name": "W"
+					"name": "L1"
 				},
 				{
-					"name": "L2"
+					"name": "C"
+				},
+				{
+					"name": "H1"
+				},
+				{
+					"name": "H1"
 				},
 				{
 					"name": "L2"
@@ -336,112 +575,10 @@ export default {
 			],
 			[
 				{
-					"name": "S"
-				},
-				{
 					"name": "L2"
 				},
 				{
 					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "H2"
-				},
-				{
-					"name": "H2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "H3"
-				},
-				{
-					"name": "H3"
-				},
-				{
-					"name": "H2"
-				},
-				{
-					"name": "H2"
-				},
-				{
-					"name": "H3"
-				},
-				{
-					"name": "H3"
-				},
-				{
-					"name": "S"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "W"
-				},
-				{
-					"name": "H2"
-				},
-				{
-					"name": "H2"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "W"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "W"
 				},
 				{
 					"name": "S"
@@ -450,150 +587,7 @@ export default {
 					"name": "L2"
 				},
 				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "W"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "H1"
-				},
-				{
-					"name": "S"
-				},
-				{
-					"name": "H1"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "H3"
-				},
-				{
-					"name": "H3"
-				},
-				{
-					"name": "H3"
-				},
-				{
-					"name": "H3"
-				},
-				{
-					"name": "H1"
-				},
-				{
-					"name": "H1"
-				}
-			],
-			[
-				{
-					"name": "H3"
-				},
-				{
-					"name": "S"
-				},
-				{
-					"name": "H3"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "H3"
-				},
-				{
-					"name": "H3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "S"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
+					"name": "C"
 				},
 				{
 					"name": "H3"
@@ -608,7 +602,25 @@ export default {
 					"name": "H2"
 				},
 				{
-					"name": "W"
+					"name": "L2"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "H3"
+				},
+				{
+					"name": "H3"
 				},
 				{
 					"name": "W"
@@ -626,61 +638,16 @@ export default {
 					"name": "L2"
 				},
 				{
-					"name": "L3"
+					"name": "L2"
 				},
 				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
-				},
-				{
-					"name": "L1"
+					"name": "L2"
 				},
 				{
 					"name": "S"
 				},
 				{
-					"name": "L3"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "H1"
-				},
-				{
-					"name": "H1"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "H3"
-				},
-				{
-					"name": "S"
-				},
-				{
-					"name": "H3"
+					"name": "C"
 				},
 				{
 					"name": "L3"
@@ -698,10 +665,16 @@ export default {
 					"name": "H1"
 				},
 				{
-					"name": "H2"
+					"name": "C"
 				},
 				{
-					"name": "H2"
+					"name": "W"
+				},
+				{
+					"name": "H1"
+				},
+				{
+					"name": "H1"
 				},
 				{
 					"name": "W"
@@ -722,10 +695,97 @@ export default {
 					"name": "L1"
 				},
 				{
+					"name": "S"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "H3"
+				},
+				{
+					"name": "H3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "H3"
+				},
+				{
+					"name": "H3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "S"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
 					"name": "H2"
 				},
 				{
 					"name": "H2"
+				},
+				{
+					"name": "C"
+				},
+				{
+					"name": "C"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L3"
+				},
+				{
+					"name": "L1"
+				},
+				{
+					"name": "C"
+				},
+				{
+					"name": "H2"
+				},
+				{
+					"name": "H2"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "L2"
 				}
 			]
 		],

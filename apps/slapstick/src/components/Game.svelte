@@ -40,6 +40,7 @@
 	import FreeSpinIntro from './FreeSpinIntro.svelte';
 	import FreeSpinOutro from './FreeSpinOutro.svelte';
 	import FreeSpinCounter from './FreeSpinCounter.svelte';
+	import EncoreMeter from './EncoreMeter.svelte';
 	import Transition from './Transition.svelte';
 	import TransitionCurtain, { curtainState, type CurtainCallOptions } from './TransitionCurtain.svelte';
 	import FilmOverlay from './FilmOverlay.svelte';
@@ -389,6 +390,7 @@
 		</MainContainer>
 		<!-- pass I: the free spins count hangs over the frame's top moulding -->
 		<FreeSpinCounter />
+		<EncoreMeter />
 		<!-- 2026-12-12: Double Chance's lit ticket hangs on the same moulding while it is on -->
 		<ModeCues layer="board" />
 

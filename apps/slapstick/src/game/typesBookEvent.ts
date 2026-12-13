@@ -131,6 +131,14 @@ type BookEventHoldEnd = {
 	amount: number;
 };
 
+// math v4: Matinee ENCORE multiplier (SDK global multiplier), once per free
+// spin that shows Wilds, before its winInfo: 1 + every Wild landed so far
+type BookEventUpdateGlobalMult = {
+	index: number;
+	type: 'updateGlobalMult';
+	globalMult: number;
+};
+
 // customised
 type BookEventCreateBonusSnapshot = {
 	index: number;
@@ -155,6 +163,7 @@ export type BookEvent =
 	| BookEventHoldStart
 	| BookEventHoldRespin
 	| BookEventHoldEnd
+	| BookEventUpdateGlobalMult
 	// customised
 	| BookEventCreateBonusSnapshot;
 

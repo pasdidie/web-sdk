@@ -10,6 +10,8 @@
 	import { Container, Sprite, Text } from 'pixi-svelte';
 	import { stateI18nDerived } from 'state-shared';
 	import { SYMBOL_SIZE } from '../game/constants';
+	import { stateBet } from 'state-shared';
+	import { numberToCurrencyString } from 'utils-shared/amount';
 
 	type Props = {
 		x?: number;
@@ -25,6 +27,10 @@
 	const t = stateI18nDerived.translate;
 	const SPECIAL_LABELS: Partial<Record<string, string>> = { W: 'WILD', S: 'SCATTER' };
 	const symbolInfo = $derived(getSymbolInfo({ rawSymbol: props.rawSymbol, state: props.state }));
+	// math v4: a film canister carries a cash value (bet multiples) on its
+	// painted plate; padding-row canisters have none and keep the plate blank
+	const prize = $derived(props.rawSymbol.name === 'C' ? (props.rawSymbol.prize ?? 0) : 0);
+	const prizeText = $derived(prize > 0 ? numberToCurrencyString(stateBet.betAmount * prize).replace(/\.00(?=\D*$)/, '') : '');
 </script>
 
 {#if symbolInfo.type === 'sprite'}
@@ -65,6 +71,22 @@
 			},
 		}}
 	/>
+{/if}
+
+{#if props.rawSymbol.name === 'C' && props.state !== 'spin'}
+	<!-- sym_C_plate is the plate cut out on the same 512 frame (plate centre at
+	     y 0.883 of the art, ~53 % wide): the value is set on it in the game face -->
+	<Container x={props.x} y={props.y}>
+		<Sprite anchor={0.5} key="sym_C_plate" width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} />
+		{#if prizeText}
+			<Text
+				anchor={0.5}
+				y={SYMBOL_SIZE * 0.4}
+				text={prizeText}
+				style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (prizeText.length > 5 ? 0.12 : 0.155), fill: 0x0f0d09, letterSpacing: 1 }}
+			/>
+		{/if}
+	</Container>
 {/if}
 
 {#if SPECIAL_LABELS[props.rawSymbol.name] && props.state !== 'spin' && !((props.rawSymbol.multiplier ?? 0) > 1)}

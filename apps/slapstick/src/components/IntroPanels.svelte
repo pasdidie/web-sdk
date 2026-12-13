@@ -31,9 +31,9 @@
 	const modes = config.betModes as any;
 	const cards = [
 		{ key: 'prop_pie', title: t('PIE GAG'), body: `${t('Pip splats the screen:')}\n${t('up to 3 Wilds')}` },
-		{ key: 'sym_S_body', title: `${FREE_SPINS_AWARDED} ${t('FREE SPINS')}`, body: `${t('Wild multipliers')} ${WILD_MULTIPLIERS.map((m) => `×${m}`).join(' ')}\n${t('retrigger')} +${FREE_SPINS_RETRIGGER}` },
+		{ key: 'sym_S_body', title: `${FREE_SPINS_AWARDED} ${t('FREE SPINS')}`, body: `${t('Every Wild adds +1 ENCORE')}\n${t('retrigger')} +${FREE_SPINS_RETRIGGER}` },
 		...(modes.ante ? [{ key: 'sym_S_body', pair: true, title: t('DOUBLE CHANCE'), body: `${t('Free spins twice as likely')}\n${t('for')} ${modes.ante.cost}× ${t('the bet')}` }] : []),
-		...(modes.reels ? [{ key: 'hold_reel', title: t('SILVER REELS'), body: `${t('Film reels lock in,')}\n${t('3 respins, ×2, full house')}` }] : []),
+		...(modes.reels ? [{ key: 'hold_reel', title: t('SILVER REELS'), body: `${t('4 film canisters start it,')}\n${t('3 respins, ×2, full house')}` }] : []),
 		{ key: 'sym_W_body', title: t('PREMIERE'), body: `${t('Every Wild sticks')}\n${t('until the last spin')}` },
 		{ key: '', title: t('WIN UP TO'), body: `${config.betModes.base.max_win.toLocaleString('en-US')}×` },
 	];

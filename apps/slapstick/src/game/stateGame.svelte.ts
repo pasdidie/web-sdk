@@ -105,6 +105,8 @@ export const stateGame = $state({
 	stickyWilds: [] as StickyWild[],
 	// true during a Premiere (sticky Wilds) free spin round
 	premiere: false,
+	// math v4: Matinee ENCORE multiplier on screen (EncoreMeter.svelte), 0 = hidden
+	encore: 0,
 	// performance.now() when the current base spin was pressed (MIN_SPIN_MS), 0 when none
 	spinStartedAt: 0,
 });

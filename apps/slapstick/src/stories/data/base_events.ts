@@ -5,63 +5,63 @@ export default {
 		"board": [
 			[
 				{
-					"name": "L3"
+					"name": "S",
+					"scatter": true
 				},
 				{
-					"name": "L3"
-				},
-				{
-					"name": "L2"
-				},
-				{
-					"name": "L2"
+					"name": "C",
+					"prize": 10
 				},
 				{
 					"name": "L2"
+				},
+				{
+					"name": "H1"
+				},
+				{
+					"name": "H1"
 				}
 			],
 			[
 				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "W",
-					"wild": true,
-					"multiplier": 1
-				},
-				{
-					"name": "L3"
-				},
-				{
-					"name": "L3"
-				}
-			],
-			[
-				{
-					"name": "H3"
+					"name": "H2"
 				},
 				{
 					"name": "S",
 					"scatter": true
 				},
 				{
+					"name": "H2"
+				},
+				{
 					"name": "H3"
 				},
 				{
-					"name": "L1"
+					"name": "H3"
+				}
+			],
+			[
+				{
+					"name": "H2"
 				},
 				{
-					"name": "L1"
+					"name": "L2"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "L2"
+				},
+				{
+					"name": "L2"
 				}
 			]
 		],
 		"paddingPositions": [
-			40,
-			25,
-			1
+			18,
+			17,
+			68
 		],
 		"gameType": "basegame",
 		"anticipation": [
@@ -83,20 +83,20 @@ export default {
 	"winInfo": {
 		"index": 1,
 		"type": "winInfo",
-		"totalWin": 50,
+		"totalWin": 200,
 		"wins": [
 			{
-				"symbol": "L3",
+				"symbol": "L1",
 				"kind": 3,
-				"win": 50,
+				"win": 200,
 				"positions": [
 					{
 						"reel": 0,
-						"row": 3
+						"row": 1
 					},
 					{
 						"reel": 1,
-						"row": 2
+						"row": 1
 					},
 					{
 						"reel": 2,
@@ -104,9 +104,9 @@ export default {
 					}
 				],
 				"meta": {
-					"lineIndex": 5,
+					"lineIndex": 1,
 					"multiplier": 1,
-					"winWithoutMult": 50,
+					"winWithoutMult": 200,
 					"globalMult": 1,
 					"lineMultiplier": 1
 				}
@@ -116,8 +116,18 @@ export default {
 	"setWin": {
 		"index": 2,
 		"type": "setWin",
-		"amount": 50,
-		"winLevel": 2
+		"amount": 200,
+		"winLevel": 4
+	},
+	"pieGag": {
+		"index": 1,
+		"type": "pieGag",
+		"positions": [
+			{
+				"reel": 0,
+				"row": 1
+			}
+		]
 	},
 	"freeSpinTrigger": {
 		"index": 2,
@@ -130,7 +140,7 @@ export default {
 			},
 			{
 				"reel": 1,
-				"row": 2
+				"row": 1
 			},
 			{
 				"reel": 2,
@@ -144,14 +154,19 @@ export default {
 		"amount": 0,
 		"total": 8
 	},
+	"updateGlobalMult": {
+		"index": 14,
+		"type": "updateGlobalMult",
+		"globalMult": 2
+	},
 	"freeSpinEnd": {
-		"index": 37,
+		"index": 34,
 		"type": "freeSpinEnd",
-		"amount": 3400,
-		"winLevel": 5
+		"amount": 1200,
+		"winLevel": 4
 	},
 	"freeSpinRetrigger": {
-		"index": 14,
+		"index": 37,
 		"type": "freeSpinRetrigger",
 		"totalFs": 12,
 		"positions": [
@@ -161,17 +176,17 @@ export default {
 			},
 			{
 				"reel": 1,
-				"row": 3
+				"row": 1
 			},
 			{
 				"reel": 2,
-				"row": 2
+				"row": 1
 			}
 		]
 	},
 	"wincap": {
 		"index": 37,
 		"type": "wincap",
-		"amount": 250000
+		"amount": 500000
 	}
 };

@@ -118,6 +118,8 @@ const h3Static = { type: 'sprite', assetKey: 'sym_H3', sizeRatios: SYMBOL_ART_RA
 const l1Static = { type: 'sprite', assetKey: 'sym_L1', sizeRatios: SYMBOL_ART_RATIOS };
 const l2Static = { type: 'sprite', assetKey: 'sym_L2', sizeRatios: SYMBOL_ART_RATIOS };
 const l3Static = { type: 'sprite', assetKey: 'sym_L3', sizeRatios: SYMBOL_ART_RATIOS };
+// math v4: the film canister (its value plate is drawn on top in Symbol.svelte)
+const cStatic = { type: 'sprite', assetKey: 'sym_C', sizeRatios: SYMBOL_ART_RATIOS };
 
 // The upstream example's ratios (width 1.35, height ~2.6 for S) were tuned
 // for its own Spine rigs' canvas/pivot and made our square Gemini art render
@@ -200,6 +202,18 @@ export const SYMBOL_INFO_MAP = {
 		static: l3Static,
 		spin: { type: 'sprite', assetKey: 'sym_L3_blur', sizeRatios: SYMBOL_ART_RATIOS },
 		land: l3Static,
+	},
+	C: {
+		explosion,
+		win: {
+			type: 'sprite-win',
+			assetKey: 'sym_C',
+			sizeRatios: cStatic.sizeRatios,
+		},
+		postWinStatic: cStatic,
+		static: cStatic,
+		spin: { type: 'sprite', assetKey: 'sym_C_blur', sizeRatios: SYMBOL_ART_RATIOS },
+		land: cStatic,
 	},
 	W: {
 		explosion,

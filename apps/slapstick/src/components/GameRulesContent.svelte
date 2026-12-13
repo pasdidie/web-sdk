@@ -34,7 +34,7 @@
 	const bonusTiers = [
 		{
 			name: 'Matinee',
-			text: 'free spins with Wild multipliers.',
+			text: 'free spins with the ENCORE multiplier: every Wild that lands adds +1 to it for the rest of the round.',
 			cost: config.betModes.bonus.cost,
 			rtp: pct(config.betModes.bonus.rtp),
 			maxWin: config.betModes.bonus.max_win,
@@ -94,7 +94,8 @@
 		<div>
 			<h2>{t('Wild')}</h2>
 			<p>
-				{t('The Wild substitutes for all symbols except Scatter. During free spins, each Wild carries a multiplier')}
+				{t('The Wild substitutes for all symbols except Scatter and Film canister.')}
+				{t('In the free spins (Matinee), every Wild that lands adds +1 to the ENCORE multiplier, which starts at ×1 and multiplies every win until the end of the round. In Premiere, each Wild carries a multiplier')}
 				({WILD_MULTIPLIERS.map((m) => `×${m}`).join(', ')}){t('; multiple wild multipliers on the same line add up.')}
 			</p>
 		</div>
@@ -105,6 +106,15 @@
 			<h2>{t('Pie gag')}</h2>
 			<p>
 				{t('On any base game spin, Monsieur Pip may throw cream pies at the screen. Each splattered position (1 to 3, never a Scatter) turns into a Wild before wins are counted.')}
+			</p>
+		</div>
+	</div>
+	<div class="sk-card sk-feature">
+		<img class="sk-feature-art" src={art('sym_C')} alt="" />
+		<div>
+			<h2>{t('Film canister')}</h2>
+			<p>
+				{t('A Film canister carries a value from 1× to 250× the bet. It is not part of a line. 4 or more Film canisters on the screen start Silver Reels with every canister locked in place.')}
 			</p>
 		</div>
 	</div>
@@ -151,6 +161,7 @@
 			<div>
 				<h2>{t('Silver Reels')}</h2>
 				<p>
+					{t('4 or more Film canisters on a base game spin start Silver Reels with those canisters locked; it can also be bought. Film canisters pay nothing on lines: their values pay only inside the feature.')}
 					{t('A hold & win feature. 3 to 5 film reels carrying a value (1× to 250×) lock on the screen and you get 3 respins. Every respin, each empty cell can land a new reel; each new reel locks in and resets the respins to 3. The feature ends when no respin is left or all 9 cells are filled.')}
 				</p>
 				<p>

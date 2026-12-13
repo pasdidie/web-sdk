@@ -101,8 +101,9 @@
 			<div>
 				<h2>{t("Wild — Pip's top hat")}</h2>
 				<p>{t('Substitutes for every symbol except the Scatter. Three Wilds on a line:')} <strong>{wild.pay}×</strong> ({cash(wild.pay)}).</p>
-				<p class="sk-note">{t('During free spins each Wild carries a multiplier; several on the same line add up.')}</p>
+				<p class="sk-note">{t('Matinee free spins: every Wild that lands adds +1 to the ENCORE multiplier for the rest of the round. Premiere: each Wild carries a multiplier; several on the same line add up.')}</p>
 				<ul class="sk-chips">
+					<li>{t('ENCORE')} +1</li>
 					{#each WILD_MULTIPLIERS as m}<li>×{m}</li>{/each}
 				</ul>
 			</div>
@@ -114,6 +115,14 @@
 			<h2>{t('Scatter — the projector')}</h2>
 			<p>{t('Lands anywhere and is not part of a line.')} <strong>3</strong> {t('Scatters start')} <strong>{FREE_SPINS_AWARDED}</strong> {t('free spins.')}</p>
 			<p class="sk-note">{t('3 Scatters during the free spins add')} +{FREE_SPINS_RETRIGGER} {t('spins.')}</p>
+		</div>
+	</div>
+
+	<div class="sk-card sk-feature">
+		<img class="sk-feature-art" src={iconSrc('C')} alt="Film canister" />
+		<div>
+			<h2>{t('Film canister')}</h2>
+			<p>{t('Carries a value from 1× to 250× and is not part of a line.')} <strong>4</strong> {t('or more start Silver Reels, where the values pay.')}</p>
 		</div>
 	</div>
 

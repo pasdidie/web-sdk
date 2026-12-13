@@ -107,6 +107,8 @@ export default {
 	sym_H2_blur: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/blur/sym_H2_blur.webp', import.meta.url).href },
 	sym_H3_blur: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/blur/sym_H3_blur.webp', import.meta.url).href },
 	sym_L1_blur: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/blur/sym_L1_blur.webp', import.meta.url).href },
+	// math v4: film canister (cash prize, triggers Silver Reels at 4+)
+	sym_C_blur: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/blur/sym_C_blur.webp', import.meta.url).href },
 	sym_L2_blur: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/blur/sym_L2_blur.webp', import.meta.url).href },
 	sym_L3_blur: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/blur/sym_L3_blur.webp', import.meta.url).href },
 	sym_W_body_blur: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/blur/sym_W_body_blur.webp', import.meta.url).href },
@@ -131,6 +133,8 @@ export default {
 	part_S_body_spin0: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/parts/part_S_body_spin0.webp', import.meta.url).href },
 	part_S_body_spin1: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/parts/part_S_body_spin1.webp', import.meta.url).href },
 	sym_L1: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_L1.webp', import.meta.url).href },
+	sym_C: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_C.webp', import.meta.url).href },
+	sym_C_plate: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_C_plate.webp', import.meta.url).href },
 	sym_L2: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_L2.webp', import.meta.url).href },
 	sym_L3: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_L3.webp', import.meta.url).href },
 	sym_W_body: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_W_body.webp', import.meta.url).href },

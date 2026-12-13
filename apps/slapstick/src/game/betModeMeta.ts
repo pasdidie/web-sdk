@@ -50,11 +50,11 @@ const bonusTiers: BonusTier[] = [
 	{
 		mode: 'bonus',
 		title: 'Matinee',
-		description: '8 free spins, Wild multipliers ×2 to ×5.',
+		description: '8 free spins, every Wild adds +1 ENCORE.',
 		dialog:
-			'Buy the Matinee: 8 free spins straight away. Every Wild carries a ×2, ×3 or ×5 multiplier. Same return to player as the base game.',
+			'Buy the Matinee: 8 free spins straight away. Every Wild that lands adds +1 to the ENCORE multiplier for the rest of the round. Same return to player as the base game.',
 		dialogSocial:
-			'Play the Matinee: 8 free spins straight away. Every Wild carries a ×2, ×3 or ×5 multiplier. Same return as regular play.',
+			'Play the Matinee: 8 free spins straight away. Every Wild that lands adds +1 to the ENCORE multiplier for the rest of the round. Same return as regular play.',
 	},
 	// v3: Silver Reels, a hold & win feature (very different from the reels)
 	{

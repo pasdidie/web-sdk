@@ -131,10 +131,32 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			const left = MIN_SPIN_MS - (performance.now() - startedAt);
 			if (left > 0) await new Promise((r) => setTimeout(r, left));
 		}
+		// math v4 (front-only tease): 3 film canisters already on the first two
+		// reels = the last reel is the decider for Silver Reels (4+), so it
+		// spins on with the anticipation light like a scatter decider
+		const canisterAt = (reel: number) =>
+			bookEvent.board[reel].slice(1, -1).filter((sym) => sym.name === 'C').length;
+		const canistersFirstTwo = canisterAt(0) + canisterAt(1);
+		const revealEvent =
+			bookEvent.gameType === 'basegame' && canistersFirstTwo >= 3 && !(bookEvent.anticipation?.[2] > 0)
+				? { ...bookEvent, anticipation: [0, 0, 1] }
+				: bookEvent;
 		await stateGameDerived.enhancedBoard.spin({
-			revealEvent: bookEvent,
+			revealEvent,
 			paddingBoard: config.paddingReels[bookEvent.gameType],
 		});
+		// 3 canisters landed but no Silver Reels: a near-miss beat (they glow,
+		// Pip leans in) so the player learns what the 4th would have done
+		const canisters = bookEvent.board.flatMap((col, reel) =>
+			col.slice(1, -1).flatMap((sym, i) => (sym.name === 'C' ? [{ reel, row: i + 1 }] : [])),
+		);
+		const holdNext = bookEvents.some((e) => e.type === 'holdStart');
+		if (bookEvent.gameType === 'basegame' && canisters.length === 3 && !holdNext && !stateBet.isTurbo) {
+			eventEmitter.broadcast({ type: 'pipMood', mood: 'anticipation' });
+			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_scatter_stop_3' });
+			animateSymbols({ positions: canisters });
+			await new Promise((r) => setTimeout(r, 650));
+		}
 		eventEmitter.broadcast({ type: 'soundScatterCounterClear' });
 		// round 1 (judge B: a multiplier Wild landing in free spins got no
 		// moment, the next spin started at once): Pip points at it, a knock and
@@ -306,9 +328,11 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			type: 'transition',
 			countdown: false,
 			title: premiere ? 'PREMIERE' : `${bookEvent.totalFs} FREE SPINS`,
-			sub: premiere ? `${bookEvent.totalFs} FREE SPINS · EVERY WILD STICKS` : 'WILD MULTIPLIERS ×2 ×3 ×5',
+			sub: premiere ? `${bookEvent.totalFs} FREE SPINS · EVERY WILD STICKS` : 'EVERY WILD ADDS +1 TO THE ENCORE MULTIPLIER',
 			onClosed: () => {
 				stateGame.gameType = 'freegame';
+				// math v4: Matinee free spins show the ENCORE meter from x1
+				if (!premiere && stateGame.encore === 0) stateGame.encore = 1;
 				eventEmitter.broadcast({ type: 'boardFrameGlowShow' });
 				eventEmitter.broadcast({ type: 'soundOnce', name: 'jng_intro_fs' });
 				eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_freespin' });
@@ -453,6 +477,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 				stateGame.gameType = 'basegame';
 				stateGame.stickyWilds = [];
 				stateGame.premiere = false;
+				stateGame.encore = 0;
 				// the last free spin's board stays on screen: its Wilds lose their
 				// free-spin multiplier plaques (x2 / x3 / x5 do not exist in the base game)
 				for (const reel of stateGame.board)
@@ -585,9 +610,22 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 	// v3 Silver Reels (hold & win buy): HoldAndWin.svelte draws it over the screen
 	holdStart: async (bookEvent: BookEventOfType<'holdStart'>, { bookEvents }: BookEventContext) => {
 		syncCap(bookEvents);
+		// math v4: Silver Reels can now start from a base (or Double Chance) spin,
+		// 4+ film canisters on the board. The line win has been shown; the
+		// canisters on screen light up, Pip gasps, then the same curtain call
+		// as the buy takes the same canisters to the Silver Reels board.
+		const natural = bookEvents.some((e) => e.type === 'reveal');
+		if (natural) {
+			eventEmitter.broadcast({ type: 'pipMood', mood: 'point' });
+			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_nice' });
+			shakeCamera(8, 420);
+			const positions = bookEvent.coins.map((c) => ({ reel: c.reel, row: c.row }));
+			await Promise.race([animateSymbols({ positions }), new Promise((r) => setTimeout(r, 1400))]);
+			if (!stateBet.isTurbo) await new Promise((r) => setTimeout(r, 250));
+		}
 		stateGame.holdActive = true;
-		// no reveal in a Silver Reels round: settle anything still spinning
-		stateGameDerived.enhancedBoard.settle(stateGameDerived.boardRaw());
+		// a bought Silver Reels round has no reveal: settle anything still spinning
+		if (!natural) stateGameDerived.enhancedBoard.settle(stateGameDerived.boardRaw());
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'anticipation' });
 		// Silver Reels: the curtain call first, then (judge round 8: the camera
 		// went out, came back for the curtain, went out again) the camera pulls
@@ -615,6 +653,31 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// judge round 3: the big-win card recounted from $2.47 beside a board
 		// reading TOTAL $306: it now starts from the TOTAL already on screen
 		stateBigWin.from = capped(bookEvent.amount);
+	},
+	// math v4: Matinee ENCORE. Every Wild that lands adds +1; the meter takes
+	// the Wilds on screen as small thrown hats, then the figure ticks up.
+	updateGlobalMult: async (bookEvent: BookEventOfType<'updateGlobalMult'>) => {
+		const value = bookEvent.globalMult;
+		if (stateGame.premiere) return;
+		const before = stateGame.encore;
+		if (before === 0 || value < before) {
+			// resumed round (snapshot) or first show: no flight, just the figure
+			stateGame.encore = value;
+			await eventEmitter.broadcastAsync({ type: 'encoreAdd', wilds: [], value });
+			return;
+		}
+		if (value === before) return;
+		const wilds = stateGame.board.flatMap((reel, r) =>
+			reel.reelState.symbols.flatMap((sym, i) => ((sym.rawSymbol as any)?.name === 'W' ? [{ reel: r, row: i }] : [])),
+		);
+		// visible rows only (padded index 1..3), at most the Wilds this spin added
+		const shown = wilds.filter((w) => w.row >= 1 && w.row <= 3).slice(0, Math.max(1, value - before));
+		if (!stateBet.isTurbo) {
+			eventEmitter.broadcast({ type: 'pipMood', mood: 'point' });
+			shakeCamera(4, 240);
+		}
+		stateGame.encore = value;
+		await eventEmitter.broadcastAsync({ type: 'encoreAdd', wilds: stateBet.isTurbo ? [] : shown, value });
 	},
 	pieGag: async (bookEvent: BookEventOfType<'pieGag'>) => {
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'throwPie' });

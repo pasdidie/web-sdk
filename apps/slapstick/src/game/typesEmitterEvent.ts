@@ -12,6 +12,7 @@ import type { EmitterEventStickyWilds } from '../components/StickyWilds.svelte';
 import type { EmitterEventHold } from '../components/HoldAndWin.svelte';
 import type { EmitterEventAudience } from '../components/Audience.svelte';
 import type { EmitterEventPipDizzy } from '../components/PipDizzy.svelte';
+import type { EmitterEventEncore } from '../components/EncoreMeter.svelte';
 
 export type EmitterEventGame =
 	| EmitterEventBoard
@@ -27,4 +28,5 @@ export type EmitterEventGame =
 	| EmitterEventStickyWilds
 	| EmitterEventHold
 	| EmitterEventAudience
-	| EmitterEventPipDizzy;
+	| EmitterEventPipDizzy
+	| EmitterEventEncore;

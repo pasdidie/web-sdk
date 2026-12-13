@@ -1,0 +1,161 @@
+<script lang="ts" module>
+	export type EmitterEventEncore = {
+		type: 'encoreAdd';
+		// padded board positions of the Wilds that feed the meter this spin
+		wilds: { reel: number; row: number }[];
+		value: number;
+	};
+</script>
+
+<script lang="ts">
+	/**
+	 * math v4, Matinee free spins: the ENCORE multiplier. Every Wild that
+	 * lands adds +1; it applies to every win for the rest of the feature and
+	 * starts again at x1 next feature (nothing carries over between bets).
+	 * A painted ticket (the bar's ui5_ticket window, like the FREE SPINS
+	 * counter) hangs on the frame's top moulding beside the spin count; each
+	 * landing top hat throws a small copy of itself into it, and the figure
+	 * punches up when it arrives.
+	 * stateGame.encore drives it (0 = hidden: base game, Premiere, Silver Reels).
+	 */
+	import { onMount } from 'svelte';
+	import { Container, Sprite, Text } from 'pixi-svelte';
+	import { MainContainer } from 'components-layout';
+	import { stateI18nDerived, stateUi } from 'state-shared';
+
+	import { getContext } from '../game/context';
+	import { SYMBOL_SIZE } from '../game/constants';
+	import { FRAME_GEOM, stateGame } from '../game/stateGame.svelte';
+	import { getSymbolX } from '../game/utils';
+	import { prefersReducedMotion } from '../game/animationConfig';
+	import { stateBigWin } from '../game/stateBigWin.svelte';
+
+	const context = getContext();
+	const still = prefersReducedMotion();
+	const t_ = stateI18nDerived.translate;
+
+	const portrait = $derived(context.stateLayoutDerived.layoutType() === 'portrait');
+	// same ticket window as the FREE SPINS counter (691x237), a little smaller
+	const FS_TW = $derived(SYMBOL_SIZE * (portrait ? 2.7 : 3.4));
+	const TW = $derived(SYMBOL_SIZE * (portrait ? 1.9 : 2.3));
+	const TH = $derived(TW * (237 / 691));
+
+	const board = $derived(context.stateGameDerived.boardLayout());
+	const frameTop = $derived(board.y - FRAME_GEOM.visibleH * 0.5 * board.scale);
+	const frameBottom = $derived(board.y + FRAME_GEOM.visibleH * 0.5 * board.scale);
+	// landscape: on the top moulding, right of the FREE SPINS ticket.
+	// portrait: Pip stands right of the FREE SPINS ticket, so ENCORE hangs
+	// under that ticket, on the stage floor
+	const x = $derived(portrait ? board.x - SYMBOL_SIZE * 0.55 : board.x + FS_TW * 0.5 + TW * 0.6);
+	const y = $derived(portrait ? frameBottom + FS_TW * (237 / 691) * 1.1 + TH * 0.6 : frameTop - TH * 0.02);
+
+	// board cell centre -> main coordinates
+	const cellMain = (reel: number, row: number) => ({
+		x: board.x + (getSymbolX(reel) - board.pivot.x) * board.scale,
+		y: board.y + ((row - 0.5) * SYMBOL_SIZE - board.pivot.y) * board.scale,
+	});
+
+	let t = $state(0);
+	let shownAt = $state(-1);
+	let punchAt = $state(-1);
+	let shownValue = $state(1);
+	type Fly = { id: number; x0: number; y0: number; t0: number; dur: number };
+	let flies = $state<Fly[]>([]);
+	let nextId = 0;
+
+	onMount(() => {
+		let last = 0;
+		let frame = requestAnimationFrame(function tick(ts) {
+			t += last ? Math.min((ts - last) / 1000, 0.05) : 0;
+			last = ts;
+			if (flies.length && flies.every((f) => t > f.t0 + f.dur)) flies = [];
+			frame = requestAnimationFrame(tick);
+		});
+		return () => cancelAnimationFrame(frame);
+	});
+
+	const shown = $derived(stateGame.encore > 0);
+	let wasShown = false;
+	$effect(() => {
+		const on = shown;
+		if (on && !wasShown) {
+			shownAt = t;
+			shownValue = stateGame.encore;
+		}
+		if (!on) shownValue = 1;
+		wasShown = on;
+	});
+
+	const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+	context.eventEmitter.subscribeOnMount({
+		encoreAdd: async ({ wilds, value }) => {
+			if (still || !wilds.length) {
+				shownValue = value;
+				punchAt = t;
+				return;
+			}
+			const STAGGER = 0.09;
+			const DUR = 0.42;
+			wilds.forEach((w, i) => {
+				const p = cellMain(w.reel, w.row);
+				flies.push({ id: nextId++, x0: p.x, y0: p.y, t0: t + i * STAGGER, dur: DUR });
+			});
+			// the figure ticks up as each hat arrives
+			const start = shownValue;
+			for (let i = 0; i < wilds.length; i++) {
+				await wait(((i ? STAGGER : 0) + (i ? 0 : DUR)) * 1000);
+				shownValue = Math.min(value, start + i + 1);
+				punchAt = t;
+				context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_multiplier_update' } as any);
+			}
+			shownValue = value;
+			await wait(260);
+		},
+	});
+
+	const ds = $derived(shownAt < 0 ? 10 : t - shownAt);
+	const drop = $derived(still ? 0 : Math.max(-0.08, Math.exp(-ds * 6) * Math.cos(ds * 13)));
+	const ps = $derived(punchAt < 0 ? 10 : t - punchAt);
+	const punch = $derived(ps > 0.6 ? 1 : 1 + 0.38 * Math.exp(-ps * 7) * Math.cos(ps * 16));
+	const swing = $derived(still ? 0 : 0.05 * Math.exp(-Math.min(ds, ps) * 2.6) * Math.sin(Math.min(ds, ps) * 8) + 0.008 * Math.sin(t * 1.4 + 1));
+	// steps out with the FREE SPINS ticket (end card) and under a big-win card
+	const alpha = $derived(shown && stateUi.freeSpinCounterShow && !stateBigWin.cardUp ? Math.min(1, ds / 0.15) : 0);
+
+	// a thrown hat: arc from its cell to the ticket, shrinking as it flies
+	const flyPos = (f: Fly) => {
+		const u = Math.max(0, Math.min(1, (t - f.t0) / f.dur));
+		const e = u * u * (3 - 2 * u);
+		const lift = Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.9;
+		return {
+			x: f.x0 + (x - f.x0) * e,
+			y: f.y0 + (y - f.y0) * e - lift,
+			s: SYMBOL_SIZE * board.scale * (0.62 - 0.32 * e),
+			a: u <= 0 ? 0 : u >= 1 ? 0 : 1,
+			r: u * Math.PI * 1.6,
+		};
+	};
+</script>
+
+<MainContainer>
+	<Container {x} y={y - drop * TH * 3} rotation={swing} visible={shown} {alpha}>
+		<Sprite key="ui5_ticket" anchor={0.5} width={TW} height={TH} />
+		<Text
+			anchor={0.5}
+			y={-TH * 0.17}
+			text={t_('ENCORE')}
+			style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.22, fill: 0xd8d2c4, letterSpacing: 3 }}
+		/>
+		<Container y={TH * 0.13} scale={punch}>
+			<Text
+				anchor={0.5}
+				text={`×${shownValue}`}
+				style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.44, fill: 0xffffff, letterSpacing: 2 }}
+			/>
+		</Container>
+	</Container>
+	{#each flies as f (f.id)}
+		{@const p = flyPos(f)}
+		<Sprite key="sym_W_body" anchor={0.5} x={p.x} y={p.y} width={p.s} height={p.s} rotation={p.r} alpha={p.a} />
+	{/each}
+</MainContainer>
