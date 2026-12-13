@@ -61,7 +61,8 @@ export const PORTRAIT_BASE = {
 	// pass H2 (judge round 4: "big empty stage gap, Pip ~30 % of the height"):
 	// the frame rides 70 art px higher (still under the hanging marquee sign),
 	// the floor it frees goes to Pip
-	frameBox: { x0: 73, y0: 330, x1: 695, y1: 970 },
+	// round 1 (judge C: the board took ~28 % of a phone's height): wider and taller
+	frameBox: { x0: 34, y0: 322, x1: 734, y1: 1040 },
 };
 
 type Canvas = { width: number; height: number };

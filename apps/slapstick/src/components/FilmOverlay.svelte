@@ -101,8 +101,8 @@
 					s.alpha = 0.12 + Math.random() * 0.1;
 					s.x += (Math.random() - 0.5) * 2;
 					if (life[i] <= 0) s.visible = false;
-				} else if (Math.random() < 0.012) {
-					life[i] = 0.08 + Math.random() * 0.35;
+				} else if (Math.random() < 0.006) {
+					life[i] = 0.05 + Math.random() * 0.12; // round 1 (judge A: lines read as render seams): brief flickers only
 					s.visible = true;
 					s.x = Math.random() * W;
 					s.y = Math.random() < 0.5 ? 0 : Math.random() * H * 0.4;

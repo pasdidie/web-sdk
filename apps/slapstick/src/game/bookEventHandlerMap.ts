@@ -136,6 +136,18 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			paddingBoard: config.paddingReels[bookEvent.gameType],
 		});
 		eventEmitter.broadcast({ type: 'soundScatterCounterClear' });
+		// round 1 (judge B: a multiplier Wild landing in free spins got no
+		// moment, the next spin started at once): Pip points at it, a knock and
+		// a 450 ms beat so the x2 / x3 / x5 plaque reads
+		if (bookEvent.gameType === 'freegame' && !stateBet.isTurbo) {
+			const hasMult = stateGame.board.some((r) => r.reelState.symbols.some((sym) => ((sym.rawSymbol as any)?.multiplier ?? 0) > 1));
+			if (hasMult) {
+				eventEmitter.broadcast({ type: 'pipMood', mood: 'point' });
+				eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_multiplier_landing' });
+				shakeCamera(4, 260);
+				await new Promise((r) => setTimeout(r, 450));
+			}
+		}
 		// Pip shrugs on roughly one losing base spin in six -- never on every loss.
 		const finalWin = _.findLast(bookEvents, (event) => event.type === 'finalWin') as
 			| BookEventOfType<'finalWin'>
@@ -234,8 +246,14 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			}
 			await animateSymbols({ positions: win.positions });
 		} else if (bigNext) {
-			// lines one by one (even in turbo, quickly), then straight to the card
-			await sequence(wins, async (win) => showLine(win, stateBet.isTurbo ? 250 : 450));
+			// round 1 (judge B: 2.5 s of line cycling before the card): every
+			// winning line at once for 0.8 s, then straight to the big-win card
+			const allCells = _.uniqBy(wins.flatMap((w) => w.positions), (p) => `${p.reel}-${p.row}`);
+			stateGame.winAllLines = wins.map((w) => w.positions);
+			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_small' });
+			playCells(allCells);
+			await wait(stateBet.isTurbo ? 400 : 800);
+			stateGame.winAllLines = [];
 			await Promise.all([...pending.values()]);
 		} else {
 			if (!stateBet.isTurbo) {
@@ -286,7 +304,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const premiere = stateGame.premiere;
 		await eventEmitter.broadcastAsync({
 			type: 'transition',
-			countdown: true,
+			countdown: false,
 			title: premiere ? 'PREMIERE' : `${bookEvent.totalFs} FREE SPINS`,
 			sub: premiere ? `${bookEvent.totalFs} FREE SPINS · EVERY WILD STICKS` : 'WILD MULTIPLIERS ×2 ×3 ×5',
 			onClosed: () => {

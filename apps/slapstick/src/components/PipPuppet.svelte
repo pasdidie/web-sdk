@@ -355,6 +355,7 @@
 		// business (the bow is a winSmall) used to reset the sleep clock
 		if (next !== 'idle' && next !== 'asleep' && !selfAct) lastActivity = time;
 		if (next !== 'winBig') bigTier = 0;
+		if (next === 'idle' && mood !== 'idle') nextIdleAct = Math.min(nextIdleAct, time + 1.6);
 		if (next === 'anticipation' && mood !== 'anticipation') antT = 0;
 		mood = next;
 		setHead(pose.head);
@@ -421,7 +422,15 @@
 					drive(CELEBRATIONS[v]);
 				}
 			}
+			const climbed = mood === 'winBig' && tier > bigTier && e?.alias !== 'max';
 			if (mood !== 'winBig') setMood('winBig');
+			// round 1 (judge B: "each tier needs a new pose"): every step up the
+			// ladder changes the celebration, with a hat throw and a big hop
+			if (climbed) {
+				drive(CELEBRATIONS[(tier + celebrateIx) % CELEBRATIONS.length]);
+				hatLift.set(tall ? 40 : 150).then(() => hatLift.set(0)).catch(() => {});
+				hop(tall ? 40 : 75);
+			}
 			bigTier = Math.max(bigTier, tier);
 			if (e?.alias === 'max') {
 				drive(MAX_POSE);
@@ -545,7 +554,9 @@
 	let lastPoke = 0;
 	let lastInteraction = 0;
 	let pokeIndex = 0;
-	let nextIdleAct = 4;
+	let nextIdleAct = 1.6;
+	let nextBlink = 2.5;
+	let blinkUntil = -1;
 	let gagTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const quick = (pose: Partial<Pose>, holdMs: number) => {
@@ -657,6 +668,19 @@
 			() => quick({ head: 'worried', lean: -0.08, armCrank: 2.8, elbowCrank: 0.25, armUmbrella: -2.7, elbowUmbrella: 0.15, hatTilt: 0.2 }, 1800),
 			// "psst, you": leans right out toward the player with a sly look
 			() => quick({ head: 'sly', lean: 0.24, armCrank: 0.7, elbowCrank: -1.9, armUmbrella: -0.3, elbowUmbrella: 0.35, hatTilt: 0.35 }, 1800),
+			// round 1: "a few turns of the crank": steps to the camera, cranks, steps back
+			() => {
+				if (mood !== 'idle' || !(props.showCamera ?? true)) return;
+				setMood('crank');
+				setTimeout(() => mood === 'crank' && setMood('idle'), 1500);
+			},
+			// round 1: a wink to the player, hat tipped 30 degrees over one eye
+			() => {
+				if (!quick({ head: 'sly', lean: 0.16, armCrank: 0.5, elbowCrank: -2.2, hatTilt: 0.55, armUmbrella: -0.2, elbowUmbrella: 0.2 }, 1300)) return;
+				hop(14, 120);
+			},
+			// round 1: checks his pocket watch, worried glance at the board
+			() => quick({ head: 'worried', lean: -0.12, armCrank: 0.15, elbowCrank: -2.75, armUmbrella: 0.35, elbowUmbrella: -2.0, hatTilt: -0.28 }, 1500),
 			// "watch this": flips his hat high off his head and catches it
 			() => {
 				if (!quick({ head: 'ecstatic', lean: -0.05, armCrank: 2.2, elbowCrank: 0.6, armUmbrella: -0.5, elbowUmbrella: 0.4 }, 1600)) return;
@@ -811,8 +835,24 @@
 			if (headFade < 1) headFade = Math.min(1, headFade + dt / 0.16);
 			look = approach(look, mood === 'idle' || mood === 'crank' ? lookTarget : 0, 4, dt);
 			if (!still && mood === 'idle' && time > nextIdleAct) {
-				if (time - lastInteraction > 3) idleAct();
-				nextIdleAct = time + 7 + Math.random() * 3;
+				// round 1 (judge B: "idle is a still picture"): a readable bit of
+				// business every 2.5-4 s, the first one within ~1.6 s of settling
+				if (time - lastInteraction > 1.5) idleAct();
+				nextIdleAct = time + 2.5 + Math.random() * 1.5;
+			}
+			// blink every 2.5-5 s while calm (the closed-eye head, 130 ms)
+			if (!still && mood === 'idle' && head === 'neutral' && time > nextBlink) {
+				setHead('asleep');
+				headFade = 1;
+				blinkUntil = time + 0.13;
+				nextBlink = time + 2.5 + Math.random() * 2.5;
+			}
+			if (blinkUntil > 0 && time > blinkUntil) {
+				blinkUntil = -1;
+				if (head === 'asleep' && mood !== 'asleep') {
+					setHead(mood === 'idle' ? idlePose().head : POSES[mood].head);
+					headFade = 1;
+				}
 			}
 			if (tipT >= 0) tipT = tipT + dt > TIP_TOTAL ? -1 : tipT + dt;
 			if (headFade >= 1 && prevHead) prevHead = null;
@@ -923,7 +963,7 @@
 	const squash = $derived(squashRaw * 0.35);
 	const crouch = $derived(Math.max(0, squashRaw) * 240 + Math.abs(weight.current) * 3 + Math.max(0, -squashRaw) * 0);
 	const bodyY = $derived(bob + crouch);
-	const sway = $derived(Math.sin(time * 4.5) * 0.06 * wBig + (Math.sin(time * 0.7) * 0.045 + Math.sin(time * 0.31) * 0.02) * (1 - wBig));
+	const sway = $derived(Math.sin(time * 4.5) * 0.06 * wBig + (Math.sin(time * 0.7) * 0.068 + Math.sin(time * 0.31) * 0.027) * (1 - wBig));
 	// legs splay outwards in the air and close on landing (positive = the
 	// left leg's foot moves out to screen-left, the right one mirrors it;
 	// the old signed sine crossed the legs into an X every other hop)
@@ -945,7 +985,9 @@
 	const hatSpin = $derived(bigTier >= 4 ? Math.max(0, Math.sin(time * hopRate - 0.9)) * 0.5 * wBig * Math.sign(Math.sin(time * hopRate * 0.5)) : 0);
 	const HAT_BASE_Y = HAT.at[1] - NECK.y;
 	const hatY = $derived(HAT_BASE_Y - (hatLift.current + TIP_LIFT * tipLift + hatHop) * (1 - guard.current * 0.9));
-	const hatRot = $derived(hatTilt.current - 0.35 * tipLift + hatSpin);
+	// round 1 (judge B: overlapping action): the hat trails the body sway by ~150 ms
+	const hatLag = $derived(still ? 0 : (Math.sin((time - 0.15) * 0.7) - Math.sin(time * 0.7)) * 0.068 * 2.2 * (1 - wBig));
+	const hatRot = $derived(hatTilt.current - 0.35 * tipLift + hatSpin + hatLag);
 
 	type Vec = { x: number; y: number };
 	type ArmAngles = { a1: number; a2: number };

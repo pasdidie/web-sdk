@@ -54,13 +54,14 @@
 		if (t < 0.45) return close;
 		return close * (1 - easeOutCubic(clamp((t - 0.45) / 0.35)));
 	});
-	const slamSquash = $derived(pp.t > 0.11 && pp.t < 0.3 ? Math.sin(((pp.t - 0.11) / 0.19) * Math.PI) * 0.035 : 0);
+	const slamSquash = $derived(pp.t > 0.11 && pp.t < 0.3 ? Math.sin(((pp.t - 0.11) / 0.19) * Math.PI) * 0.06 : 0);
 
 	// ticket flip: scale.x = cos(2 pi u), darker back side
-	const flip = $derived(name === 'L3' ? Math.cos(Math.PI * 2 * easeOutCubic(u)) : 1);
+	// round 1 (judge B: flip collapsed to a sliver): a turn that never drops below 35% width
+	const flip = $derived(name === 'L3' ? 0.35 + 0.65 * Math.abs(Math.cos(Math.PI * 2 * easeOutCubic(u))) : 1);
 
 	// megaphone recoil + rings
-	const recoil = $derived(name === 'H3' ? Math.sin(Math.min(1, pp.t / 0.5) * Math.PI) * 14 * k * pp.exit : 0);
+	const recoil = $derived(name === 'H3' ? Math.sin(Math.min(1, pp.t / 0.5) * Math.PI) * 22 * k * pp.exit : 0);
 	const drawRings = (g: import('pixi.js').Graphics) => {
 		if (name !== 'H3') return;
 		const mouth = at([118, 196]);
@@ -75,12 +76,12 @@
 
 	// camera: glint sweep over the lens + judder
 	const glint = $derived(name === 'H1' ? Math.sin(clamp((pp.t - 0.08) / 0.5) * Math.PI) * pp.exit : 0);
-	const judder = $derived(name === 'H1' && pp.t < 0.6 ? Math.sin(pp.t * 70) * 2.2 * k * (1 - pp.t / 0.6) : 0);
+	const judder = $derived(name === 'H1' && pp.t < 0.6 ? Math.sin(pp.t * 70) * 4 * k * (1 - pp.t / 0.6) : 0);
 
 	// popcorn kernels: parabolic hops, staggered, landing back in place
 	const kernelState = (i: number) => {
 		const p = clamp((pp.t - i * 0.07) / 0.6);
-		const h = (60 + ((i * 37) % 40)) * k;
+		const h = (85 + ((i * 37) % 50)) * k;
 		return { y: -h * 4 * p * (1 - p), x: (i % 2 ? 1 : -1) * 6 * k * Math.sin(p * Math.PI), rot: (i % 2 ? 1 : -1) * p * Math.PI * 1.5 };
 	};
 </script>
@@ -106,7 +107,7 @@
 		</Container>
 	{:else}
 		<Container x={recoil} scale={{ x: flip, y: 1 }}>
-			<Sprite key={pp.assetKey} anchor={0.5} width={pp.width} height={pp.height} tint={flip < 0 ? 0x8f8a80 : 0xffffff} />
+			<Sprite key={pp.assetKey} anchor={0.5} width={pp.width} height={pp.height} tint={name === 'L3' && flip < 0.6 ? 0xb8b3a8 : 0xffffff} />
 		</Container>
 		{#if P?.kernels}
 			{#each P.kernels as kn, i (kn.key)}

@@ -23,6 +23,8 @@
 	import StickyWilds from './StickyWilds.svelte';
 	import HoldAndWin from './HoldAndWin.svelte';
 	import WinLineOverlay from './WinLineOverlay.svelte';
+	import { Container } from 'pixi-svelte';
+	import { curtainState } from './TransitionCurtain.svelte';
 
 	const context = getContext();
 
@@ -101,6 +103,8 @@
 </script>
 
 {#if show}
+	<!-- round 1: hidden while the curtain is fully closed (ribbons peeked under its hem) -->
+	<Container visible={!curtainState.closed}>
 	<BoardContext animate={false}>
 		<BoardContainer>
 			<BoardMask />
@@ -117,4 +121,5 @@
 			<HoldAndWin />
 		</BoardContainer>
 	</BoardContext>
+	</Container>
 {/if}

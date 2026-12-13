@@ -7,7 +7,7 @@
 	};
 	// true while the main curtain is travelling or shut: stage furniture that
 	// stands in front of it (the max-win plaque) steps away meanwhile
-	export const curtainState = $state({ active: false });
+	export const curtainState = $state({ active: false, closed: false });
 </script>
 
 <script lang="ts">
@@ -280,7 +280,7 @@
 		// premiere flashbulbs: the whole card blanches for a frame or two
 		flashLayer.alpha = flash;
 		// silver reels: the card turns on its axle (edge-on squash) as it lands
-		cardInner.scale.x = reelSpin > 0 ? Math.max(0.05, Math.abs(Math.cos(reelSpin * Math.PI * 2))) : 1;
+		cardInner.scale.x = reelSpin > 0 ? Math.max(0.35, Math.abs(Math.cos(reelSpin * Math.PI * 2))) : 1;
 	};
 
 	const sfx = (name: string) => context.eventEmitter.broadcast({ type: 'soundOnce', name } as any);
@@ -364,14 +364,20 @@
 		// ~2.8 s (3.8 s with the leader), Pip hauls the rope, a touch per feature
 		const isPremiere = /PREMIERE/i.test(title);
 		const isReels = /SILVER/i.test(title);
+		// round 1 (judge C: 11 s to the first spin): the opening call (title
+		// screen -> stage) is a short one, ~1.3 s
+		const brisk = title === 'SLAPSTICK';
 		// 1. close: Pip hauls the rope, the halves travel to the centre, the hem swings in after
 		context.eventEmitter.broadcast({ type: 'pipRope' } as any);
 		sfx('sfx_slide_down');
 		curtainState.active = true;
 		hemFrozen = measureHem();
-		moveRod(1, still ? 1 : 700);
-		await wait(still ? 0 : 720);
+		moveRod(1, still ? 1 : brisk ? 420 : 700);
+		await wait(still ? 0 : brisk ? 440 : 720);
 		context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
+		// round 1 (judge A: the WILD / SCATTER ribbons showed under the hem): the
+		// board is hidden while the cloth is fully closed
+		curtainState.closed = true;
 		// 2. the scene changes behind the closed cloth
 		await call.onClosed?.();
 		// 3. the card drops in and swings to rest
@@ -399,15 +405,16 @@
 				// the photographers at the premiere: three flashbulb pops
 				for (const at of [0, 260, 420]) setTimeout(() => (flash = 0.85), at);
 			}
-			await wait(still ? 900 : 1000);
+			await wait(still ? 900 : brisk ? 300 : 1000);
 		}
 		// 4. the card is hauled up, the curtain opens on the new scene
 		cardTarget = -2.2;
 		context.eventEmitter.broadcast({ type: 'pipRope' } as any);
-		await wait(200);
+		await wait(brisk ? 60 : 200);
 		sfx('sfx_slide_up');
-		moveRod(0, still ? 1 : 850);
-		await wait(still ? 0 : 880);
+		curtainState.closed = false;
+		moveRod(0, still ? 1 : brisk ? 560 : 850);
+		await wait(still ? 0 : brisk ? 580 : 880);
 		// judge round 14 (390x844 Silver Reels: RESPINS / TOTAL and the first
 		// lock ran while the soft hem rows still covered the outer columns):
 		// the call only ends once every row of the cloth is really open
@@ -417,6 +424,7 @@
 		}
 		cardAlpha = 0;
 		curtainState.active = false;
+		curtainState.closed = false;
 		hemFrozen = -1;
 		props.onfinish();
 	};

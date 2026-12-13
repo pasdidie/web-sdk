@@ -35,6 +35,7 @@
 	const reduced = prefersReducedMotion();
 
 	let now = $state(performance.now());
+	const spinT = $derived(now / 1000);
 	onMount(() => {
 		let frame = requestAnimationFrame(function tick(t) {
 			now = t;
@@ -144,14 +145,16 @@
 
 {#each summaryCells as [k, c] (k)}
 	<Container x={c.x} y={c.y}>
-		<MarqueeBulbs set="win" item="winframe" width={FRAME} mode="gala" seed={c.x * 0.003 + c.y * 0.007} />
+		<Sprite key="sym_S_aura" anchor={0.5} width={FRAME * 1.05} height={FRAME * 1.05} blendMode="add" alpha={0.55} rotation={spinT * 0.4 + c.x * 0.01} />
 	</Container>
 {/each}
 {#if line}
 	{#each line.nodes as n, i (`${key}-${i}`)}
 		{@const age = ignite[i] ?? -1}
 		<Container x={n.x} y={n.y} scale={framePop(age)} alpha={frameAlpha(age)} visible={age >= 0}>
-			<MarqueeBulbs set="win" item="winframe" width={FRAME} mode={age < 380 ? 'press' : 'spin'} seed={i * 0.21} />
+			<!-- round 1 (judge A: dotted cell rectangles read as code-drawn): the
+			     painted engraved burst ring behind each winning cell -->
+			<Sprite key="sym_S_aura" anchor={0.5} width={FRAME * 1.05} height={FRAME * 1.05} blendMode="add" alpha={age < 380 ? 0.8 : 0.55} rotation={spinT * 0.4 + i * 0.7} />
 		</Container>
 	{/each}
 {/if}
@@ -162,18 +165,6 @@
      each new line covered the plaque (judge round 4: "$0.5" half hidden) -->
 {#key key}
 {#if line && data}
-	<!-- judge round 2: the badge sat at the line's left end beside Pip's head and its
-	     Limelight "2" read as a "z": now on the right edge of the board, plain
-	     lining figures -->
-	<Container x={end.x + REEL_PITCH * 0.6} y={end.y} scale={badgePop}>
-		<MarqueeBulbs item="blank" width={BADGE_R * 2.9} mode="spin" seed={0.4} />
-		<Text
-			anchor={0.5}
-			y={1}
-			text={String(data.lineIndex)}
-			style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: '700', fontSize: SYMBOL_SIZE * 0.24, fill: 0xffffff, stroke: { color: 0x111111, width: 3 } }}
-		/>
-	</Container>
 	<!-- judge round 15: before a big win (data.quiet) the line shows no amount,
 	     the big-win card counts the whole win; only the Wild multiplier chip stays -->
 	<Container x={plaqueX} y={plaqueY} scale={plaquePop} visible={plaquePop > 0.01 && (!data.quiet || !!mult)}>

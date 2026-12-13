@@ -80,7 +80,8 @@
 	     it, in white: ~14 px captions and ~17 px values at 390 (Readout.svelte) -->
 	<!-- judge round 8 (390 px: the bet "+" was cut by the right edge): the row is
 	     drawn in by ~50 units, the "+" ends ~60 units inside the edge -->
-	<Container x={X(140)} y={yB + 48 * props.K} scale={1.1 * props.K}>
+	<!-- round 1 (judge C: BUY BONUS clipped at the left edge) -->
+	<Container x={X(165)} y={yB + 48 * props.K} scale={1.0 * props.K}>
 		<BuyBonusSign anchor={0.5} />
 	</Container>
 	<Readout kind="balance" x={X(438)} y={yB + 48 * props.K} width={300 * props.K} labelSize={40 * props.K} valueSize={52 * props.K} />

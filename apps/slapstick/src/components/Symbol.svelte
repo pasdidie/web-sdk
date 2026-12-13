@@ -87,12 +87,14 @@
 	<!-- pass G2 (judge round 3: the x2/x3/x5 plaques read ~10 px at 920x520):
 	     plaque and figure 1.4x, dark outline; a plain "x" (Limelight's small
 	     multiplication sign read as a dash) -->
-	<NumberPopSprite x={props.x} y={(props.y ?? 0) + SYMBOL_SIZE * 0.3}>
-		<Sprite anchor={0.5} key="badge_mult" width={SYMBOL_SIZE * 1.26} height={SYMBOL_SIZE * 1.26} />
+	<!-- round 1 (judge A: the plaque hid half of the hat): a smaller tag hung
+	     under the hat band, ~35 % of the cell -->
+	<NumberPopSprite x={props.x} y={(props.y ?? 0) + SYMBOL_SIZE * 0.36}>
+		<Sprite anchor={0.5} key="badge_mult" width={SYMBOL_SIZE * 0.92} height={SYMBOL_SIZE * 0.92} />
 		<Text
 			anchor={0.5}
 			text={`x${props.rawSymbol.multiplier}`}
-			style={{ fontFamily: 'Limelight', fontSize: SYMBOL_SIZE * 0.3, fill: 0xffffff, stroke: { color: 0x0b0a08, width: 4 } }}
+			style={{ fontFamily: 'Limelight', fontSize: SYMBOL_SIZE * 0.24, fill: 0xffffff, stroke: { color: 0x0b0a08, width: 4 } }}
 		/>
 	</NumberPopSprite>
 {/if}

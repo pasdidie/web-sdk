@@ -99,9 +99,12 @@
 	const haloScale = $derived(1.25 + winWave * 0.3);
 
 	// Hat: idle sway; win = hop with a tip of the brim.
-	const hatY = $derived(props.motion === 'hat' && winning ? -Math.abs(Math.sin((t * 1000 * Math.PI) / WIN_CYCLE_MS)) * height * 0.14 : 0);
+	// round 1 (judge B: the brim spin squashed the hat to a sliver): a big hop
+	// (22% of the cell) with a brim tilt, squash on the landing; the hat stays whole
+	const hatHop = $derived(props.motion === 'hat' && winning ? Math.min(1, ((t * 1000) % WIN_CYCLE_MS) / (WIN_CYCLE_MS * 0.7)) : 1);
+	const hatY = $derived(props.motion === 'hat' && winning && hatHop < 1 ? -Math.sin(Math.PI * hatHop) * height * 0.22 : 0);
 	const hatRotation = $derived(
-		props.motion !== 'hat' ? 0 : winning ? Math.sin((t * 1000 * Math.PI * 2) / WIN_CYCLE_MS) * 0.14 : Math.sin(t * 1.6) * 0.035,
+		props.motion !== 'hat' ? 0 : winning ? Math.sin((t * 1000 * Math.PI * 2) / WIN_CYCLE_MS) * 0.21 : Math.sin(t * 1.6) * 0.035,
 	);
 	// Projector: rattles while it runs (win).
 	const rattle = $derived(props.motion === 'projector' && winning ? Math.sin(t * 46) * 0.035 : 0);
@@ -109,7 +112,10 @@
 	const bodyScale = $derived(landScale.current * (1 + winWave * (winCfg.scaleTo - 1)));
 	// Wild: the top hat spins once on its brim mid-hop (y-axis turn, cos scale)
 	const winU = $derived(winning ? Math.min(1, (t * 1000) / WIN_CYCLE_MS) : 0);
-	const brimSpin = $derived(props.motion === 'hat' && winning ? Math.cos(Math.PI * 2 * (1 - (1 - winU) ** 3)) : 1);
+	const brimSpin = 1;
+	// landing squash right after the hop (phase 0.7..0.9 of the cycle)
+	const landPh = $derived(props.motion === 'hat' && winning ? ((t * 1000) % WIN_CYCLE_MS) / WIN_CYCLE_MS : 0);
+	const hatSquash = $derived(landPh > 0.7 && landPh < 0.9 ? Math.sin(((landPh - 0.7) / 0.2) * Math.PI) * 0.12 : 0);
 	// Scatter: the projector's spoked reels turn (SymbolParts)
 	const projectorParts = $derived(props.bodyKey === 'sym_S_body');
 </script>
@@ -135,7 +141,7 @@
 			blendMode="add"
 		/>
 	{/if}
-	<Container y={hatY + rattleY} rotation={hatRotation + rattle} scale={{ x: bodyScale * brimSpin, y: bodyScale }}>
+	<Container y={hatY + rattleY} rotation={hatRotation + rattle} scale={{ x: bodyScale * brimSpin * (1 + hatSquash), y: bodyScale * (1 - hatSquash * 0.85) }}>
 		{#if projectorParts}
 			<SymbolParts assetKey={props.bodyKey} {width} {height} t={winning ? t : 0} exit={1} />
 		{:else}

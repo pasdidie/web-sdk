@@ -91,12 +91,13 @@
 		prevTier = tr;
 	});
 	const ft = $derived(tierAt < 0 ? 10 : t - tierAt);
-	const turn = $derived(ft >= 0.3 ? 1 : 0.12 + 0.88 * Math.abs(Math.cos((ft / 0.3) * Math.PI)));
+	// round 1 (judge B: the card squashed to a strip on each tier): no turn, a scale kick
+	const turn = 1;
 	const kick = $derived(ft > 3 ? 0 : 0.05 * Math.exp(-ft * 4.5) * Math.sin(ft * 9));
 	const jolt = $derived(ft > 1 ? 0 : 0.07 * Math.exp(-ft * 9) * Math.sin(ft * 28));
 	const grow = new Tween(1, { duration: 420, easing: backOut });
 	$effect(() => {
-		grow.set(1 + Math.max(0, props.tier ?? 0) * 0.055);
+		grow.set(1 + Math.max(0, props.tier ?? 0) * 0.06);
 	});
 	// pass E (judge: "the same black card for the 5 tiers"): each tier DRESSES
 	// the card with another painted piece of the theatre, so every tier is its
@@ -108,7 +109,7 @@
 	//   4 THE GRAND FINALE! + everything swings harder, an extra punch
 	// plus a zoom punch on every tier change (ft: time since the change).
 	const tierNow = $derived(Math.max(0, props.tier ?? 0));
-	const punch = $derived(ft > 0.6 ? 0 : 0.16 * Math.exp(-ft * 7) * Math.cos(ft * 16));
+	const punch = $derived(ft > 0.6 ? 0 : 0.2 * Math.exp(-ft * 7) * Math.cos(ft * 16));
 	// card outline inside its 1376x768 art (x 140..1236, y 64..706)
 	const cardW = $derived(bannerWidth * (1096 / 1376));
 	const cardH = $derived(bannerHeight * (642 / 768));
@@ -189,14 +190,6 @@
 <Container visible={!!props.finale}>
 	<!-- judge round 11: not in the bonus wide shot (the closed cloth left a black
 	     gap under the card and hid the house); the house stays, dimmed, behind it -->
-	<Container visible={!props.wide}>
-	<Container x={-cardW / 2 - bigCurtW * 0.42} y={-curtDrop * bigCurtH * 1.2} rotation={curtBreath}>
-		<Sprite anchor={{ x: 0.5, y: 0.5 }} key="curtain_main_L" width={bigCurtW} height={bigCurtH} />
-	</Container>
-	<Container x={cardW / 2 + bigCurtW * 0.42} y={-curtDrop * bigCurtH * 1.2} rotation={-curtBreath}>
-		<Sprite anchor={{ x: 0.5, y: 0.5 }} key="curtain_main_R" width={bigCurtW} height={bigCurtH} />
-	</Container>
-	</Container>
 	<!-- the spotlight on the cloth, under the card -->
 	<BaseSprite
 		texture={halo}
@@ -208,17 +201,6 @@
 	/>
 </Container>
 <Container scale={(1 + punch) * finaleScale}>
-	<!-- 2: the main curtain halves frame the card like a small proscenium.
-	     Always mounted (pixi-svelte appends {#if} mounts ON TOP of siblings:
-	     mounted late they covered the card), hidden until the tier comes. -->
-	{@const ch = cardH * 1.5}
-	{@const cw = ch * (764 / 855) * 0.62}
-	<Container x={-cardW / 2 - cw * 0.3 - (1 - curtIn) * cw * 1.4} y={ch * 0.02} rotation={curtSway} alpha={curtIn} visible={curtIn > 0.01 && !props.finale && !props.wide}>
-		<Sprite anchor={{ x: 0.5, y: 0.5 }} key="curtain_main_L" width={cw} height={ch} />
-	</Container>
-	<Container x={cardW / 2 + cw * 0.3 + (1 - curtIn) * cw * 1.4} y={ch * 0.02} rotation={-curtSway} alpha={curtIn} visible={curtIn > 0.01 && !props.finale && !props.wide}>
-		<Sprite anchor={{ x: 0.5, y: 0.5 }} key="curtain_main_R" width={cw} height={ch} />
-	</Container>
 	<Container y={pivotY + dropY} rotation={swing + kick + finale}>
 		<Container y={-pivotY} scale={{ x: (taut + jolt) * grow.current * turn, y: (taut + jolt) * grow.current }}>
 			<Sprite anchor={0.5} key="banner_frame" width={bannerWidth} height={bannerHeight} />
@@ -243,10 +225,5 @@
 		visible={since(3) >= 0 && !finaleOn}
 	>
 		<Sprite anchor={0.5} key="marquee_sign" width={signW} height={signH} />
-	</Container>
-	<!-- pass I: the finale's gala proscenium, lowered over the swinging card (always mounted) -->
-	<Container y={frontY - frontDrop * cardH * 2.2} visible={finaleOn}>
-		<Sprite anchor={0.5} key="bg_free_front" width={frontW} height={frontW * (768 / 1376)} />
-		<Sprite anchor={0.5} key="bg_free_front" width={frontW} height={frontW * (768 / 1376)} blendMode="add" alpha={frontGlow} />
 	</Container>
 </Container>

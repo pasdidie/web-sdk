@@ -47,7 +47,7 @@
 	import { stateI18nDerived, stateBet } from 'state-shared';
 	import { FadeContainer, ResponsiveText } from 'components-pixi';
 	import { Tween } from 'svelte/motion';
-	import { cubicOut } from 'svelte/easing';
+	import { cubicOut, backOut } from 'svelte/easing';
 	import { silverText } from '../game/textStyles';
 	import { bookEventAmountToCurrencyString } from 'utils-shared/amount';
 	import { BOOK_AMOUNT_MULTIPLIER } from 'constants-shared/bet';
@@ -91,7 +91,7 @@
 	const titleOf = (i: number) => TIER_TITLES[TIERS[i].alias];
 	// whole count-up per final tier (s)
 	const TOTAL_S: Record<string, number> = { big: 3, superwin: 4.5, mega: 5.5, epic: 6.5, max: 8 };
-	const HOLD_MS = 1600; // final amount on screen before the card leaves on its own
+	const HOLD_MS = 800; // round 1 (judge B: 1.6 s still hold) // final amount on screen before the card leaves on its own
 	const REPEAT_COUNT_MS = 1100; // a repeated tier: short count, short hold
 	const REPEAT_HOLD_MS = 900;
 
@@ -116,7 +116,13 @@
 	const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 	const easeInOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
 
+	// round 1 (judge B): the number punches on every new tier
+	const amtPunch = new Tween(1, { duration: 250, easing: backOut });
 	const enterTier = (i: number) => {
+		if (i > tier && tier >= 0 && !prefersReducedMotion()) {
+			amtPunch.set(1.35, { duration: 0 });
+			amtPunch.set(1);
+		}
 		tier = i;
 		stateBigWin.tier = i;
 		const tr = TIERS[i];
@@ -167,8 +173,8 @@
 		// bar already showed
 		if (grandFinale || repeat) startIdx = finalIdx;
 		if (grandFinale && !prefersReducedMotion()) {
-			flash.set(0.92, { duration: 0 });
-			flash.set(0, { duration: 520 });
+			flash.set(1, { duration: 0 });
+			flash.set(0, { duration: 700, easing: cubicIn });
 		}
 		// the climb: start -> start of each further tier reached -> final amount
 		const marks = [fx, ...TIERS.slice(startIdx + 1, finalIdx + 1).map((tr) => Math.min(tr.from, x)), x];
@@ -279,7 +285,7 @@
 			// come back; nothing cross-fades with the stage
 			const token = ++exitToken;
 			if (winLevelData?.type !== 'big') smallGone = true;
-			if (winLevelData?.type === 'big' && !prefersReducedMotion()) await exit.set(1, { duration: 200, easing: cubicIn });
+			if (winLevelData?.type === 'big' && !prefersReducedMotion()) await exit.set(1, { duration: 300, easing: cubicIn });
 			if (token !== exitToken) return;
 			show = false;
 			tier = -1;
@@ -367,6 +373,15 @@
 	// the card's inner width in that block's units (title and amount stay inside)
 	const cardInnerW = $derived(nominalW * 0.62);
 	const tierData = $derived(tier >= 0 ? TIERS[tier] : undefined);
+	// the amount on the card as a multiple of the bet (book amounts are per 1x)
+	const betX = $derived(bigAmount / BOOK_AMOUNT_MULTIPLIER);
+	// round 1 (judges A/B: the caption ran under Pip and his tripod): it stays
+	// right of Pip's camera, in its own band under the card
+	const captionX = $derived.by(() => {
+		const p = stateBigWin.pipFeet;
+		if (portrait || !(p.height > 0) || !Number.isFinite(p.y)) return card.x;
+		return Math.max(card.x, p.x + p.height * 0.62 + 380);
+	});
 	if (import.meta.env.DEV) $effect(() => void ((globalThis as any).__card = { ...card, nominalW, canvasW: context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale, board: context.stateGameDerived.boardLayout(), pip: stateBigWin.pipFeet, zone: stateBigWin.zone, wide }));
 </script>
 
@@ -383,7 +398,14 @@
 				alpha={(finale ? 0.62 : (portrait ? 0.42 : 0.35) + Math.max(0, tier) * 0.04) * (1 - exit.current)}
 			/>
 		{:else}
-			<CanvasSizeRectangle backgroundColor={0x000000} backgroundAlpha={(finale ? 0.86 : 0.45 + Math.max(0, tier) * 0.07) * (1 - exit.current)} />
+			<!-- round 1 (judge A: a hard-edged dark slab behind the card): a soft
+			     full-screen vignette dim, darker with each tier -->
+			<BaseSprite
+				texture={getHouseDimTexture()}
+				width={context.stateLayoutDerived.canvasSizes().width}
+				height={context.stateLayoutDerived.canvasSizes().height}
+				alpha={Math.min(0.95, (finale ? 0.85 : 0.6 + Math.max(0, tier) * 0.06)) * (1 - exit.current)}
+			/>
 		{/if}
 		<!-- the cinema shower falls behind the card, never over the amount -->
 		<WinCoins emit={!bigDone} levelAlias={tierData?.alias ?? 'big'} />
@@ -413,14 +435,24 @@
 							</PopIn>
 						{/if}
 					{/key}
-					<ResponsiveText
-						anchor={0.5}
-						y={SYMBOL_SIZE * 0.2}
-						alpha={amountShown ? 1 : 0}
-						maxWidth={cardInnerW}
-						text={bookEventAmountToCurrencyString(Math.round(bigAmount))}
-						style={silverText(SYMBOL_SIZE * 1.05)}
-					/>
+					<Container y={SYMBOL_SIZE * 0.2} scale={amtPunch.current}>
+						<ResponsiveText
+							anchor={0.5}
+							alpha={amountShown ? 1 : 0}
+							maxWidth={cardInnerW}
+							text={bookEventAmountToCurrencyString(Math.round(bigAmount))}
+							style={silverText(SYMBOL_SIZE * 1.05)}
+						/>
+					</Container>
+					<!-- round 1 (judge C: the win lost its "x bet" context) -->
+					{#if tierData?.alias !== 'max' && betX >= 1}
+						<Text
+							anchor={0.5}
+							y={SYMBOL_SIZE * 0.86}
+							text={`${betX >= 100 ? Math.floor(betX).toLocaleString('en-US') : betX.toFixed(1).replace(/\.0$/, '')}× ${t('BET')}`}
+							style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.26, fill: 0xd8d2c4, letterSpacing: 3 }}
+						/>
+					{/if}
 					{#if tierData?.alias === 'max'}
 						<PopIn y={SYMBOL_SIZE * 0.95}>
 							<Text
@@ -438,10 +470,12 @@
 		{#if exit.current <= 0}
 			<!-- judge round 9: the caption waits for the card to land (the bar is still
 			     stepping aside during the first 0.4 s, it faded in over it) -->
-			<PressToContinue showText={landed && cardSettled} at={{ x: card.x, y: card.captionY }} onpress={() => (bigDone ? close() : skip())} />
+			<PressToContinue showText={landed && cardSettled} at={{ x: captionX, y: card.captionY }} onpress={() => (bigDone ? close() : skip())} />
 		{/if}
 		{#if flash.current > 0.01}
-			<CanvasSizeRectangle backgroundColor={0xfffaf0} backgroundAlpha={flash.current} />
+			<!-- round 1 (judge B: the finale opened on a white flash over a ghost of the
+			     bar): a blackout that opens on the card, like an iris -->
+			<CanvasSizeRectangle backgroundColor={finale ? 0x050505 : 0xfffaf0} backgroundAlpha={flash.current} />
 		{/if}
 	{:else if winLevelData && !smallGone}
 		<!-- judge round 15 (a frameless "$2.00" floating over the symbols): the

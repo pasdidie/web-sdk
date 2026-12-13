@@ -19,11 +19,30 @@
 	const height = $derived(props.width * (768 / 1376)); // intertitle_frame.png
 	const maxWin = `${config.betModes.base.max_win.toLocaleString('en-US')}×`;
 
+	// round 1 (judge C: "nothing on the base screen says what can be won"):
+	// the hanging billing card turns over every few seconds to the next line
+	const BILLS: [string, string, number][] = [
+		['WIN UP TO', maxWin, 0.19],
+		['3 PROJECTORS', '8 FREE SPINS', 0.12],
+		['FREE SPINS', 'WILDS ×2 ×3 ×5', 0.11],
+		['DOUBLE CHANCE', 'FREE SPINS ×2', 0.12],
+	];
+	const HOLD = 4.2;
 	let swing = $state(0);
+	let ix = $state(0);
+	let fade = $state(1);
 	onMount(() => {
 		if (prefersReducedMotion()) return;
+		const t0 = performance.now();
 		let frame = requestAnimationFrame(function tick(ts) {
-			swing = Math.sin(ts / 1300) * 0.025;
+			const el = Math.max(0, (ts - t0) / 1000);
+			const cycle = Math.floor(el / HOLD);
+			const ph = el - cycle * HOLD;
+			ix = cycle % BILLS.length;
+			// text out over the last 0.25 s, in over the first 0.25 s, a little
+			// kick on the wires at each change
+			fade = Math.min(1, ph / 0.25, (HOLD - ph) / 0.25);
+			swing = Math.sin(ts / 1300) * 0.025 + (ph < 0.8 ? 0.05 * Math.exp(-ph * 5) * Math.sin(ph * 14) : 0);
 			frame = requestAnimationFrame(tick);
 		});
 		return () => cancelAnimationFrame(frame);
@@ -33,7 +52,7 @@
 <Container x={props.x} y={props.y - height} rotation={swing}>
 	<Container y={height}>
 		<Sprite key="intertitle_frame" anchor={0.5} width={props.width} height={height} />
-		<Text anchor={0.5} y={-height * 0.17} text={t('WIN UP TO')} style={silverText(props.width * 0.085)} />
-		<Text anchor={0.5} y={height * 0.12} text={maxWin} style={silverText(props.width * 0.19)} />
+		<Text anchor={0.5} y={-height * 0.17} alpha={fade} text={t(BILLS[ix][0])} style={silverText(props.width * 0.085)} />
+		<Text anchor={0.5} y={height * 0.12} alpha={fade} text={BILLS[ix][0] === 'WIN UP TO' ? BILLS[ix][1] : t(BILLS[ix][1])} style={silverText(props.width * BILLS[ix][2])} />
 	</Container>
 </Container>

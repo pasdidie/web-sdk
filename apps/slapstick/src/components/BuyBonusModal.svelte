@@ -99,8 +99,11 @@
 	const fitToViewport = (node: HTMLElement) => {
 		const MARGIN = 12;
 		const update = () => {
-			const k = Math.min(1, (window.innerHeight - MARGIN) / node.offsetHeight, (window.innerWidth - MARGIN) / node.offsetWidth);
-			node.style.transform = k < 1 ? `scale(${k})` : '';
+			// round 1 (judge C: at 1080p the panels filled a third of the screen):
+			// on big screens they grow toward ~60 % of the width, still fitting the height
+			const up = Math.max(1, Math.min(1.6, (window.innerWidth * 0.6) / node.offsetWidth));
+			const k = Math.min(up, (window.innerHeight - MARGIN) / node.offsetHeight, (window.innerWidth - MARGIN) / node.offsetWidth);
+			node.style.transform = k !== 1 ? `scale(${k})` : '';
 		};
 		const observer = new ResizeObserver(update);
 		observer.observe(node);

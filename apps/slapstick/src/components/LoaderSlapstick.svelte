@@ -33,6 +33,9 @@
 				for (const n of [3, 2, 1]) {
 					count = n;
 					await waitForTimeout(STEP_MS);
+					// round 1 (judge C: 11 s to the first spin): the leader only
+					// runs while the assets are still loading
+					if (stateApp.loaded) break;
 				}
 			} else {
 				count = null;
@@ -40,7 +43,7 @@
 			}
 		} while (!stateApp.loaded && performance.now() - t0 < 30000); // cap: never hide an auth/RGS error modal forever
 		count = null;
-		await waitForTimeout(1400);
+		await waitForTimeout(700);
 		loading = false;
 		props.oncomplete?.();
 	});

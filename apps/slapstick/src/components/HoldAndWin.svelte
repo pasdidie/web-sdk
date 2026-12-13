@@ -49,7 +49,7 @@
 	const wait = (ms: number) => new Promise((r) => setTimeout(r, still ? 0 : ms * (stateBet.isTurbo ? 0.55 : 1)));
 	const sfx = (name: string) => context.eventEmitter.broadcast({ type: 'soundOnce', name } as any);
 
-	type Reel = HoldCoin & { key: string; slam: Tween<number>; flash: Tween<number>; pulse: number };
+	type Reel = HoldCoin & { key: string; slam: Tween<number>; flash: Tween<number>; drop: Tween<number>; pulse: number };
 	let active = $state(false);
 	let ended = $state(false);
 	const show = new Tween(0, { duration: 320, easing: cubicOut });
@@ -57,6 +57,15 @@
 	let respins = $state(3);
 	let bulbFlash = $state(0);
 	let flicker = $state(0); // 0..1 while the empty slots warm up
+	// round 1 (judge B: "the respin looks like a pause"): every empty slot runs
+	// its own blurred film strip and stops in turn (ms timestamps)
+	let spinUntil = $state<Record<string, number>>({});
+	let nowMs = $state(0);
+	// FULL HOUSE collect: the reel values fly to the TOTAL ticket
+	type Fly = { key: string; x0: number; y0: number; t0: number; text: string };
+	let flies = $state<Fly[]>([]);
+	const totalBump = new Tween(1, { duration: 200, easing: backOut });
+	const fhSlam = new Tween(1, { duration: 240, easing: cubicOut });
 	let total = $state(0); // bet multiples shown in the TOTAL readout
 	let banner = $state('');
 	// the FULL HOUSE card is the round's big moment: drawn larger than DOUBLED!
@@ -139,8 +148,11 @@
 			const reel: Reel = {
 				...c,
 				key: `${c.reel}-${c.row}`,
-				slam: new Tween(still ? 1 : 1.7, { duration: 360, easing: backOut }),
+				// round 1 (judge B: coins appeared between frames): each reel drops in
+				// from above its slot (backOut 280 ms) with a squash and a flash
+				slam: new Tween(still ? 1 : 1.18, { duration: 280, easing: backOut }),
 				flash: new Tween(still ? 0 : 1, { duration: 480 }),
+				drop: new Tween(still ? 0 : -0.6, { duration: 280, easing: backOut }),
 				pulse: 0,
 			};
 			reels.push(reel);
@@ -150,6 +162,7 @@
 			syncBar();
 			reel.slam.set(1);
 			reel.flash.set(0);
+			reel.drop.set(0);
 			if (reels.length === 9) fullBoard();
 			sfx(c.kind === 'double' ? 'sfx_multiplier_landing' : `sfx_scatter_stop_${Math.min(3, 1 + (k++ % 3))}`);
 			shakeCamera(c.kind === 'double' ? 7 : 3, 200);
@@ -170,7 +183,7 @@
 			// behind the cloth and revealed when it opens
 			await context.eventEmitter.broadcastAsync({
 				type: 'transition',
-				countdown: true,
+				countdown: false,
 				title: 'SILVER REELS',
 				sub: `${n} RESPINS · A NEW REEL RESETS THEM`,
 				onClosed: () => {
@@ -179,26 +192,33 @@
 				},
 			} as any);
 			context.eventEmitter.broadcast({ type: 'boardFrameGlowShow' } as any);
-			await onRevealed?.();
+			// round 1 (judge C: "a 62x buy opens on nothing" for ~3 s): the starting
+			// reels land while the camera is still pulling back to the house
+			const revealed = onRevealed?.();
 			context.eventEmitter.broadcast({ type: 'pipMood', mood: 'watch' } as any);
+			await wait(250);
 			await land(coins);
+			await revealed;
 			await wait(300);
 		},
 		holdRespin: async ({ newCoins, respinsLeft }) => {
 			// Pip leans in and watches every respin
 			context.eventEmitter.broadcast({ type: 'pipMood', mood: 'watch' } as any);
-			// the empty slots warm up like a projector lamp
+			// round 1: the empty slots spin (blurred film strip), then stop one by
+			// one, left to right and top to bottom, 120 ms apart; the last empty
+			// slot holds 400 ms longer when it could still complete the board
 			if (!still) {
+				const empty = slots.filter((sl) => !occupied.has(sl.key)).sort((a, b) => a.row - b.row || a.reel - b.reel);
 				const t0 = performance.now();
-				const dur = stateBet.isTurbo ? 260 : 520;
-				await new Promise<void>((resolve) => {
-					requestAnimationFrame(function tick(now) {
-						const u = (now - t0) / dur;
-						flicker = u >= 1 ? 0 : Math.abs(Math.sin(u * Math.PI * 5)) * (1 - u * 0.5);
-						if (u >= 1) resolve();
-						else requestAnimationFrame(tick);
-					});
-				});
+				const run = stateBet.isTurbo ? 260 : 620;
+				const step = stateBet.isTurbo ? 60 : 120;
+				const next: Record<string, number> = {};
+				empty.forEach((sl, i) => (next[sl.key] = t0 + run + i * step + (empty.length === 1 ? 400 : 0)));
+				spinUntil = next;
+				sfx('sfx_btn_spin');
+				const endAt = Math.max(t0, ...Object.values(next));
+				await new Promise((r) => setTimeout(r, endAt - t0));
+				spinUntil = {};
 			}
 			if (newCoins.length) {
 				context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
@@ -212,17 +232,44 @@
 		holdCollect: async ({ coinTotal, fullHouse, doubled, amount }) => {
 			context.eventEmitter.broadcast({ type: 'pipMood', mood: 'winMedium' } as any);
 			const ordered = [...reels].sort((a, b) => a.reel - b.reel || a.row - b.row);
-			for (const r of ordered) {
-				r.pulse = 1;
-				sfx('sfx_winlevel_small');
-				await wait(150);
-				r.pulse = 0;
+			// round 1 (judge B: no collect sequence): every value flies to the
+			// TOTAL ticket in turn (70 ms apart, 350 ms arcs), the ticket bumps
+			if (!still) {
+				const t0 = performance.now();
+				flies = ordered.map((r, i) => ({ key: r.key, x0: cellX(r.reel), y0: cellY(r.row), t0: t0 + i * 70 * (stateBet.isTurbo ? 0.55 : 1), text: money(r.value) }));
+				for (let i = 0; i < ordered.length; i++) {
+					const r = ordered[i];
+					r.pulse = 1;
+					setTimeout(() => {
+						r.pulse = 0;
+						totalBump.set(1.15, { duration: 0 });
+						totalBump.set(1);
+						sfx('sfx_winlevel_small');
+					}, 350 + i * 70 * (stateBet.isTurbo ? 0.55 : 1));
+				}
+				await wait(350 + ordered.length * 70 + 60);
+				flies = [];
 			}
+			await countTo(total, coinTotal / 100, 300);
 			total = coinTotal / 100;
 			if (fullHouse) {
+				// a 400 ms build (board shake, bulbs, Pip leans in), then the card
+				// slams in from 2.2x with a 60 ms hit-stop and a flash
+				context.eventEmitter.broadcast({ type: 'pipMood', mood: 'watch' } as any);
+				if (!still) {
+					bulbFlash = 1;
+					shakeCamera(8, 400);
+					await wait(400);
+				}
 				context.eventEmitter.broadcast({ type: 'pipMood', mood: 'winBig' } as any);
-				showCard('FULL HOUSE', `+${(fullHouse / 100).toLocaleString('en-US')}×`);
 				fullHouseCard = true;
+				if (!still) fhSlam.set(2.2, { duration: 0 });
+				showCard('FULL HOUSE', `+${(fullHouse / 100).toLocaleString('en-US')}×`);
+				if (!still) {
+					bannerPop.set(1, { duration: 0 });
+					await fhSlam.set(1);
+					await new Promise((r) => setTimeout(r, 60));
+				}
 				sfx('sfx_youwon_panel');
 				shakeCamera(18, 800);
 				await wait(360);
@@ -276,6 +323,7 @@
 	onMount(() => {
 		let frame = requestAnimationFrame(function tick(now) {
 			time = now / 1000;
+			nowMs = now;
 			if (bulbFlash > 0) bulbFlash = Math.max(0, bulbFlash - 0.03);
 			frame = requestAnimationFrame(tick);
 		});
@@ -312,6 +360,13 @@
 		{#each slots as sl (sl.key)}
 			{@const lit = occupied.has(sl.key) ? 0 : flicker}
 			<Sprite key="hold_slot" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row)} width={REEL_PITCH * 0.96} height={SYMBOL_SIZE * 0.98} tint={occupied.has(sl.key) ? 0x6f6c66 : 0xb9b5ac} />
+			{#if (spinUntil[sl.key] ?? 0) > nowMs}
+				<!-- a blurred strip running through the slot (pre-blurred reel art) -->
+				{@const ph = (nowMs / 70 + sl.reel * 0.37 + sl.row * 0.61) % 1}
+				<Sprite key="sym_L1_blur" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row) + (ph - 0.5) * SYMBOL_SIZE * 0.45} width={SYMBOL_SIZE * 0.78} height={SYMBOL_SIZE * 0.82} alpha={0.55} />
+			{:else if (spinUntil[sl.key] ?? 0) > 0 && nowMs - (spinUntil[sl.key] ?? 0) < 0}
+				<!-- -->
+			{/if}
 			{#if lit > 0}
 				<BaseSprite texture={halo} anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row)} width={SYMBOL_SIZE * 1.1} height={SYMBOL_SIZE * 1.1} alpha={0.35 * lit} blendMode="add" />
 			{/if}
@@ -322,7 +377,7 @@
 			{@const y = cellY(r.row)}
 			<!-- judge round 13: the reels step back under a FULL HOUSE / DOUBLED! card
 			     (their value strips peeked round its edges) -->
-			<Container {x} {y} scale={r.slam.current * (1 + r.pulse * 0.12)} alpha={(banner || ended) && !stateBigWin.cardUp ? (portrait ? 0.08 : 0.28) : 1}>
+			<Container {x} y={y + r.drop.current * SYMBOL_SIZE} scale={{ x: r.slam.current * (1 + r.pulse * 0.12), y: (2 - r.slam.current) * (1 + r.pulse * 0.12) }} alpha={(banner || ended) && !stateBigWin.cardUp ? (portrait ? 0.08 : 0.28) : 1}>
 				{#if r.kind === 'double'}
 					<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 1.5} alpha={0.55 + 0.25 * Math.sin(time * 5)} blendMode="add" />
 				{/if}
@@ -333,6 +388,8 @@
 					<Text anchor={0.5} y={-SYMBOL_SIZE * 0.05} text="×2" style={silverText(SYMBOL_SIZE * 0.42)} />
 				{/if}
 				<Text anchor={0.5} y={SYMBOL_SIZE * 0.3} text={money(r.value)} style={silverText(SYMBOL_SIZE * 0.3, { stroke: { color: 0x000000, width: 7 } })} />
+				<!-- round 1 (judge C): the value as a multiple of the bet too -->
+				<Text anchor={0.5} y={-SYMBOL_SIZE * 0.36} text={`${r.value}×`} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.17, fill: 0xd8d2c4, stroke: { color: 0x000000, width: 5 }, letterSpacing: 1 }} />
 			</Container>
 		{/each}
 
@@ -345,12 +402,21 @@
 			<Text anchor={0.5} y={TKH * 0.15} text={`${respins}`} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
 		</Container>
 		{#if total > 0 && !ended}
-			<Container x={boardCenterX} y={frameBottomY + TKH * 0.12} visible={!stateBigWin.cardUp}>
+			<Container x={boardCenterX} y={frameBottomY + TKH * 0.12} visible={!stateBigWin.cardUp} scale={totalBump.current}>
 				<Sprite key="ui5_ticket" anchor={0.5} width={TKW} height={TKH} />
 				<Text anchor={0.5} y={-TKH * 0.18} text="TOTAL" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
 				<Text anchor={0.5} y={TKH * 0.15} text={money(total)} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
 			</Container>
 		{/if}
+		{#each flies as f (f.key)}
+			{@const u = Math.max(0, Math.min(1, (nowMs - f.t0) / 350))}
+			{@const e = u * u * u}
+			{@const tx = boardCenterX}
+			{@const ty = frameBottomY + TKH * 0.12}
+			{#if u > 0 && u < 1}
+				<Text anchor={0.5} x={f.x0 + (tx - f.x0) * e} y={f.y0 + (ty - f.y0) * e - Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.6} scale={1 - 0.3 * u} text={f.text} style={silverText(SYMBOL_SIZE * 0.3, { stroke: { color: 0x000000, width: 7 } })} />
+			{/if}
+		{/each}
 		{#if banner && !stateBigWin.cardUp}
 			{@const CW = REEL_PITCH * (fullHouseCard ? 3.3 : 2.8)}
 			{@const FK = fullHouseCard ? 1.35 : 1}
@@ -365,7 +431,7 @@
 				alpha={cardFlash.current * 0.9}
 				blendMode="add"
 			/>
-			<Container x={boardCenterX} y={(top + bottom) / 2} scale={bannerPop.current}>
+			<Container x={boardCenterX} y={(top + bottom) / 2} scale={bannerPop.current * (fullHouseCard ? fhSlam.current : 1)}>
 				<Sprite key="banner_frame" anchor={0.5} width={CW} height={CH} />
 				<Text
 					anchor={0.5}
