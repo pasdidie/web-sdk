@@ -534,6 +534,18 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const amount = Math.max(0, Math.min(bookEvent.amount, capped(Infinity) - roundTotalBefore(bookEvents, (bookEvent as any).index)));
 		const isBig = winLevelData?.type === 'big';
 
+		// round 3 (motion judge: a card counted the lines, left, the collect played,
+		// then a second card opened straight on SENSATIONAL): when the projector
+		// collects on this spin, the lines' own setWin tells nothing; the combined
+		// setWin after the collect runs ONE card from 1x to the whole win
+		const idx = (bookEvent as any).index ?? -1;
+		if (bookEvents.some((e: any) => e.type === 'canisterCollect' && (e.index ?? -1) > idx)) return;
+		// round 3 (motion judge: the capping spin showed its own SENSATIONAL card to
+		// $5,000, then THE GRAND FINALE again): when this spin hits the cap, the
+		// finale card alone tells it, climbing from the bet
+		const after = bookEvents.find((e: any) => (e.index ?? -1) > idx && (e.type === 'reveal' || e.type === 'wincap')) as any;
+		if (after?.type === 'wincap' && winLevelMap[bookEvent.winLevel as WinLevel]?.alias !== 'max') return;
+
 		// judge round 10 (Silver Reels: a big-win card, then the TOTAL card with
 		// the same amount): the round's win is told once, by its end card
 		// (finalWin: "SILVER REELS TOTAL" on the tier's word, music and knock).
@@ -597,7 +609,11 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			const under = belowCost([bookEvent as BookEvent]);
 			stateBet.winBookEventAmount = amount;
 			await eventEmitter.broadcastAsync({ type: 'uiHide' });
-			if (!capTold) {
+			// round 3 (motion judge: FULL HOUSE, DOUBLED!, then a third card with the
+			// same amount): when the full-house card already told this total, no end card
+			const holdTold = stateBigWin.holdTold;
+			stateBigWin.holdTold = 0;
+			if (!capTold && !(holdTold > 0 && Math.abs(holdTold - amount) < 1)) {
 			eventEmitter.broadcast({ type: 'freeSpinOutroShow' });
 			eventEmitter.broadcast({ type: 'pipMood', mood: under ? 'winSmall' : winLevelData?.type === 'big' ? 'winBig' : 'winMedium' });
 			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_youwon_panel' });
@@ -719,6 +735,12 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 	stickyWilds: async (bookEvent: BookEventOfType<'stickyWilds'>) => {
 		stateGame.premiere = true;
 		stateGame.newWilds = bookEvent.newWilds.map((w) => ({ reel: w.reel, row: w.row }));
+		// round 3 (motion judge: the upgrade's Wilds never got nailed down): each
+		// new lock lands with a knock
+		if (bookEvent.newWilds.length && !stateBet.isTurbo) {
+			shakeCamera(4, 220);
+			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_reel_stop_1' });
+		}
 		await eventEmitter.broadcastAsync({ type: 'stickyWildsAdd', wilds: bookEvent.newWilds });
 	},
 	// math v5: the projector collects the film canisters (1-3, no feature)
@@ -733,7 +755,11 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// the haul is on the bar; the win that follows (lines + haul) counts on from the lines
 		const before = roundTotalBefore(bookEvents, (bookEvent as any).index);
 		stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, capped(before + bookEvent.amount));
-		stateBigWin.from = capped(before + bookEvent.amount);
+		// round 3: a big combined win counts on ONE card from 1x (never a card
+		// opening on its top tier); a small one counts on from the haul
+		const next: any = bookEvents.find((e: any) => e.type === 'setWin' && (e.index ?? -1) > ((bookEvent as any).index ?? -1));
+		const nextBig = next && winLevelMap[next.winLevel as WinLevel]?.type === 'big';
+		stateBigWin.from = nextBig ? 0 : capped(before + bookEvent.amount);
 	},
 	// math v5: a retrigger inside the Matinee turns the rest into the Premiere
 	premiereUpgrade: async (bookEvent: BookEventOfType<'premiereUpgrade'>) => {

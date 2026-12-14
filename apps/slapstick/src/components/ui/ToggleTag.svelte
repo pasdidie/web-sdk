@@ -35,7 +35,8 @@
 	onMount(() => {
 		let last = performance.now();
 		let frame = requestAnimationFrame(function tick(now) {
-			t += Math.min(0.05, (now - last) / 1000);
+			// round 3 (perf): no clock while folded away
+			if (shown || t - offAt < 0.5) t += Math.min(0.05, (now - last) / 1000);
 			last = now;
 			frame = requestAnimationFrame(tick);
 		});

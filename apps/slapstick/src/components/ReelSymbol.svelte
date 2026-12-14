@@ -29,8 +29,11 @@
 		context.stateGame.board.some((reel) => reel.reelState.anticipating) &&
 			context.stateGame.board[props.reelIndex]?.reelState.motion === 'stopped',
 	);
-	const suspense = $derived(suspenseOn && props.reelSymbol.rawSymbol.name !== 'S');
-	const scatterPulse = $derived(suspenseOn && props.reelSymbol.rawSymbol.name === 'S');
+	// round 3 (motion judge: the three landed canisters went almost black while
+	// reel 3 teased the 4th): canisters are trigger symbols too, they stay lit
+	const isTrigger = $derived(props.reelSymbol.rawSymbol.name === 'S' || props.reelSymbol.rawSymbol.name === 'C');
+	const suspense = $derived(suspenseOn && !isTrigger);
+	const scatterPulse = $derived(suspenseOn && isTrigger);
 	const alpha = new Tween(1, { duration: ANIMATION_CONFIG.symbolDim.durationMs * 2, easing: cubicOut });
 	$effect(() => {
 		alpha.set(dimmed ? ANIMATION_CONFIG.symbolDim.opacity : suspense ? 0.3 : 1);

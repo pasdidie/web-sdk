@@ -38,7 +38,8 @@ export function createBulbLayer() {
 			lo[i].alpha = Math.max(0, Math.min(1, v));
 			const h = Math.max(0, Math.min(1, v - 1));
 			hi[i].alpha = h;
-			hi[i].visible = h > 0.003;
+			// round 3 (perf): no per-frame visible toggles (each one rebuilt the whole
+			// render instruction set); an alpha-0 sprite just batches
 		},
 		destroy() {
 			layer.destroy({ children: true });

@@ -34,7 +34,7 @@
 		{ key: 'sym_S_body', title: `${FREE_SPINS_AWARDED} ${t('FREE SPINS')}`, body: `${t('Every Wild adds +1 ENCORE')}\n${t('retrigger')} +${FREE_SPINS_RETRIGGER}` },
 		...(modes.ante ? [{ key: 'sym_S_body', pair: true, title: t('DOUBLE CHANCE'), body: `${t('Free spins twice as likely')}\n${t('for')} ${modes.ante.cost}× ${t('the bet')}` }] : []),
 		...(modes.reels ? [{ key: 'hold_reel', title: t('SILVER REELS'), body: `${t('4 film canisters start it,')}\n${t('3 respins, ×2, full house')}` }] : []),
-		{ key: 'sym_W_body', title: t('PREMIERE'), body: `${t('Every Wild sticks')}\n${t('until the last spin')}` },
+		{ key: 'sym_W_body', title: t('PREMIERE'), body: `${t('Sticky ×2 ×3 ×5 Wilds')}\n${t('until the last spin')}` },
 		{ key: '', title: t('WIN UP TO'), body: `${config.betModes.base.max_win.toLocaleString('en-US')}×` },
 	];
 

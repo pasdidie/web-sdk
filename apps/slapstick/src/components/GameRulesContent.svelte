@@ -97,6 +97,7 @@
 				{t('The Wild substitutes for all symbols except Scatter and Film canister.')}
 				{t('In the free spins (Matinee), every Wild that lands adds +1 to the ENCORE multiplier, which starts at ×1 and multiplies every win until the end of the round. In Premiere, each Wild carries a multiplier')}
 				({WILD_MULTIPLIERS.map((m) => `×${m}`).join(', ')}){t('; multiple wild multipliers on the same line add up.')}
+				{t('Example, in a Premiere reached from the Matinee: a line with a ×5 Wild while ENCORE shows ×4 pays ×20 its line value.')}
 			</p>
 		</div>
 	</div>

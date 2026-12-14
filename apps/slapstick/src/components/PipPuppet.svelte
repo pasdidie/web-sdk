@@ -577,6 +577,8 @@
 	let lastInteraction = 0;
 	let pokeIndex = 0;
 	let nextIdleAct = 1.6;
+	let nextBigBeat = 0;
+	let bigBeat = 0;
 	let nextBlink = 2.5;
 	let blinkUntil = -1;
 	let gagTimer: ReturnType<typeof setTimeout> | undefined;
@@ -861,13 +863,24 @@
 			if (!still && mood === 'idle' && context.stateGame.gameType === 'basegame' && time - Math.max(lastActivity, lastInteraction) > 30) setMood('asleep');
 			if (headFade < 1) headFade = Math.min(1, headFade + dt / 0.16);
 			look = approach(look, mood === 'idle' || mood === 'crank' ? lookTarget : 0, 4, dt);
+			// round 3 (motion judge: "arms up and frozen for 3 s"): during a big win he
+			// loops key poses ~0.55 s apart (drive() gives each its counter-move dip),
+			// a hop on every second beat; THE GRAND FINALE alternates its MAX pose
+			if (!still && mood === 'winBig' && time > nextBigBeat) {
+				bigBeat++;
+				const pose = bigTier >= 5 && bigBeat % 2 === 0 ? MAX_POSE : CELEBRATIONS[(bigBeat + celebrateIx) % CELEBRATIONS.length];
+				drive(pose);
+				if (bigBeat % 2 === 0) hop(tall ? 30 : 55);
+				nextBigBeat = time + 0.55;
+			}
+			if (mood !== 'winBig') nextBigBeat = time + 0.7;
 			if (!still && mood === 'idle' && time > nextIdleAct) {
 				// round 1 (judge B: "idle is a still picture"): a readable bit of
 				// business every 2.5-4 s, the first one within ~1.6 s of settling
 				// round 2 (lead animator: the same gestures came back within 4 s): a
 				// held neutral with breathing / blinks, a gesture every 5-9 s
 				if (time - lastInteraction > 1.5) idleAct();
-				nextIdleAct = time + 5 + Math.random() * 4;
+				nextIdleAct = time + 4 + Math.random() * 2; // round 3: every 4-6 s
 			}
 			// blink every 2.5-5 s while calm (the closed-eye head, 130 ms)
 			if (!still && mood === 'idle' && head === 'neutral' && time > nextBlink) {

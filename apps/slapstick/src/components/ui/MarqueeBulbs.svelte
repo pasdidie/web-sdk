@@ -163,7 +163,8 @@
 				lo[i].alpha = Math.min(1, l);
 				const h = Math.max(0, Math.min(1, l - 1));
 				hi[i].alpha = h;
-				hi[i].visible = h > 0.003;
+				// round 3 (perf): no per-frame visible toggles (each one rebuilt the whole
+				// render instruction set); an alpha-0 sprite just batches
 			}
 			frame = requestAnimationFrame(tick);
 		});

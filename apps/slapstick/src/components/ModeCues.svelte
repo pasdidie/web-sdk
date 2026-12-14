@@ -37,7 +37,8 @@
 	onMount(() => {
 		let last = performance.now();
 		let frame = requestAnimationFrame(function tick(now) {
-			t += Math.min(0.05, (now - last) / 1000);
+			// round 3 (perf): no clock when nothing of it is on screen
+			if (anteOn || (toast && t - toast.at < 4)) t += Math.min(0.05, (now - last) / 1000);
 			last = now;
 			frame = requestAnimationFrame(tick);
 		});

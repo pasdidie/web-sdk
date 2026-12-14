@@ -21,6 +21,8 @@ export const stateBigWin = $state({
 	// full-screen card (big win / free spins end) is up or leaving; the hanging
 	// marquee sign and the spins-left ticket step out until it has gone
 	cardUp: false,
+	// round 3: the Silver Reels FULL HOUSE card already told this total (book units)
+	holdTold: 0,
 	outroUp: false,
 	tier: -1,
 	from: 0,

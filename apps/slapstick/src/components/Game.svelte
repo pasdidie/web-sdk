@@ -137,6 +137,10 @@
 		signAlpha.set(up ? 0 : 1, { duration: up ? 120 : 260 });
 	});
 
+	const pipStepIn = new Tween(0, { duration: 420 });
+	$effect(() => {
+		pipStepIn.target = stateBigWin.cardUp || stateBigWin.outroUp ? 1 : 0;
+	});
 	const pipPlacement = $derived.by(() => {
 		const board = context.stateGameDerived.boardLayout();
 		if (context.stateLayoutDerived.layoutType() === 'portrait') {
@@ -163,7 +167,9 @@
 			// right half (his body reaches ~0.3 of his height to screen-right; the
 			// far arm and umbrella swing to screen-left at chest height, over the
 			// ticket's level only briefly)
-			const x = visibleLeft + visibleW - height * 0.3 - 8 / main.scale;
+			// round 3 (judges: his outstretched hand left the screen in big wins and
+			// the finale): he steps in a little while a full-screen card is up
+			const x = visibleLeft + visibleW - height * (0.3 + 0.16 * pipStepIn.current) - 8 / main.scale;
 			// his camera stands to his screen-right: only if it stays on screen
 			const showCamera = x + (PIP_CAMERA.x + 180) * u < visibleLeft + visibleW - 4;
 			return { x, y, height, showCamera };
@@ -359,6 +365,11 @@
 			stateModal.modal = { name: 'buyBonusConfirm' };
 		},
 	});
+	// round 3: the HUD plaques fade out before the curtain closes, back once it is open
+	const hudCurtainA = new Tween(1, { duration: 200 });
+	$effect(() => {
+		hudCurtainA.target = curtainState.active ? 0 : 1;
+	});
 </script>
 
 {#if fontsReady}
@@ -419,8 +430,6 @@
 			<Anticipations />
 		</MainContainer>
 		<!-- pass I: the free spins count hangs over the frame's top moulding -->
-		<FreeSpinCounter />
-		<EncoreMeter />
 		<CanisterCollect />
 		<!-- 2026-12-12: Double Chance's lit ticket hangs on the same moulding while it is on -->
 		<ModeCues layer="board" />
@@ -459,6 +468,14 @@
 
 		<!-- bonus wide shot: the front-row heads and the balcony rail, in front of the stage -->
 		<HouseWide layer="front" />
+
+		<!-- round 3 (judges: the crowd heads covered "9 / 10" and "x9"; the plaques
+		     showed over the closed curtain): the free spins count and the ENCORE meter
+		     hang above the front-row heads and step out while the curtain is closed -->
+		<Container alpha={hudCurtainA.current} visible={hudCurtainA.current > 0.01}>
+			<FreeSpinCounter />
+			<EncoreMeter />
+		</Container>
 
 		<!-- top of the machine: the big hanging SLAPSTICK marquee sign -->
 		<!-- judge round 8: never two SLAPSTICK signs (the big-win card wears its own

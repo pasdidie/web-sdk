@@ -46,7 +46,8 @@
 	onMount(() => {
 		let last = 0;
 		let frame = requestAnimationFrame(function tick(ts) {
-			t += last ? Math.min((ts - last) / 1000, 0.05) : 0;
+			// round 3 (perf): the clock only runs while the collect plays
+			if (active) t += last ? Math.min((ts - last) / 1000, 0.05) : 0;
 			last = ts;
 			frame = requestAnimationFrame(tick);
 		});
@@ -69,6 +70,8 @@
 		canisterCollect: async ({ scatters, coins, fast }) => {
 			if (!coins.length) return;
 			const quick = fast || still;
+			// round 3 (player judge: 6-8 s for a 3.6x average): a small haul (< 5x) is compressed to ~1.2 s
+			const small = !quick && coins.reduce((a, c) => a + c.value, 0) < 5;
 			const s = scatters[0] ?? { reel: 1, row: 2 };
 			target = cellMain(s.reel, s.row);
 			active = true;
@@ -79,10 +82,10 @@
 			context.eventEmitter.broadcast({ type: 'pipMood', mood: 'point' } as any);
 			context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_scatter_stop_3' } as any);
 			// 1) the lamp throws a beam on every canister (0.25 s)
-			const STAGGER = quick ? 0 : 0.08;
-			const DUR = quick ? 0.25 : 0.38;
+			const STAGGER = quick ? 0 : small ? 0.05 : 0.08;
+			const DUR = quick ? 0.25 : small ? 0.28 : 0.38;
 			beams = coins.map((c, i) => ({ ...cellMain(c.reel, c.row), t0: t + i * STAGGER }));
-			await wait(quick ? 120 : 260);
+			await wait(quick ? 120 : small ? 160 : 260);
 			// 2) each value plate is pulled into the projector, the plaque counts
 			const start = t;
 			coins.forEach((c, i) => {
@@ -98,7 +101,7 @@
 			if (!quick) shakeCamera(5, 260);
 			context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_nice' } as any);
 			context.eventEmitter.broadcast({ type: 'pipMood', mood: 'winSmall' } as any);
-			await wait(quick ? 200 : 520);
+			await wait(quick ? 200 : small ? 320 : 520);
 			endAt = t;
 			flies = [];
 			beams = [];
@@ -157,7 +160,7 @@
 				<Text anchor={0.5} text={f.text} style={{ fontFamily: 'Limelight, serif', fontSize: cell * 0.2, fill: 0x1a1814, stroke: { color: 0xf2ead8, width: 5 } }} />
 			</Container>
 		{/each}
-		<Container x={target.x} y={target.y - cell * 0.62} alpha={intro * fadeOut} scale={punch * (0.85 + 0.15 * intro)}>
+		<Container x={target.x} y={target.y - cell * 0.62} alpha={total > 0 ? intro * fadeOut : 0} scale={punch * (0.85 + 0.15 * intro)}>
 			<Sprite key="plaque_short" anchor={0.5} width={PW} height={PH} />
 			<Text anchor={0.5} y={-PH * 0.15} text="COLLECT" style={{ fontFamily: 'Limelight, serif', fontSize: PH * 0.2, fill: 0xd8d2c4, letterSpacing: 2 }} />
 			<Text anchor={0.5} y={PH * 0.14} text={money(total)} style={{ fontFamily: 'Limelight, serif', fontSize: PH * 0.3, fill: 0xffffff }} />

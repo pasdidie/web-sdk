@@ -57,6 +57,10 @@
 	let respins = $state(3);
 	let bulbFlash = $state(0);
 	let flicker = $state(0); // 0..1 while the empty slots warm up
+	// round 3 (motion judge: the last respin was one flickering cell, no push):
+	// the camera pushes in on the last empty cell while it spins
+	const push = new Tween(1, { duration: 1200, easing: cubicOut });
+	let pushAt = $state({ x: 0, y: 0 });
 	// round 1 (judge B: "the respin looks like a pause"): every empty slot runs
 	// its own blurred film strip and stops in turn (ms timestamps)
 	let spinUntil = $state<Record<string, number>>({});
@@ -215,16 +219,25 @@
 				// dims the locked reels, so the empty slots carry the tension
 				const last = respins <= 1 && !stateBet.isTurbo;
 				lastDim = last;
-				const run = (stateBet.isTurbo ? 260 : 620) * (last ? 1.4 : 1);
+				const run = stateBet.isTurbo ? 260 : last ? 1200 : 620;
 				const step = (stateBet.isTurbo ? 60 : 120) * (last ? 1.4 : 1);
 				const next: Record<string, number> = {};
 				empty.forEach((sl, i) => (next[sl.key] = t0 + run + i * step + (empty.length === 1 ? 400 : 0)));
+				if (last && empty.length && !still) {
+					const e = empty[empty.length - 1];
+					pushAt = { x: cellX(e.reel), y: cellY(e.row) };
+					push.set(1.12, { duration: run + 400, easing: cubicOut });
+					context.eventEmitter.broadcast({ type: 'pipMood', mood: 'anticipation' } as any);
+				}
 				spinUntil = next;
 				sfx('sfx_btn_spin');
 				const endAt = Math.max(t0, ...Object.values(next));
 				await new Promise((r) => setTimeout(r, endAt - t0));
 				spinUntil = {};
+				// the last cell: a 300 ms held breath before it lands
+				if (last) await new Promise((r) => setTimeout(r, 300));
 				lastDim = false;
+				if (push.target !== 1) push.set(1, { duration: 420, easing: cubicOut });
 			}
 			if (newCoins.length) {
 				context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
@@ -241,8 +254,10 @@
 			// round 1 (judge B: no collect sequence): every value flies to the
 			// TOTAL ticket in turn (70 ms apart, 350 ms arcs), the ticket bumps
 			if (!still) {
+				// round 3: a full board freezes 100 ms before the wave
+				if (fullHouse) await new Promise((r) => setTimeout(r, 100));
 				const t0 = performance.now();
-				flies = ordered.map((r, i) => ({ key: r.key, x0: cellX(r.reel), y0: cellY(r.row), t0: t0 + i * 70 * (stateBet.isTurbo ? 0.55 : 1), text: money(r.value) }));
+				flies = ordered.map((r, i) => ({ key: r.key, x0: cellX(r.reel), y0: cellY(r.row), t0: t0 + i * 60 * (stateBet.isTurbo ? 0.55 : 1), text: money(r.value) }));
 				for (let i = 0; i < ordered.length; i++) {
 					const r = ordered[i];
 					r.pulse = 1;
@@ -251,7 +266,7 @@
 						totalBump.set(1.15, { duration: 0 });
 						totalBump.set(1);
 						sfx('sfx_winlevel_small');
-					}, 350 + i * 70 * (stateBet.isTurbo ? 0.55 : 1));
+					}, 350 + i * 60 * (stateBet.isTurbo ? 0.55 : 1));
 				}
 				await wait(350 + ordered.length * 70 + 60);
 				flies = [];
@@ -279,17 +294,30 @@
 				sfx('sfx_youwon_panel');
 				shakeCamera(18, 800);
 				await wait(360);
-				await countTo(total, total + fullHouse / 100, 900);
-				await wait(1100);
-				fullHouseCard = false;
-				context.eventEmitter.broadcast({ type: 'pipMood', mood: 'winMedium' } as any);
+				await countTo(total, total + fullHouse / 100, doubled ? 1400 : 2200);
+				if (!doubled) await wait(900);
 			}
 			if (doubled) {
-				showCard('DOUBLED!', 'x2');
+				// round 3 (motion judge: FULL HOUSE, then DOUBLED!, then a third card):
+				// on a full house the same card is stamped x2 and counts on
+				if (fullHouse) {
+					bannerSub = '×2';
+					banner = 'FULL HOUSE DOUBLED!';
+					if (!still) {
+						fhSlam.set(1.35, { duration: 0 });
+						fhSlam.set(1);
+						shakeCamera(12, 500);
+					}
+				} else showCard('DOUBLED!', 'x2');
 				sfx('sfx_multiplier_win');
 				await wait(260);
-				await countTo(total, amount / 100, 700);
-				await wait(700);
+				await countTo(total, amount / 100, fullHouse ? 1200 : 900);
+				await wait(800);
+			}
+			if (fullHouse) {
+				fullHouseCard = false;
+				context.eventEmitter.broadcast({ type: 'pipMood', mood: 'winMedium' } as any);
+				stateBigWin.holdTold = amount;
 			}
 			total = amount / 100;
 			await wait(400);
@@ -352,10 +380,15 @@
 	// round 2: no room above the frame (wide house) -> RESPINS and TOTAL side by side on the stage under it
 	const visTopY = $derived(context.stateLayoutDerived.mainLayout().height / 2 - context.stateLayoutDerived.canvasSizes().height / 2 / context.stateLayoutDerived.mainLayout().scale);
 	const respinsBelow = $derived(frameTopY - visTopY < TKH * 0.95);
+	// round 3 (390x844: TOTAL ran off the right edge, Pip stood on it): on a
+	// phone the two plaques are smaller and closer, both inside the board's width
+	const PK = $derived(portrait ? 0.56 : 1);
+	// landscape: the pair sits a little right of centre, clear of Pip and his tripod
+	const PX = $derived(portrait ? 0 : TKW * 0.22);
 </script>
 
 {#if active}
-	<Container alpha={show.current}>
+	<Container alpha={show.current} pivot={{ x: pushAt.x, y: pushAt.y }} x={pushAt.x} y={pushAt.y} scale={push.current}>
 		<!-- velvet plate over the reels + the nine slots -->
 		<Rectangle
 			anchor={0.5}
@@ -397,24 +430,22 @@
 				<Sprite key="sym_C_plate" anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} />
 				<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.3} height={SYMBOL_SIZE * 1.3} alpha={r.flash.current * 0.9} blendMode="add" />
 				{#if r.kind === 'double'}
-					<Text anchor={0.5} y={-SYMBOL_SIZE * 0.08} text="×2" style={silverText(SYMBOL_SIZE * 0.42)} />
+					<Container x={SYMBOL_SIZE * 0.3} y={-SYMBOL_SIZE * 0.3}><Sprite key="plaque_short" anchor={0.5} width={SYMBOL_SIZE * 0.42} height={SYMBOL_SIZE * 0.25} /><Text anchor={0.5} y={SYMBOL_SIZE * 0.02} text="×2" style={silverText(SYMBOL_SIZE * 0.15)} /></Container>
 				{/if}
-				<Text anchor={0.5} y={SYMBOL_SIZE * 0.4} text={money(r.value).replace(/\.00(?=\D*$)/, '')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (money(r.value).length > 6 ? 0.16 : 0.2), fill: 0x0f0d09, letterSpacing: 1 }} />
-				<!-- round 1 (judge C): the value as a multiple of the bet too -->
-				<Text anchor={0.5} y={-SYMBOL_SIZE * 0.42} text={`${r.value}×`} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.17, fill: 0xd8d2c4, stroke: { color: 0x000000, width: 5 }, letterSpacing: 1 }} />
-			</Container>
+				<Text anchor={0.5} y={SYMBOL_SIZE * 0.4} text={money(r.value).replace(/\.00(?=\D*$)/, '')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (money(r.value).length > 6 ? 0.19 : 0.25), fill: 0x0f0d09, letterSpacing: 1 }} />
+				</Container>
 		{/each}
 
 		<!-- judge round 8 ("RESPINS" and "TOTAL" unreadable at 920x520): both on
 		     the painted ticket of the free spins counter, hung over the frame's top
 		     moulding (respins left) and under its bottom one (the total) -->
-		<Container x={respinsBelow ? boardCenterX - TKW * 0.56 : boardCenterX} y={respinsBelow ? frameBottomY + TKH * 0.12 : frameTopY - TKH * 0.4} scale={1 + bulbFlash * 0.12} visible={!stateBigWin.cardUp && !ended}>
+		<Container x={respinsBelow ? boardCenterX + PX - TKW * 0.53 * PK : boardCenterX} y={respinsBelow ? frameBottomY + TKH * 0.12 * PK : frameTopY - TKH * 0.4} scale={(1 + bulbFlash * 0.12) * PK} visible={!stateBigWin.cardUp && !ended}>
 			<Sprite key="plaque_long" anchor={0.5} width={TKW} height={TKH} />
 			<Text anchor={0.5} y={-TKH * 0.18} text="RESPINS" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
 			<Text anchor={0.5} y={TKH * 0.15} text={`${respins}`} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
 		</Container>
 		{#if total > 0 && !ended}
-			<Container x={respinsBelow ? boardCenterX + TKW * 0.56 : boardCenterX} y={frameBottomY + TKH * 0.12} visible={!stateBigWin.cardUp} scale={totalBump.current}>
+			<Container x={respinsBelow ? boardCenterX + PX + TKW * 0.53 * PK : boardCenterX} y={frameBottomY + TKH * 0.12 * PK} visible={!stateBigWin.cardUp} scale={totalBump.current * PK}>
 				<Sprite key="plaque_long" anchor={0.5} width={TKW} height={TKH} />
 				<Text anchor={0.5} y={-TKH * 0.18} text="TOTAL" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
 				<Text anchor={0.5} y={TKH * 0.15} text={money(total)} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
@@ -423,8 +454,8 @@
 		{#each flies as f (f.key)}
 			{@const u = Math.max(0, Math.min(1, (nowMs - f.t0) / 350))}
 			{@const e = u * u * u}
-			{@const tx = respinsBelow ? boardCenterX + TKW * 0.56 : boardCenterX}
-			{@const ty = frameBottomY + TKH * 0.12}
+			{@const tx = respinsBelow ? boardCenterX + PX + TKW * 0.53 * PK : boardCenterX}
+			{@const ty = frameBottomY + TKH * 0.12 * PK}
 			{#if u > 0 && u < 1}
 				<Text anchor={0.5} x={f.x0 + (tx - f.x0) * e} y={f.y0 + (ty - f.y0) * e - Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.6} scale={1 - 0.3 * u} text={f.text} style={silverText(SYMBOL_SIZE * 0.3, { stroke: { color: 0x000000, width: 7 } })} />
 			{/if}

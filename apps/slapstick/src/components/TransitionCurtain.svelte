@@ -280,7 +280,9 @@
 		// premiere flashbulbs: the whole card blanches for a frame or two
 		flashLayer.alpha = flash;
 		// silver reels: the card turns on its axle (edge-on squash) as it lands
-		cardInner.scale.x = reelSpin > 0 ? Math.max(0.35, Math.abs(Math.cos(reelSpin * Math.PI * 2))) : 1;
+		// round 3 (motion judge: the title read edge-on twice): one half turn that
+		// opens from the edge with an ease-out in 0.5 s, then the card stays flat
+		cardInner.scale.x = reelSpin > 0 ? 0.35 + 0.65 * (1 - (1 - reelSpin) ** 3) : 1;
 	};
 
 	const sfx = (name: string) => context.eventEmitter.broadcast({ type: 'soundOnce', name } as any);
@@ -342,7 +344,7 @@
 			digitPop += (1 - digitPop) * Math.min(1, dt * 9);
 			if (leaderT >= 0 && leaderT < 1) leaderT = Math.min(1, leaderT + dt / 0.33);
 			flash = Math.max(0, flash - dt * 6);
-			if (reelSpin > 0) reelSpin = reelSpin + dt * 1.6 >= 1 ? 0 : reelSpin + dt * 1.6;
+			if (reelSpin > 0) reelSpin = reelSpin + dt * 2 >= 1 ? 0 : reelSpin + dt * 2;
 			if (props.onTop && root.visible) {
 				const slot = root.parent;
 				const stage = slot?.parent;
@@ -405,7 +407,8 @@
 				// the photographers at the premiere: three flashbulb pops
 				for (const at of [0, 260, 420]) setTimeout(() => (flash = 0.85), at);
 			}
-			await wait(still ? 900 : brisk ? 300 : 1000);
+			// round 3 (motion judge: feature titles read for less than a second): 1.8 s
+			await wait(still ? 900 : brisk ? 300 : 1800);
 		}
 		// 4. the card is hauled up, the curtain opens on the new scene
 		cardTarget = -2.2;

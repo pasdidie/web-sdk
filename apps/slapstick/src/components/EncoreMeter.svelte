@@ -77,7 +77,8 @@
 	onMount(() => {
 		let last = 0;
 		let frame = requestAnimationFrame(function tick(ts) {
-			t += last ? Math.min((ts - last) / 1000, 0.05) : 0;
+			// round 3 (perf): no clock while the meter is off screen (base game)
+			if (stateGame.encore > 0 || flies.length || t - shownAt < 1.5) t += last ? Math.min((ts - last) / 1000, 0.05) : 0;
 			last = ts;
 			if (flies.length && flies.every((f) => t > f.t0 + f.dur)) flies = [];
 			frame = requestAnimationFrame(tick);

@@ -142,6 +142,9 @@
 
 	// grand finale (wincap): a white flash as the card drops
 	const flash = new Tween(0, { duration: 450, easing: cubicOut });
+	// round 3 (motion judge: the 5,000x card swapped in already flat): the
+	// finale card slams in from 1.6x with backOut after a short hit-stop
+	const cardSlam = new Tween(1, { duration: 400, easing: backOut });
 
 	// judge round 13: the bar's WIN follows the card's count-up (never down) and
 	// lands on the round total with it, so the card and the bar never disagree
@@ -210,12 +213,19 @@
 				const t0 = performance.now();
 				const tick = (ts: number) => {
 					const u = Math.min(1, (ts - t0) / totalMs);
-					const k = u ** 1.25;
-					const vx = Math.exp(lnA + (lnB - lnA) * k);
+					let vx: number;
+					if (grandFinale && x > fx * 1.25) {
+						// round 3 (motion judge: the last $1,000 was a blur of digits): log climb
+						// to 80 % of the cap over 80 % of the time, then the last fifth crawls
+						// up in linear space with an ease-out (~1.6 s)
+						const x80 = Math.max(fx, x * 0.8);
+						if (u < 0.8) vx = Math.exp(lnA + (Math.log(x80) - lnA) * (u / 0.8) ** 1.25);
+						else vx = x80 + (x - x80) * (1 - (1 - (u - 0.8) / 0.2) ** 3);
+					} else vx = Math.exp(lnA + (lnB - lnA) * u ** 1.25);
 					bigAmount = Math.min(total, vx * BOOK_AMOUNT_MULTIPLIER);
 					mirrorBar(total);
 					// fire every tier the count has passed
-					while (tier < finalIdx && TIERS[tier + 1].from <= vx + 1e-9) enterTier(tier + 1);
+					while (tier < finalIdx && TIERS[tier + 1].from <= vx + 1e-9 && !(grandFinale && TIERS[tier + 1].alias === 'max')) enterTier(tier + 1);
 					if (u >= 1 || skipped) return resolve();
 					rafId = requestAnimationFrame(tick);
 				};
@@ -223,7 +233,20 @@
 			});
 		}
 		cancelAnimationFrame(rafId);
+		if (grandFinale && tier !== finalIdx && !prefersReducedMotion()) {
+			// hit-stop on the cap, then the finale card slams in out of a blackout
+			bigAmount = total;
+			await sleep(150);
+			flash.set(1, { duration: 0 });
+			flash.set(0, { duration: 500, easing: cubicOut });
+			cardSlam.set(1.6, { duration: 0 });
+			cardSlam.set(1, { duration: 400, easing: backOut });
+		}
 		if (tier !== finalIdx) enterTier(finalIdx);
+		if (grandFinale && !prefersReducedMotion()) {
+			amtPunch.set(1.3, { duration: 0 });
+			amtPunch.set(1, { duration: 400, easing: backOut });
+		}
 		bigAmount = total;
 		mirrorBar(total);
 		stateBigWin.barTotal = 0;
@@ -231,7 +254,15 @@
 		bigDone = true;
 		context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_end' });
 		// hold the final card; a press closes it now
-		await Promise.race([sleep(repeat ? REPEAT_HOLD_MS : HOLD_MS), new Promise<void>((r) => (close = r))]);
+		// round 3 (all three judges: the 5,000x card closed itself after ~1 s under
+		// PRESS ANYWHERE): THE GRAND FINALE stays until a press (8 s in autoplay)
+		const holdP =
+			finalAlias === 'max'
+				? stateBet.autoSpinsCounter > 0
+					? sleep(8000)
+					: new Promise<void>(() => {})
+				: sleep(repeat ? REPEAT_HOLD_MS : HOLD_MS);
+		await Promise.race([holdP, new Promise<void>((r) => (close = r))]);
 		close = () => {};
 		skip = () => {};
 		stateBigWin.active = false;
@@ -403,8 +434,17 @@
 	// right of Pip's camera, in its own band under the card
 	const captionX = $derived.by(() => {
 		const p = stateBigWin.pipFeet;
-		if (portrait || !(p.height > 0) || !Number.isFinite(p.y)) return cardAt.x;
+		if (finale || portrait || !(p.height > 0) || !Number.isFinite(p.y)) return cardAt.x;
 		return Math.max(cardAt.x, p.x + p.height * 0.62 + 380);
+	});
+	// round 3 (judges: Pip and his camera stood over the finale's words, the
+	// caption ran under them): on THE GRAND FINALE the words move right, clear
+	// of Pip and his camera (landscape), the caption hangs under them
+	const finShift = $derived.by(() => {
+		if (!finale || tier < TIERS.length - 1 || portrait) return 0;
+		const p = stateBigWin.pipFeet;
+		if (!(p.height > 0) || !Number.isFinite(p.y)) return 0;
+		return Math.max(0, p.x + p.height * 0.62 + 330 - cardAt.x);
 	});
 	// the finale plate's width: covers the visible canvas around the card panel
 	const gfW = $derived.by(() => {
@@ -453,8 +493,8 @@
 			     drapes, valance and the marquee card), its card panel centred on the
 			     card and the plate always covering the whole screen. Always mounted
 			     (a late {#if} mount went on TOP of the card: an empty finale card) -->
-			<Sprite key="card_grandfinale" anchor={{ x: 0.505, y: 0.52 }} x={cardAt.x} y={cardAt.y} width={gfW} height={gfW * (1080 / 1920)} visible={finale && tier >= TIERS.length - 1} alpha={1 - Math.max(0, exit.current)} />
-			<Container x={cardAt.x} y={cardAt.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} alpha={1}>
+			<Sprite key="card_grandfinale" anchor={{ x: 0.505, y: 0.52 }} x={cardAt.x} y={cardAt.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} width={gfW} height={gfW * (1080 / 1920)} visible={finale && tier >= TIERS.length - 1} />
+			<Container x={cardAt.x + finShift} y={cardAt.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} alpha={1} scale={finale ? cardSlam.current : 1}>
 				<WinAnimation animationMap={winLevelData.animation} {tier} wide={wide || portrait} finale={finale && tier >= TIERS.length - 1} width={cardAt.width} onlanded={() => { if (landed && !cardSettled) cardSettled = true; }}>
 					<Container scale={textScale}>
 					{#key tier}
@@ -468,7 +508,7 @@
 							</PopIn>
 						{/if}
 					{/key}
-					<Container y={SYMBOL_SIZE * 0.2} scale={amtPunch.current}>
+					<Container y={SYMBOL_SIZE * 0.2} scale={amtPunch.current * (finale && tier >= TIERS.length - 1 ? 1.35 : 1)}>
 						<ResponsiveText
 							anchor={0.5}
 							alpha={amountShown ? 1 : 0}
@@ -503,7 +543,7 @@
 		{#if exit.current <= 0 && exit.target <= 0}
 			<!-- judge round 9: the caption waits for the card to land (the bar is still
 			     stepping aside during the first 0.4 s, it faded in over it) -->
-			<PressToContinue showText={landed && cardSettled} at={{ x: captionX, y: cardAt.captionY }} onpress={() => (bigDone ? close() : skip())} />
+			<PressToContinue showText={landed && cardSettled && (!finale || bigDone)} at={{ x: captionX + finShift, y: finale && tier >= TIERS.length - 1 && !portrait ? cardAt.y + cardAt.width * 0.4 : cardAt.captionY }} onpress={() => (bigDone ? close() : skip())} />
 		{/if}
 		{#if flash.current > 0.01}
 			<!-- round 1 (judge B: the finale opened on a white flash over a ghost of the

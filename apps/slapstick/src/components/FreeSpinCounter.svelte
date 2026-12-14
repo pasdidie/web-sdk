@@ -61,7 +61,8 @@
 	onMount(() => {
 		let last = 0;
 		let frame = requestAnimationFrame(function tick(ts) {
-			t += last ? Math.min((ts - last) / 1000, 0.05) : 0;
+			// round 3 (perf): no clock in the base game while the ticket is away
+			if (shown || stateUi.freeSpinCounterShow || t - shownAt < 2) t += last ? Math.min((ts - last) / 1000, 0.05) : 0;
 			last = ts;
 			frame = requestAnimationFrame(tick);
 		});

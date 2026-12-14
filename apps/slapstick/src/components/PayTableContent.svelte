@@ -100,7 +100,7 @@
 			<img class="sk-feature-art" src={iconSrc('W')} alt="Wild" />
 			<div>
 				<h2>{t("Wild — Pip's top hat")}</h2>
-				<p>{t('Substitutes for every symbol except the Scatter. Three Wilds on a line:')} <strong>{wild.pay}×</strong> ({cash(wild.pay)}).</p>
+				<p>{t('The Wild substitutes for all symbols except Scatter and Film canister. Three Wilds on a line:')} <strong>{wild.pay}×</strong> ({cash(wild.pay)}).</p>
 				<p class="sk-note">{t('Matinee free spins: every Wild that lands adds +1 to the ENCORE multiplier for the rest of the round. Premiere: each Wild carries a multiplier; several on the same line add up.')}</p>
 				<ul class="sk-chips">
 					<li>{t('ENCORE')} +1</li>

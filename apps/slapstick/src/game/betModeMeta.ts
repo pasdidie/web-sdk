@@ -69,7 +69,7 @@ const bonusTiers: BonusTier[] = [
 	{
 		mode: 'super',
 		title: 'Premiere',
-		description: '10 free spins, every Wild sticks until the end.',
+		description: '10 free spins: sticky ×2/×3/×5 Wilds until the end.',
 		dialog:
 			'Buy the Premiere: 10 free spins where every Wild that lands stays locked in place, with its multiplier, until the last spin. Same return to player as the base game.',
 		dialogSocial:
