@@ -16,7 +16,7 @@ import config from './config';
 import { BOOK_AMOUNT_MULTIPLIER } from 'constants-shared/bet';
 import { MIN_SPIN_MS, WIN_BEAT_MS } from './constants';
 import { pickLossGag } from './lossGags';
-import { houseCam, houseCamTo as camMove, houseReveal } from './houseCam.svelte';
+import { houseCam, houseCamTo as camMove, houseReveal, setHouseStage } from './houseCam.svelte';
 import { houseWideAvailable } from './stage';
 import { stateApp } from './stateApp';
 
@@ -129,7 +129,10 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 
 		stateGame.gameType = bookEvent.gameType;
 		// a base spin never plays in the wide shot (safety: an interrupted feature)
-		if (bookEvent.gameType === 'basegame' && !stateGame.holdActive && houseCam.t > 0) houseCam.t = 0;
+		if (bookEvent.gameType === 'basegame' && !stateGame.holdActive && (houseCam.t > 0 || houseCam.stage)) {
+			houseCam.t = 0;
+			setHouseStage(false, 0);
+		}
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'crank' });
 		// 2026-12-12 (user: base rhythm too fast): at normal speed the reels roll
 		// at least MIN_SPIN_MS from the press before they may start landing
@@ -328,15 +331,29 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_scatter_win_v2' });
 		shakeCamera(9, 700);
 		stateGame.winSpotlight = true;
+		// round 3b: the bar steps aside WHILE the projectors celebrate (it used to
+		// wait for them, a dead beat before the curtain)
+		const barOut = new Promise((r) => setTimeout(r, stateBet.isTurbo ? 0 : 450)).then(() => eventEmitter.broadcastAsync({ type: 'uiHide' }));
 		await animateSymbols({ positions: bookEvent.positions });
 		stateGame.winSpotlight = false;
-		// curtain call (anim pass B): the bar steps aside, the main curtain
-		// closes behind Pip, leader countdown 3-2-1 and the billing on a
-		// hanging intertitle card; the gala theatre is set behind the closed
-		// cloth, then the curtain opens on it with the free spins music
+		// curtain call (anim pass B): the main curtain closes behind Pip and the
+		// billing drops on a hanging intertitle card; the house is set behind the
+		// closed cloth, then the curtain opens on it with the free spins music
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_superfreespin' });
-		await eventEmitter.broadcastAsync({ type: 'uiHide' });
+		await barOut;
 		const premiere = stateGame.premiere;
+		let camIn: Promise<void> = Promise.resolve();
+		let hudShown: Promise<unknown> = Promise.resolve();
+		let hudDone = false;
+		const showHud = () => {
+			if (hudDone) return;
+			hudDone = true;
+			eventEmitter.broadcast({ type: 'freeSpinCounterShow' });
+			stateUi.freeSpinCounterShow = true;
+			eventEmitter.broadcast({ type: 'freeSpinCounterUpdate', current: undefined, total: bookEvent.totalFs });
+			stateUi.freeSpinCounterTotal = bookEvent.totalFs;
+			hudShown = eventEmitter.broadcastAsync({ type: 'uiShow' });
+		};
 		await eventEmitter.broadcastAsync({
 			type: 'transition',
 			countdown: false,
@@ -344,25 +361,27 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			sub: premiere ? `${bookEvent.totalFs} FREE SPINS · EVERY WILD STICKS` : 'EVERY WILD ADDS +1 TO THE ENCORE MULTIPLIER',
 			onClosed: () => {
 				stateGame.gameType = 'freegame';
+				// round 3b: the gala plays on the house painting's own stage (one
+				// painting from the curtain to the balcony shot)
+				houseCam.ref = 'freegame';
+				setHouseStage(houseWideAvailable());
 				// math v4: Matinee free spins show the ENCORE meter from x1
 				if (!premiere && stateGame.encore === 0) stateGame.encore = 1;
 				eventEmitter.broadcast({ type: 'boardFrameGlowShow' });
 				eventEmitter.broadcast({ type: 'soundOnce', name: 'jng_intro_fs' });
 				eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_freespin' });
 			},
+			// round 3b: the camera starts pulling back as the cloth parts (one
+			// gesture), and the spins ticket and the bar come in during the move
+			onOpening: () => {
+				camIn = houseCamIn('freegame');
+				setTimeout(showHud, stateBet.isTurbo ? 250 : 700);
+			},
 		});
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
-		// the curtain is open on the gala: the camera pulls back to the balcony
-		await houseCamIn('freegame');
-		eventEmitter.broadcast({ type: 'freeSpinCounterShow' });
-		stateUi.freeSpinCounterShow = true;
-		eventEmitter.broadcast({
-			type: 'freeSpinCounterUpdate',
-			current: undefined,
-			total: bookEvent.totalFs,
-		});
-		stateUi.freeSpinCounterTotal = bookEvent.totalFs;
-		await eventEmitter.broadcastAsync({ type: 'uiShow' });
+		await camIn;
+		showHud();
+		await hudShown;
 		await eventEmitter.broadcastAsync({ type: 'drawerButtonShow' });
 		eventEmitter.broadcast({ type: 'drawerFold' });
 	},
@@ -498,6 +517,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			title: 'THE END',
 			onClosed: () => {
 				stateGame.gameType = 'basegame';
+				setHouseStage(false);
 				stateGame.stickyWilds = [];
 				stateGame.premiere = false;
 				stateGame.premiereUpgraded = false;
@@ -633,6 +653,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 				type: 'transition',
 				title: 'THE END',
 				onClosed: async () => {
+					setHouseStage(false);
 					await eventEmitter.broadcastAsync({ type: 'holdHide', instant: true } as any);
 					eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_main' });
 				},
@@ -779,11 +800,21 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 				eventEmitter.broadcast({ type: 'freeSpinCounterUpdate', current: undefined, total: stateUi.freeSpinCounterTotal });
 			},
 		});
-		eventEmitter.broadcast({ type: 'pipMood', mood: 'winBig' });
+		// round 3b: the Premiere is a moment of its own as the cloth parts: the
+		// house stands up (an ovation through the stalls), Pip celebrates, and the
+		// ENCORE ticket that was kept punches in again on the frame
+		eventEmitter.broadcast({ type: 'pipMood', mood: 'freeSpins' });
 		shakeCamera(8, 500);
-		await new Promise((r) => setTimeout(r, stateBet.isTurbo ? 200 : 700));
+		eventEmitter.broadcast({ type: 'encoreAdd', wilds: [], value: stateGame.encore });
+		if (!stateBet.isTurbo) {
+			await new Promise((r) => setTimeout(r, 380));
+			eventEmitter.broadcast({ type: 'pipMood', mood: 'winBig' });
+			eventEmitter.broadcast({ type: 'encoreAdd', wilds: [], value: stateGame.encore });
+		}
+		const hud = eventEmitter.broadcastAsync({ type: 'uiShow' });
+		await new Promise((r) => setTimeout(r, stateBet.isTurbo ? 200 : 620));
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
-		await eventEmitter.broadcastAsync({ type: 'uiShow' });
+		await hud;
 	},
 	// customised
 	createBonusSnapshot: async (bookEvent: BookEventOfType<'createBonusSnapshot'>, context: BookEventContext) => {

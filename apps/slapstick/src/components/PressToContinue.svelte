@@ -17,6 +17,8 @@
 		showText?: boolean;
 		/** pass I: hang the caption here (main-container coords, top centre), just under a card */
 		at?: { x: number; y: number };
+		/** round 3b: the caption never runs past this width (main units): it is set smaller */
+		maxWidth?: number;
 	};
 
 	const props: Props = $props();
@@ -37,6 +39,9 @@
 		// tall screens (PipPuppet fitPose), the caption stays left of his body
 		return { x: left + 24, y: f.y - f.height * 0.62 };
 	});
+
+	// ~17.5 units per letter at size 40 (PRESS ANYWHERE TO CONTINUE = 26 letters)
+	const fitSize = $derived(Math.round(40 * Math.max(0.55, Math.min(1, (props.maxWidth ?? 1e9) / 700))));
 
 	// Theme-font caption (was the SDK's baked western-font image), gently
 	// breathing like a lamp so the prompt reads as alive.
@@ -71,7 +76,7 @@
 		y={props.at.y}
 		alpha={pulse}
 		text={stateI18nDerived.translate('PRESS ANYWHERE TO CONTINUE')}
-		style={silverText(40, { stroke: { color: 0x000000, width: 7, join: 'round' }, dropShadow: { color: 0x000000, alpha: 0.95, blur: 10, distance: 0, angle: 0 } })}
+		style={silverText(fitSize, { stroke: { color: 0x000000, width: 7, join: 'round' }, dropShadow: { color: 0x000000, alpha: 0.95, blur: 10, distance: 0, angle: 0 } })}
 	/>
 </MainContainer>
 {:else if props.showText ?? true}

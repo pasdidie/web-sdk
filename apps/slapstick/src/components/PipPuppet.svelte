@@ -21,7 +21,9 @@
 		// pass E: curtain call: he reaches up and hauls the curtain line down
 		| { type: 'pipRope' }
 		// judge round 12: a tomato splats on the glass beside him (game/lossGags.ts)
-		| { type: 'pipFlinch' };
+		| { type: 'pipFlinch' }
+		// round 3b: he sees the tomato coming (the boy in the house winds up)
+		| { type: 'pipBrace' };
 </script>
 
 <script lang="ts">
@@ -421,6 +423,12 @@
 		pipRope: () => rope(),
 		// judge round 12 (portrait loss gags: "Pip barely moves"): the splat makes
 		// him jump, hat up, arms flung, then a worried look at the glass
+		pipBrace: () => {
+			if (still) return;
+			lastActivity = time;
+			if (mood === 'shrug') setMood('idle');
+			quick({ head: 'worried', lean: -0.1, armUmbrella: tall ? -0.35 : -0.6, elbowUmbrella: -0.5, hatTilt: 0.18 }, 800);
+		},
 		pipFlinch: () => {
 			if (still) return;
 			lastActivity = time;

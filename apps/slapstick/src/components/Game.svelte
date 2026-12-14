@@ -468,6 +468,11 @@
 
 		<!-- bonus wide shot: the front-row heads and the balcony rail, in front of the stage -->
 		<HouseWide layer="front" />
+		<!-- round 3b (user: the public can be better): the wide shot's nearest row,
+		     the same twelve spectators as the base game's front row, reacting -->
+		<MainContainer>
+			<Audience mode="house" visible={!curtainState.active && houseCam.t >= 0.97} />
+		</MainContainer>
 
 		<!-- round 3 (judges: the crowd heads covered "9 / 10" and "x9"; the plaques
 		     showed over the closed curtain): the free spins count and the ENCORE meter

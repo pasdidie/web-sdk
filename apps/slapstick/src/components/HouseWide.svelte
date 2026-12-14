@@ -105,7 +105,9 @@
 				if (front) {
 					const t = tex('house_near');
 					if (t && plate.texture !== t) plate.texture = t;
-					plate.position.set(r.x, r.y - lift + HOUSE.nearY * r.k + crowd.lean * -5 * r.k);
+					// round 3b: the front row breathes (a slow sway, a deeper bob in an ovation)
+					const sway = still ? 0 : Math.sin(crowd.time * 1.3) * 1.6 + Math.abs(Math.sin(crowd.time * 7.5)) * -5 * crowd.ovation;
+					plate.position.set(r.x + (still ? 0 : Math.sin(crowd.time * 0.7) * 1.5 * r.k), r.y - lift + (HOUSE.nearY + sway) * r.k + crowd.lean * -5 * r.k);
 					plate.width = r.w;
 					plate.height = (HOUSE.height - HOUSE.nearY) * r.k;
 					if (bandMask) {

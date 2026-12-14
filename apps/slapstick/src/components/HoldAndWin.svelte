@@ -33,6 +33,9 @@
 	import { stateBigWin } from '../game/stateBigWin.svelte';
 	import { numberToCurrencyString } from 'utils-shared/amount';
 
+	import { houseCam, setHouseStage } from '../game/houseCam.svelte';
+	import { houseWideAvailable } from '../game/stage';
+	import { curtainState } from './TransitionCurtain.svelte';
 	import { getContext } from '../game/context';
 	import { shakeCamera } from '../game/camera.svelte';
 	import { SYMBOL_SIZE, REEL_PITCH } from '../game/constants';
@@ -177,6 +180,11 @@
 	};
 
 	let lastDim = $state(false);
+	// round 3b: RESPINS / TOTAL step out while the curtain travels (they hung over the closing cloth)
+	const hudA = new Tween(1, { duration: 180 });
+	$effect(() => {
+		hudA.target = curtainState.active ? 0 : 1;
+	});
 	context.eventEmitter.subscribeOnMount({
 		holdShow: async ({ coins, respins: n, onRevealed }) => {
 			reels = [];
@@ -188,6 +196,7 @@
 			// staged entry (anim pass B): the main curtain closes behind Pip,
 			// 3-2-1 leader, the billing card, the Silver Reels screen is set up
 			// behind the cloth and revealed when it opens
+			let revealed: Promise<void> | undefined;
 			await context.eventEmitter.broadcastAsync({
 				type: 'transition',
 				countdown: false,
@@ -196,12 +205,19 @@
 				onClosed: () => {
 					context.eventEmitter.broadcast({ type: 'soundMusic', name: 'bgm_freespin' } as any);
 					show.set(1, { duration: 0 });
+					// round 3b: the feature plays on the house painting's own stage
+					houseCam.ref = 'basegame';
+					setHouseStage(houseWideAvailable());
+				},
+				// round 3b: the camera pulls back as the cloth parts, one gesture
+				onOpening: () => {
+					revealed = onRevealed?.();
 				},
 			} as any);
 			context.eventEmitter.broadcast({ type: 'boardFrameGlowShow' } as any);
 			// round 1 (judge C: "a 62x buy opens on nothing" for ~3 s): the starting
 			// reels land while the camera is still pulling back to the house
-			const revealed = onRevealed?.();
+			if (!revealed) revealed = onRevealed?.();
 			context.eventEmitter.broadcast({ type: 'pipMood', mood: 'watch' } as any);
 			await wait(250);
 			await land(coins);
@@ -433,20 +449,20 @@
 				<Sprite key={r.kind === 'double' ? 'sym_C_x2' : 'sym_C'} anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.04} />
 				<Sprite key={r.kind === 'double' ? 'sym_C_x2_plate' : 'sym_C_plate'} anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} />
 				<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.3} height={SYMBOL_SIZE * 1.3} alpha={r.flash.current * 0.9} blendMode="add" />
-				<Text anchor={0.5} y={SYMBOL_SIZE * 0.225} text={money(r.value).replace(/\.00(?=\D*$)/, '')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (money(r.value).length > 6 ? 0.18 : 0.24), fill: 0x0f0d09, letterSpacing: 1 }} />
+				<Text anchor={0.5} y={SYMBOL_SIZE * 0.225} text={money(r.value).replace(/\.00(?=\D*$)/, '')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (money(r.value).length > 6 ? 0.2 : 0.27), fill: 0x0f0d09, letterSpacing: 0.5 }} />
 				</Container>
 		{/each}
 
 		<!-- judge round 8 ("RESPINS" and "TOTAL" unreadable at 920x520): both on
 		     the painted ticket of the free spins counter, hung over the frame's top
 		     moulding (respins left) and under its bottom one (the total) -->
-		<Container x={respinsBelow ? boardCenterX + PX - TKW * 0.53 * PK : boardCenterX} y={respinsBelow ? frameBottomY + TKH * 0.12 * PK : frameTopY - TKH * 0.4} scale={(1 + bulbFlash * 0.12) * PK} visible={!stateBigWin.cardUp && !ended}>
+		<Container x={respinsBelow ? boardCenterX + PX - TKW * 0.53 * PK : boardCenterX} y={respinsBelow ? frameBottomY + TKH * 0.12 * PK : frameTopY - TKH * 0.4} scale={(1 + bulbFlash * 0.12) * PK} visible={!stateBigWin.cardUp && !ended && hudA.current > 0.01} alpha={hudA.current}>
 			<Sprite key="plaque_long" anchor={0.5} width={TKW} height={TKH} />
 			<Text anchor={0.5} y={-TKH * 0.18} text="RESPINS" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
 			<Text anchor={0.5} y={TKH * 0.15} text={`${respins}`} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
 		</Container>
 		{#if total > 0 && !ended}
-			<Container x={respinsBelow ? boardCenterX + PX + TKW * 0.53 * PK : boardCenterX} y={frameBottomY + TKH * 0.12 * PK} visible={!stateBigWin.cardUp} scale={totalBump.current * PK}>
+			<Container x={respinsBelow ? boardCenterX + PX + TKW * 0.53 * PK : boardCenterX} y={frameBottomY + TKH * 0.12 * PK} visible={!stateBigWin.cardUp && hudA.current > 0.01} alpha={hudA.current} scale={totalBump.current * PK}>
 				<Sprite key="plaque_long" anchor={0.5} width={TKW} height={TKH} />
 				<Text anchor={0.5} y={-TKH * 0.18} text="TOTAL" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
 				<Text anchor={0.5} y={TKH * 0.15} text={money(total)} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />

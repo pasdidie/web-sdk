@@ -19,8 +19,8 @@
 	let id = 0;
 
 	context.eventEmitter.subscribeOnMount({
-		transition: async ({ title, sub, countdown, onClosed }) => {
-			call = { title, sub, countdown, onClosed, id: ++id };
+		transition: async ({ title, sub, countdown, onClosed, onOpening }) => {
+			call = { title, sub, countdown, onClosed, onOpening, id: ++id };
 			await waitForResolve((resolve) => (oncomplete = resolve));
 		},
 	});

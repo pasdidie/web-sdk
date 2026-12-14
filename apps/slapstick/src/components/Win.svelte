@@ -447,6 +447,15 @@
 		if (!(p.height > 0) || !Number.isFinite(p.y)) return 0;
 		return Math.max(0, p.x + p.height * 0.62 + 330 - cardAt.x);
 	});
+	// round 3b (920: PRESS ANYWHERE ran into the finale card's right frame): the
+	// caption is set to fit between its centre and the painted frame's inner edge
+	const finCaptionW = $derived.by(() => {
+		if (!finale || portrait) return undefined;
+		const mainL = context.stateLayoutDerived.mainLayout();
+		const cvs = context.stateLayoutDerived.canvasSizes();
+		const innerRight = mainL.width / 2 + (cvs.width * 0.405) / mainL.scale;
+		return Math.max(260, 2 * (innerRight - (captionX + finShift)));
+	});
 	// the finale plate's width: covers the visible canvas around the card panel
 	const gfW = $derived.by(() => {
 		const mainL = context.stateLayoutDerived.mainLayout();
@@ -544,7 +553,7 @@
 		{#if exit.current <= 0 && exit.target <= 0}
 			<!-- judge round 9: the caption waits for the card to land (the bar is still
 			     stepping aside during the first 0.4 s, it faded in over it) -->
-			<PressToContinue showText={landed && cardSettled && (!finale || bigDone)} at={{ x: captionX + finShift, y: finale && tier >= TIERS.length - 1 && !portrait ? cardAt.y + cardAt.width * 0.4 : cardAt.captionY }} onpress={() => (bigDone ? close() : skip())} />
+			<PressToContinue maxWidth={finCaptionW} showText={landed && cardSettled && (!finale || bigDone)} at={{ x: captionX + finShift, y: finale && tier >= TIERS.length - 1 && !portrait ? cardAt.y + cardAt.width * 0.4 : cardAt.captionY }} onpress={() => (bigDone ? close() : skip())} />
 		{/if}
 		{#if flash.current > 0.01}
 			<!-- round 1 (judge B: the finale opened on a white flash over a ghost of the

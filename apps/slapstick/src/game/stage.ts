@@ -132,7 +132,7 @@ export const houseWideAvailable = () => !!wideShot(stateLayoutDerived.canvasSize
 /** the camera at its current t, or null for the plain stage view */
 export const houseShot = (canvas: Canvas) => {
 	const t = houseCam.t;
-	if (t <= 0) return null;
+	if (t <= 0 && houseCam.stageMix <= 0) return null;
 	const shot = wideShot(canvas);
 	if (!shot) return null;
 	const c = { x: shot.cF.x + (shot.cH.x - shot.cF.x) * t, y: shot.cF.y + (shot.cH.y - shot.cF.y) * t };
@@ -170,6 +170,9 @@ export const housePoint = (canvas: Canvas, fx: number, fy: number) => {
 export const stageAlpha = (canvas: Canvas) => {
 	const s = houseShot(canvas);
 	if (!s) return 1;
+	// round 3b: the feature's stage view is the house painting itself (set
+	// behind the closed curtain): the stage plates are simply not there
+	if (houseCam.stageMix > 0) return 1 - houseCam.stageMix;
 	// round 2 (lead animator: two prosceniums ghosted over each other for half
 	// the move): the stage plate hands over in the first few frames of the move
 	// (t < 0.1, ~2-3 frames on the ease-out), hidden by the motion, never a long dissolve

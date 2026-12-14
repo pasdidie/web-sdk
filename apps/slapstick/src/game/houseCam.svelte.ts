@@ -21,7 +21,36 @@ export const houseCam = $state({
 	// entry plays a reveal: the camera pulls back further (0..1 = up to ~22 %
 	// smaller) to show the whole house, holds, then pushes in to the playing shot
 	reveal: 0,
+	// round 3b (judges: two theatres swapped / ghosted at the start of the
+	// pull-back): while a bonus feature runs in the wide shot, the stage view IS
+	// the house painting, framed on its own stage. Set behind the closed curtain,
+	// so the pull-back is one continuous move on one painting.
+	stage: false,
+	// 0..1, eased: how much the house painting has taken the stage (the hem of
+	// the closed curtain leaves the stage floor in view: no one-frame swap)
+	stageMix: 0,
 });
+
+let mixRaf = 0;
+/** the bonus feature takes / leaves the house painting's stage (call behind the closed curtain) */
+export const setHouseStage = (on: boolean, ms = 260) => {
+	houseCam.stage = on;
+	cancelAnimationFrame(mixRaf);
+	const from = houseCam.stageMix;
+	const to = on ? 1 : 0;
+	if (from === to) return;
+	if (prefersReducedMotion() || ms <= 0) {
+		houseCam.stageMix = to;
+		return;
+	}
+	const t0 = performance.now();
+	const tick = (now: number) => {
+		const u = Math.min(1, (now - t0) / ms);
+		houseCam.stageMix = from + (to - from) * u * u * (3 - 2 * u);
+		if (u < 1) mixRaf = requestAnimationFrame(tick);
+	};
+	mixRaf = requestAnimationFrame(tick);
+};
 
 let revealRaf = 0;
 const smooth = (u: number) => u * u * (3 - 2 * u);

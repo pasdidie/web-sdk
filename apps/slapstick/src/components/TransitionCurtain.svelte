@@ -4,6 +4,9 @@
 		sub?: string;
 		countdown?: boolean;
 		onClosed?: () => void | Promise<void>;
+		// round 3b: called as the cloth starts to open (the camera move of the
+		// new scene starts with it: one continuous gesture, no wait after)
+		onOpening?: () => void;
 	};
 	// true while the main curtain is travelling or shut: stage furniture that
 	// stands in front of it (the max-win plaque) steps away meanwhile
@@ -147,12 +150,27 @@
 				let ratio = 0;
 				for (let r = 0; r < R; r++) {
 					const p = Math.max(-0.08, Math.min(1.08, rowV[r]));
-					const y = (r / (R - 1)) * H;
+					const d = r / (R - 1);
+					// round 3b (judges: the opening read as a rectangular wipe): a
+					// traveler curtain is DRAWN, it does not shrink evenly. The cloth
+					// bunches at the wing first while the leading folds keep their
+					// width and travel with the edge, and the leading hem corner
+					// lifts in a small swag while the rod moves.
+					// and it parts like a tableau curtain: each half is hauled up
+					// and aside from its lower inner corner, so the opening is a
+					// widening tent (wide at the floor, closed at the top), not a slot
+					const pc = Math.pow(Math.max(0, Math.min(1, p)), 1 + 1.15 * d);
+					const bunch = 1 + 1.5 * (1 - pc);
+					const moving = Math.sin(pc * Math.PI);
+					let w0 = 0;
 					for (let k = 0; k < 2; k++) {
 						const u = (c + k) / (C - 1); // 0 wing .. 1 seam
-						const closedX = u * halfW;
+						const closedX = Math.pow(u, bunch) * halfW;
 						const openX = -gw * 1.15 + u * gw;
-						let x = openX + (closedX - openX) * p;
+						let x = openX + (closedX - openX) * (p > 1 ? p : pc + Math.min(0, p));
+						if (k === 0) w0 = x;
+						else ratio += Math.max(0.16, Math.min(1, (x - w0) / (halfW / (C - 1)))) / R;
+						const y = d * H - moving * u * u * d * d * H * 0.11;
 						if (half.side === 'R') x = W - x;
 						const v = r * 2 + k;
 						s.pos[v * 2] = x;
@@ -161,13 +179,15 @@
 						s.uvs[v * 2] = tu;
 						s.uvs[v * 2 + 1] = r / (R - 1);
 					}
-					ratio += Math.max(0.16, Math.min(1, p)) / R;
 				}
 				s.mesh.geometry.getBuffer('aPosition').update();
 				s.mesh.geometry.getBuffer('aUV').update();
 				// gathered folds turn away from the light: darker, with a little
-				// per-fold variation so the bunched cloth keeps its relief
-				const shade = 0.55 + 0.45 * ratio - (1 - ratio) * 0.12 * (c % 2);
+				// per-fold variation so the bunched cloth keeps its relief; the
+				// leading fold rolls over in its own shadow while it travels
+				const travel = Math.sin(Math.max(0, Math.min(1, rodT)) * Math.PI);
+				const lead = c >= nStrips - 2 ? 0.22 * travel * (c === nStrips - 1 ? 1 : 0.5) : 0;
+				const shade = 0.55 + 0.45 * ratio - (1 - ratio) * 0.12 * (c % 2) - lead;
 				const g = Math.round(255 * Math.max(0.35, Math.min(1, shade)));
 				s.mesh.tint = (g << 16) | (g << 8) | g;
 			}
@@ -459,8 +479,9 @@
 		await wait(brisk ? 60 : 200);
 		sfx('sfx_slide_up');
 		curtainState.closed = false;
-		moveRod(0, still ? 1 : brisk ? 560 : 850);
-		await wait(still ? 0 : brisk ? 580 : 880);
+		call.onOpening?.();
+		moveRod(0, still ? 1 : brisk ? 620 : 980);
+		await wait(still ? 0 : brisk ? 640 : 1000);
 		// judge round 14 (390x844 Silver Reels: RESPINS / TOTAL and the first
 		// lock ran while the soft hem rows still covered the outer columns):
 		// the call only ends once every row of the cloth is really open
