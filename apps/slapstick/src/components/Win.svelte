@@ -90,7 +90,8 @@
 	];
 	const titleOf = (i: number) => TIER_TITLES[TIERS[i].alias];
 	// lettered tier words (assets/processed/r2 title_*.webp): width / height
-	const TITLE_ASPECT: Record<string, number> = { big: 890 / 260, superwin: 894 / 163, mega: 891 / 147, epic: 896 / 148, max: 905 / 147 };
+	// round 3: one hand-lettered deco family (assets/processed/r3)
+	const TITLE_ASPECT: Record<string, number> = { big: 502 / 146, superwin: 844 / 147, mega: 953 / 144, epic: 968 / 145, max: 1360 / 508 };
 	// whole count-up per final tier (s)
 	const TOTAL_S: Record<string, number> = { big: 2.6, superwin: 3.6, mega: 4.4, epic: 5, max: 8 };
 	const HOLD_MS = 800; // round 1 (judge B: 1.6 s still hold) // final amount on screen before the card leaves on its own
@@ -499,11 +500,11 @@
 					<Container scale={textScale}>
 					{#key tier}
 						{#if tierData}
-							<PopIn y={-SYMBOL_SIZE * 0.92} fade={false} amp={0.28}>
+							<PopIn y={-SYMBOL_SIZE * (tierData.alias === 'max' ? 1.2 : 0.92)} fade={false} amp={0.28}>
 								<!-- round 2 art (art director: typed tier words): the lettered
 								     tier word painted for each tier, sized inside the card -->
 								{@const asp = TITLE_ASPECT[tierData.alias] ?? 6}
-								{@const th = Math.min(SYMBOL_SIZE * (0.5 + tier * 0.03), (cardInnerW * (finale ? 0.9 : 0.96)) / asp)}
+								{@const th = tierData.alias === 'max' ? Math.min(SYMBOL_SIZE * 1.45, (cardInnerW * 1.25) / asp) : Math.min(SYMBOL_SIZE * (0.5 + tier * 0.03), (cardInnerW * (finale ? 0.9 : 0.96)) / asp)}
 								<Sprite anchor={0.5} key={`title_${tierData.alias}`} width={th * asp} height={th} />
 							</PopIn>
 						{/if}

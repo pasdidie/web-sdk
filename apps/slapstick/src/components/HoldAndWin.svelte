@@ -107,6 +107,8 @@
 		}
 		shakeCamera(12, 520);
 	};
+	const bannerArt = $derived(banner === 'FULL HOUSE' || banner === 'FULL HOUSE DOUBLED!' ? 'title_fullhouse' : banner === 'DOUBLED!' ? 'title_doubled' : '');
+	const subArt = $derived(banner === 'FULL HOUSE DOUBLED!' ? 'title_doubled' : '');
 	let time = $state(0);
 
 	const cellX = (reel: number) => getSymbolX(reel);
@@ -426,13 +428,12 @@
 				<!-- round 2 (art director / player: two icons for one mechanic): the
 				     Silver Reels board holds the same film canister as the reels, its
 				     value on the canister's own painted plate -->
-				<Sprite key="sym_C" anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.04} />
-				<Sprite key="sym_C_plate" anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} />
+				<!-- r3: the x2 canister is its own painting (a bright riveted band on the
+				     same tin), no overprinted glyph -->
+				<Sprite key={r.kind === 'double' ? 'sym_C_x2' : 'sym_C'} anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.04} />
+				<Sprite key={r.kind === 'double' ? 'sym_C_x2_plate' : 'sym_C_plate'} anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} />
 				<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.3} height={SYMBOL_SIZE * 1.3} alpha={r.flash.current * 0.9} blendMode="add" />
-				{#if r.kind === 'double'}
-					<Container x={SYMBOL_SIZE * 0.3} y={-SYMBOL_SIZE * 0.3}><Sprite key="plaque_short" anchor={0.5} width={SYMBOL_SIZE * 0.42} height={SYMBOL_SIZE * 0.25} /><Text anchor={0.5} y={SYMBOL_SIZE * 0.02} text="×2" style={silverText(SYMBOL_SIZE * 0.15)} /></Container>
-				{/if}
-				<Text anchor={0.5} y={SYMBOL_SIZE * 0.4} text={money(r.value).replace(/\.00(?=\D*$)/, '')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (money(r.value).length > 6 ? 0.19 : 0.25), fill: 0x0f0d09, letterSpacing: 1 }} />
+				<Text anchor={0.5} y={SYMBOL_SIZE * 0.225} text={money(r.value).replace(/\.00(?=\D*$)/, '')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (money(r.value).length > 6 ? 0.18 : 0.24), fill: 0x0f0d09, letterSpacing: 1 }} />
 				</Container>
 		{/each}
 
@@ -476,18 +477,28 @@
 			/>
 			<Container x={boardCenterX} y={(top + bottom) / 2} scale={bannerPop.current * (fullHouseCard ? fhSlam.current : 1)}>
 				<Sprite key="banner_frame" anchor={0.5} width={CW} height={CH} />
-				<Text
-					anchor={0.5}
-					y={-CH * 0.22}
-					text={banner}
-					style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.34 * FK, fill: 0xf2eee4, letterSpacing: 3 }}
-				/>
-				<Text
-					anchor={0.5}
-					y={CH * 0.02}
-					text={bannerSub}
-					style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.26 * FK * FK, fill: 0xffffff, letterSpacing: 2 }}
-				/>
+				<!-- round 3 art: FULL HOUSE / DOUBLED x2 are hand-lettered paintings
+				     (deco family of the big-win tiers); other titles stay typed -->
+				{#if bannerArt}
+					<Sprite key={bannerArt} anchor={0.5} y={-CH * 0.2} width={CW * 0.78} height={CW * 0.78 * 0.198} />
+				{:else}
+					<Text
+						anchor={0.5}
+						y={-CH * 0.22}
+						text={banner}
+						style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.34 * FK, fill: 0xf2eee4, letterSpacing: 3 }}
+					/>
+				{/if}
+				{#if subArt}
+					<Sprite key={subArt} anchor={0.5} y={CH * 0.03} width={CW * 0.5} height={CW * 0.5 * 0.194} />
+				{:else}
+					<Text
+						anchor={0.5}
+						y={CH * 0.02}
+						text={bannerSub}
+						style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.26 * FK * FK, fill: 0xffffff, letterSpacing: 2 }}
+					/>
+				{/if}
 				<Text
 					anchor={0.5}
 					y={CH * 0.25}

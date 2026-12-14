@@ -74,16 +74,17 @@
 {/if}
 
 {#if props.rawSymbol.name === 'C' && props.state !== 'spin'}
-	<!-- sym_C_plate is the plate cut out on the same 512 frame (plate centre at
-	     y 0.883 of the art, ~53 % wide): the value is set on it in the game face -->
+	<!-- sym_C_plate is the plate cut out on the same 512 frame (r3 tin: plate
+	     centre at y ~0.715 of the art, on the tin's side wall): the value is set
+	     on it in the game face -->
 	<Container x={props.x} y={props.y}>
 		<Sprite anchor={0.5} key="sym_C_plate" width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} />
 		{#if prizeText}
 			<Text
 				anchor={0.5}
-				y={SYMBOL_SIZE * 0.4}
+				y={SYMBOL_SIZE * 0.225}
 				text={prizeText}
-				style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (prizeText.length > 5 ? 0.16 : 0.2), fill: 0x0f0d09, letterSpacing: 1 }}
+				style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (prizeText.length > 5 ? 0.17 : 0.23), fill: 0x0f0d09, letterSpacing: 1 }}
 			/>
 		{/if}
 	</Container>

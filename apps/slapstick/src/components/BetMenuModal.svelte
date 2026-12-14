@@ -79,7 +79,7 @@
 		<button class="scrim" aria-label="close" onclick={close}></button>
 		<OnHotkey hotkey="Escape" onpress={close} />
 		<div class="fit" use:fitToViewport>
-			<section class="panel" style="--frame: url({panelArt.frame})" in:scale={{ start: 0.94, duration: 240, easing: cubicOut }}>
+			<section class="panel" style="--frame: url({panelArt.frame}); --btn2: url({panelArt.btnSecondary}); --btn1: url({panelArt.btnPrimary}); --round: url({panelArt.btnRound}); --roundp: url({panelArt.btnRoundPressed})" in:scale={{ start: 0.94, duration: 240, easing: cubicOut }}>
 				<button class="x" aria-label="close" onclick={close}>×</button>
 				<header>
 					<span class="rule"></span>
@@ -171,9 +171,10 @@
 		width: 36px;
 		height: 36px;
 		padding: 0 0 3px;
+		border: 0;
 		border-radius: 50%;
-		border: 2px solid #cfcabf;
-		background: radial-gradient(circle at 50% 35%, #2a2926, #050505 70%);
+		background: var(--round) center / 100% 100% no-repeat;
+		box-shadow: none;
 		color: #f2eee4;
 		font-family: 'Limelight', serif;
 		font-size: 24px;
@@ -241,17 +242,22 @@
 		width: 52px;
 		height: 52px;
 		padding: 0 0 4px;
+		border: 0;
 		border-radius: 50%;
-		border: 2px solid #cfcabf;
-		background: radial-gradient(circle at 50% 35%, #2e2d2a, #050505 70%);
-		box-shadow: 0 0 0 4px #0b0b0a, 0 0 0 5px rgba(242, 238, 228, 0.25);
+		background: var(--round) center / 100% 100% no-repeat;
+		box-shadow: none;
 		color: #fffdf6;
 		font-size: 30px;
 		line-height: 1;
 		transition: transform 0.08s, background 0.12s;
 	}
 	.step:hover:not(:disabled) {
-		background: #2a2926;
+		filter: brightness(1.12);
+	}
+	.step:active:not(:disabled),
+	.x:active {
+		background-image: var(--roundp);
+		transform: scale(0.97);
 	}
 	.step:active:not(:disabled) {
 		transform: scale(0.94);
@@ -305,12 +311,18 @@
 		color: #3a3732;
 	}
 	.confirm {
-		height: 52px;
-		border: 0;
-		border-radius: 3px;
-		background: linear-gradient(180deg, #fffdf6, #d6d1c6 45%, #8d887d);
-		box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 #57534b, 0 0 0 1px #000;
-		color: #0b0b0a;
+		height: 56px;
+		/* round 3 art: the painted primary button (silver rim, bulb rail) */
+		border-style: solid;
+		border-width: 16px 24px;
+		border-image: var(--btn1) 70 90 fill / 16px 24px stretch;
+		border-radius: 0;
+		background: none;
+		box-shadow: none;
+		color: #fffdf6;
+		text-shadow: 0 0 10px rgba(255, 246, 220, 0.55);
+		padding: 0;
+		line-height: 1;
 		font-family: 'Limelight', serif;
 		font-size: 20px;
 		letter-spacing: 0.18em;
@@ -320,7 +332,7 @@
 		filter: brightness(1.08);
 	}
 	.confirm:active {
-		transform: translateY(1px);
+		transform: scale(0.97);
 	}
 	@media (max-width: 640px) {
 		.panel {

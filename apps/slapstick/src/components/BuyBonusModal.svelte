@@ -138,7 +138,7 @@
 		{#if open}
 			<OnHotkey hotkey="Escape" onpress={close} />
 			<div class="fit" use:fitToViewport>
-			<section class="panel" style="--frame: url({panelArt.frame}); --btn: url({panelArt.button}); --n: {Math.max(1, buys.length)}" in:scale={{ start: 0.94, duration: 260, easing: cubicOut }}>
+			<section class="panel" style="--frame: url({panelArt.frame}); --btn: url({panelArt.button}); --btn2: url({panelArt.btnSecondary}); --btn1: url({panelArt.btnPrimary}); --round: url({panelArt.btnRound}); --roundp: url({panelArt.btnRoundPressed}); --n: {Math.max(1, buys.length)}" in:scale={{ start: 0.94, duration: 260, easing: cubicOut }}>
 				<button class="x" aria-label="close" onclick={close}>×</button>
 
 				<header>
@@ -204,7 +204,7 @@
 		{#if confirming && selected}
 			<OnHotkey hotkey="Escape" onpress={back} />
 			<div class="fit" use:fitToViewport>
-			<section class="panel confirm" style="--frame: url({panelArt.frame}); --btn: url({panelArt.button})" in:scale={{ start: 0.94, duration: 220, easing: cubicOut }}>
+			<section class="panel confirm" style="--frame: url({panelArt.frame}); --btn: url({panelArt.button}); --btn2: url({panelArt.btnSecondary}); --btn1: url({panelArt.btnPrimary}); --round: url({panelArt.btnRound}); --roundp: url({panelArt.btnRoundPressed})" in:scale={{ start: 0.94, duration: 220, easing: cubicOut }}>
 				<header>
 					<span class="rule"></span>
 					<h2>{selected.text.title}</h2>
@@ -295,9 +295,10 @@
 		width: 36px;
 		height: 36px;
 		padding: 0 0 3px;
+		border: 0;
 		border-radius: 50%;
-		border: 2px solid #cfcabf;
-		background: radial-gradient(circle at 50% 35%, #2a2926, #050505 70%);
+		background: var(--round) center / 100% 100% no-repeat;
+		box-shadow: none;
 		color: #f2eee4;
 		font-family: 'Limelight', serif;
 		font-size: 24px;
@@ -573,15 +574,21 @@
 		width: 40px;
 		height: 40px;
 		padding: 0 0 3px;
+		border: 0;
 		border-radius: 50%;
-		border: 2px solid #cfcabf;
-		background: radial-gradient(circle at 50% 35%, #2a2926, #050505 70%);
+		background: var(--round) center / 100% 100% no-repeat;
+		box-shadow: none;
 		color: #fffdf6;
 		font-size: 24px;
 		line-height: 1;
 	}
 	.step:hover:not(:disabled) {
-		background: #2a2926;
+		filter: brightness(1.12);
+	}
+	.step:active:not(:disabled),
+	.x:active {
+		background-image: var(--roundp);
+		transform: scale(0.97);
 	}
 	.step:disabled {
 		opacity: 0.3;
@@ -635,17 +642,23 @@
 	}
 	.ghost {
 		height: 50px;
-		border: 1px solid rgba(242, 238, 228, 0.5);
-		border-radius: 3px;
-		background: transparent;
+		/* round 3 art: the painted secondary button (rivets, no bulbs) */
+		border-style: solid;
+		border-width: 12px 18px;
+		border-image: var(--btn2) 50 70 fill / 12px 18px stretch;
+		border-radius: 0;
+		background: none;
 		color: #e4dfd3;
 		font-family: 'Limelight', serif;
 		font-size: 16px;
 		letter-spacing: 0.14em;
 	}
 	.ghost:hover {
-		border-color: #fffdf6;
+		filter: brightness(1.1);
 		color: #fff;
+	}
+	.ghost:active {
+		transform: scale(0.97);
 	}
 
 	/* ---------------------------------------------------------- small screens */

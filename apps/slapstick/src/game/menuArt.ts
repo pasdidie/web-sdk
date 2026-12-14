@@ -12,6 +12,13 @@ export const panelArt = {
 	// switch, lever left = off, lever right with the lamp lit = on (aligned pair)
 	switchOff: new URL('../../assets/sprites/slapstick/ui/r2/switch_off.webp', import.meta.url).href,
 	switchOn: new URL('../../assets/sprites/slapstick/ui/r2/switch_on.webp', import.meta.url).href,
+	// round 3 art (art director: CSS outline CANCEL, stock CSS circles): the
+	// painted button kit in the console's silver, blank, labels in code
+	btnPrimary: new URL('../../assets/sprites/slapstick/ui/r3/btn_primary.webp', import.meta.url).href,
+	btnSecondary: new URL('../../assets/sprites/slapstick/ui/r3/btn_secondary.webp', import.meta.url).href,
+	btnRound: new URL('../../assets/sprites/slapstick/ui/r3/btn_round.webp', import.meta.url).href,
+	btnRoundPressed: new URL('../../assets/sprites/slapstick/ui/r3/btn_round_pressed.webp', import.meta.url).href,
+	cartouche: new URL('../../assets/sprites/slapstick/ui/r3/cartouche_paytable.webp', import.meta.url).href,
 };
 
 // pass H2 (judge round 4: the cards showed a cartoon Pip in a black tuxedo,

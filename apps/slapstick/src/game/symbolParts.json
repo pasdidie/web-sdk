@@ -6,11 +6,11 @@
     "key": "part_L1_spin0",
     "light": "part_L1_light0",
     "c": [
-     275,
-     256
+     280,
+     245
     ],
-    "size": 404,
-    "sx": 0.8333
+    "size": 364,
+    "sx": 0.875
    }
   ],
   "over": "part_L1_over"
@@ -22,20 +22,20 @@
     "key": "part_S_body_spin0",
     "light": "part_S_body_light0",
     "c": [
-     263.5,
-     94.5
+     157.5,
+     111.5
     ],
-    "size": 128,
+    "size": 116,
     "sx": 1.0
    },
    {
     "key": "part_S_body_spin1",
     "light": "part_S_body_light1",
     "c": [
-     394.0,
-     88.0
+     342.5,
+     108.5
     ],
-    "size": 120,
+    "size": 124,
     "sx": 1.0
    }
   ]
@@ -45,8 +45,8 @@
   "hinge": {
    "key": "part_H2_stick",
    "pivot": [
-    100,
-    148
+    140,
+    172
    ],
    "close": 0.23
   }
@@ -56,7 +56,7 @@
    {
     "key": "part_L2_k0",
     "c": [
-     102,
+     104,
      80
     ],
     "size": 48
@@ -64,24 +64,24 @@
    {
     "key": "part_L2_k1",
     "c": [
-     240,
-     50
+     184,
+     60
     ],
     "size": 48
    },
    {
     "key": "part_L2_k2",
     "c": [
-     300,
-     62
+     264,
+     42
     ],
     "size": 48
    },
    {
     "key": "part_L2_k3",
     "c": [
-     390,
-     52
+     389,
+     45
     ],
     "size": 48
    }

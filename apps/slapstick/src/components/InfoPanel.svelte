@@ -14,7 +14,7 @@
 	const props: Props = $props();
 </script>
 
-<div class="sk-panel" role="dialog" aria-label={props.title} style="--sk-frame: url({panelArt.frame})">
+<div class="sk-panel" role="dialog" aria-label={props.title} style="--sk-frame: url({panelArt.frame}); --sk-cartouche: url({panelArt.cartouche})">
 	<header class="sk-panel-head">
 		<span class="sk-rule" aria-hidden="true"></span>
 		<h1>{props.title}</h1>

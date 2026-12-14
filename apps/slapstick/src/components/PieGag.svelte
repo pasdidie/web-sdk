@@ -13,7 +13,8 @@
 	 * the cell turns into a Wild underneath, then the cream slides down and
 	 * fades. Main-container coordinates (Pip and the board live there).
 	 */
-	import { Container, Sprite } from 'pixi-svelte';
+	import { Container, Sprite, Text } from 'pixi-svelte';
+	import { stateI18nDerived } from 'state-shared';
 	import { stateBet } from 'state-shared';
 
 	import { getContext } from '../game/context';
@@ -36,6 +37,9 @@
 		splatScale: number;
 		splatAlpha: number;
 		splatDrop: number;
+		cellX: number;
+		cellY: number;
+		cellScale: number;
 	};
 	let pies = $state<Pie[]>([]);
 	let nextId = 0;
@@ -80,6 +84,9 @@
 				splatScale: 0,
 				splatAlpha: 1,
 				splatDrop: 0,
+				cellX: to.x,
+				cellY: to.y,
+				cellScale: to.scale,
 			});
 			pies.push(pie);
 			const flight = FLIGHT_MS * turbo;
@@ -149,6 +156,12 @@
 	{:else}
 		<Container x={pie.x} y={pie.y + pie.splatDrop} alpha={pie.splatAlpha}>
 			<Sprite key="fx_splat" anchor={0.5} width={SYMBOL_SIZE * 1.25 * pie.splatScale} height={SYMBOL_SIZE * 1.25 * pie.splatScale} />
+		</Container>
+		<!-- round 3 (art director: the splat hid the WILD ribbon): the new Wild's
+		     ribbon is drawn again above the cream, so WILD stays readable -->
+		<Container x={pie.cellX} y={pie.cellY + SYMBOL_SIZE * 0.4 * pie.cellScale} scale={pie.cellScale}>
+			<Sprite anchor={0.5} key="sym_ribbon" width={SYMBOL_SIZE * 1.1} height={SYMBOL_SIZE * 0.3} />
+			<Text anchor={0.5} text={stateI18nDerived.translate('WILD')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.15, fill: 0xf2eee4, letterSpacing: 2 }} />
 		</Container>
 	{/if}
 {/each}

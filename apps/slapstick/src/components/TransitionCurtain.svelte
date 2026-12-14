@@ -202,7 +202,21 @@
 	// hand + flicker scratches), so 3-2-1 is not a static black card
 	const leader = new PIXI.Graphics();
 	const scratches = new PIXI.Graphics();
-	cardInner.addChild(cardSprite, leader, scratches, txtBig, txtSub);
+	// round 3 art: the feature titles are hand-lettered paintings (same deco
+	// family as the big-win tiers); the typed title stays as the fallback for
+	// any other title or language
+	const titleArt = new PIXI.Sprite(PIXI.Texture.EMPTY);
+	titleArt.anchor.set(0.5);
+	titleArt.visible = false;
+	let letterKey = '';
+	const LETTERING: Record<string, string> = {
+		'SILVER REELS': 'title_silverreels',
+		PREMIERE: 'title_premiere',
+		'THE PREMIERE': 'title_premiere',
+		'10 FREE SPINS': 'title_freespins10',
+		'THE END': 'title_theend',
+	};
+	cardInner.addChild(cardSprite, leader, scratches, txtBig, titleArt, txtSub);
 	let leaderT = -1; // 0..1 sweep of the current number, -1 = off
 	let flash = 0; // premiere: photographers' flashbulbs (white pops)
 	let reelSpin = 0; // silver reels: the card turns like a reel on its axle
@@ -255,6 +269,19 @@
 		txtBig.scale.set(digitPop * fitBig);
 		txtSub.scale.set(fitSub);
 		txtBig.y = !digit && line2 ? -ch * 0.1 : 0;
+		const art = !digit && letterKey ? (app.stateApp.loadedAssets?.[letterKey] as PIXI.Texture | undefined) : undefined;
+		if (art) {
+			if (titleArt.texture !== art) titleArt.texture = art;
+			const aw = cw * 0.8;
+			const ah = Math.min(ch * (line2 ? 0.46 : 0.62), (aw * art.height) / art.width);
+			titleArt.scale.set(ah / art.height);
+			titleArt.y = txtBig.y;
+			titleArt.visible = true;
+			txtBig.visible = false;
+		} else {
+			titleArt.visible = false;
+			txtBig.visible = true;
+		}
 		txtSub.y = ch * 0.17;
 		txtSub.visible = !digit && !!line2;
 		// the leader: crosshair, two rings and a sweeping hand that wipes the
@@ -362,6 +389,7 @@
 	let playing = 0;
 	const play = async (call: CurtainCallOptions & { id: number }) => {
 		const title = call.title ?? '';
+		letterKey = '';
 		// pass E (judge: "~5 s where nothing moves, the same for every feature"):
 		// ~2.8 s (3.8 s with the leader), Pip hauls the rope, a touch per feature
 		const isPremiere = /PREMIERE/i.test(title);
@@ -400,6 +428,7 @@
 		}
 		line1 = title ? t(title) : '';
 		line2 = call.sub ? t(call.sub) : '';
+		letterKey = title && t(title) === title ? (LETTERING[title] ?? '') : '';
 		pop();
 		if (title) {
 			sfx('sfx_youwon_panel');
@@ -408,7 +437,21 @@
 				for (const at of [0, 260, 420]) setTimeout(() => (flash = 0.85), at);
 			}
 			// round 3 (motion judge: feature titles read for less than a second): 1.8 s
-			await wait(still ? 900 : brisk ? 300 : 1800);
+			// round 3 (player judge: ceremony): a tap anywhere skips THE END
+			const holdMs = still ? 900 : brisk ? 300 : 1800;
+			if (title === 'THE END') {
+				await new Promise<void>((res) => {
+					let done = false;
+					const finish = () => {
+						if (done) return;
+						done = true;
+						window.removeEventListener('pointerdown', finish);
+						res();
+					};
+					setTimeout(() => window.addEventListener('pointerdown', finish), 150);
+					setTimeout(finish, holdMs);
+				});
+			} else await wait(holdMs);
 		}
 		// 4. the card is hauled up, the curtain opens on the new scene
 		cardTarget = -2.2;
