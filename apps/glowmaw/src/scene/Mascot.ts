@@ -228,6 +228,14 @@ export class Mascot {
 	private nextIdle = 3000;
 	private tapCooldown = 0;
 	private boredom = 0;
+	/** game speed (0 normal, 1 quick, 2 turbo): fewer and shorter reactions as it rises */
+	speed = 0;
+	/** last time the player did anything (pointer, tap, spin): Maw dozes off after ~30 s */
+	private lastActivity = 0;
+	private dozing = false;
+	private lastSpinClip = '';
+	private lastLossClip = '';
+	private lossCount = 0;
 	private actions: { at: number; fn: () => void }[] = [];
 	// roaming
 	private pos = new PIXI.Point();
@@ -453,6 +461,7 @@ export class Mascot {
 		this.root.on('globalpointermove', (e: PIXI.FederatedPointerEvent) => {
 			this.pointer.copyFrom(e.global);
 			this.pointerSeen = this.now;
+			this.activity();
 		});
 		this.setHeight(this.height);
 	}
@@ -611,21 +620,79 @@ export class Mascot {
 	private teased = false;
 	crouch() {
 		this.legacy?.crouch();
+		this.activity();
 		this.wake();
 		this.comeHome(true);
 		this.spinning = true;
 		this.teased = false;
-		if (this.reduced || !this.built) {
+		if (this.reduced || !this.built || this.speed >= 2) {
+			// turbo / reduced: a quick coil on the springs only, no acted clip
 			this.sy.v -= 1.6;
 			this.sx.v += 1.3;
 			this.oy.v += 140;
-			this.busy(700);
+			this.tilt.v -= 0.4;
+			this.busy(500);
 			return;
 		}
-		// coil and dart at the board, then lean in and watch the reels run
-		void this.play('spinPress').then(() => {
+		// three ways to send the reels, never the same twice running; QUICK keeps the short nod
+		const pool = this.speed === 1 ? ['spinNod'] : ['spinPress', 'spinPress', 'spinNod', 'spinWhip'];
+		let pick = pool[(Math.random() * pool.length) | 0];
+		if (pool.length > 1 && pick === this.lastSpinClip) pick = pool.find((n) => n !== pick)!;
+		this.lastSpinClip = pick;
+		// then lean in and watch the reels run
+		void this.play(pick).then(() => {
 			if (this.spinning && !this.isPlaying('tease')) void this.play('spinWatch');
 		});
+	}
+	/** a spin that paid nothing: at most one reaction in three (never in turbo), alternating moods */
+	noWin() {
+		if (!this.built || this.reduced || this.speed >= 2 || this.clipPlaying) return;
+		this.lossCount++;
+		const every = this.speed === 1 ? 5 : 3;
+		if (this.lossCount % every !== 0 && Math.random() > 0.15) return;
+		const pick = this.lastLossClip === 'shrug' ? 'huff' : 'shrug';
+		this.lastLossClip = pick;
+		void this.play(pick);
+	}
+	/** a tumble chain keeps paying: step 1 = gulp, 2+ = greedy wriggle */
+	cascade(step: number) {
+		if (!this.built || this.reduced || this.speed >= 2) return;
+		if (step <= 0) return;
+		void this.play(step === 1 ? 'gulp' : 'greedy', { keep: true });
+	}
+	/** the player changed the bet (dir) to `level` 0..1 of the range */
+	betChanged(dir: number, level: number) {
+		this.activity();
+		this.wake();
+		if (this.spinning) return;
+		this.lookAt(this.pointer, 700, 2);
+		if (this.built && !this.reduced) void this.play(dir > 0 ? 'betUp' : 'betDown');
+		if (dir > 0) this.flare(0.4 + level * 1.2);
+	}
+	/** Lure Bait (ante) switched */
+	featureToggled(on: boolean) {
+		this.activity();
+		this.wake();
+		if (this.spinning) return;
+		if (this.built && !this.reduced) void this.play(on ? 'perk' : 'betDown');
+	}
+	speedChanged(level: number) {
+		this.activity();
+		this.wake();
+		this.speed = level;
+		if (this.spinning) return;
+		if (this.built && !this.reduced) void this.play(level > 0 ? 'gust' : 'stretch');
+	}
+	/** the player is here: resets the doze timer, a dozing Maw jolts awake */
+	activity() {
+		this.lastActivity = this.now;
+		if (this.dozing) {
+			this.dozing = false;
+			this.lidTarget = 0;
+			this.boredom = 0;
+			if (this.built && !this.reduced) void this.play('startle');
+			this.later(400, () => this.lookAt(this.pointer, 900, 2));
+		}
 	}
 	reelStop(at: PIXI.PointData, strong: boolean) {
 		this.legacy?.reelStop(at, strong);
@@ -767,6 +834,10 @@ export class Mascot {
 	}
 	wake() {
 		this.legacy?.wake();
+		if (this.dozing) {
+			this.activity();
+			return;
+		}
 		if (this.boredom > 0) {
 			this.boredom = 0;
 			this.eyeWideTarget = 1;
@@ -897,6 +968,7 @@ export class Mascot {
 	}
 
 	private tap() {
+		this.activity();
 		if (this.now < this.tapCooldown) return;
 		this.tapCooldown = this.now + 900;
 		this.wake();
@@ -1054,6 +1126,17 @@ export class Mascot {
 		}
 		this.stepClips(dt);
 		const c = this.c;
+		// ~30 s without the player: Maw dozes (heavy lids, sinks, slow bubbles) until anything happens
+		if (!this.dozing && !this.spinning && now - this.lastActivity > 30000 && now >= this.busyUntil && !this.clipPlaying) {
+			this.dozing = true;
+			this.boredom = 1;
+			this.lidTarget = 0.85;
+		}
+		if (this.dozing) {
+			this.nextIdle = now + 2000;
+			this.nextRoam = now + 4000;
+			if (Math.random() < dt * 0.0006) this.bubbles(1, 0.3);
+		}
 		if (now >= this.nextIdle && now >= this.busyUntil && !this.reduced) {
 			this.idleAction();
 			this.nextIdle = now + rand(2600, 5200) * (this.boredom > 0.5 ? 0.8 : 1);

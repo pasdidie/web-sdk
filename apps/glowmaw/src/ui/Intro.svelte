@@ -7,6 +7,14 @@
 	const props: Props = $props();
 	const max = config.betModes.base.max_win.toLocaleString('en-US');
 	const go = () => props.ready && props.onstart();
+	/** leaving the intro = diving into the water: the card deck rushes past the camera and dissolves into the scene */
+	const dive = (_node: Element) => ({
+		duration: 700,
+		css: (t: number) => {
+			const u = 1 - t;
+			return `opacity: ${Math.min(1, t * 1.6)}; transform: scale(${1 + u * u * 0.35}); filter: blur(${u * 6}px);`;
+		},
+	});
 	const cards = [
 		{ img: 'intro_tumble', title: 'WIN ANYWHERE', text: '8 or more matching symbols anywhere form a win. Winners dissolve and new ones fall from the dark.' },
 		{ img: 'intro_orbs', title: 'GLOW ORBS', text: 'Orbs from ×2 to ×500 add together and multiply the whole tumble win.' },
@@ -18,7 +26,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="intro" class:ready={props.ready} onclick={go} style="--bg: url({assetUrl('bg_far')}); --plaque: url({assetUrl('ui2_plaque')})">
+<div class="intro" out:dive class:ready={props.ready} onclick={go} style="--bg: url({assetUrl('bg_far')}); --plaque: url({assetUrl('ui2_plaque')})">
 	<div class="glow"></div>
 	<img class="logo" src={assetUrl('logo')} alt="Glowmaw" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} />
 	<div class="cards">

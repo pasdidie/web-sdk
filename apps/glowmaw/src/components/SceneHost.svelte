@@ -13,7 +13,7 @@
 	import { sceneRef } from '../game/sceneRef';
 	import { formatCurrency, bookToCurrency, formatBook } from '../game/format';
 	import { t, isSocial as socialText } from '../game/text';
-	import { stateUiGame } from '../game/stateUiGame.svelte';
+	import { stateUiGame, SPEED_NAMES, type SpeedLevel } from '../game/stateUiGame.svelte';
 	import config from '../game/config';
 	import { Scene } from '../scene/Scene';
 	import { UiBar } from '../scene/UiBar';
@@ -32,6 +32,10 @@
 	const sfx = (name: string, o?: { volume?: number; rate?: number }) => context.eventEmitter.broadcast({ type: 'soundOnce', name, rate: o?.rate });
 	const reduced = () => stateUiGame.reducedMotion;
 
+	/** effective speed (a jurisdiction without turbo plays at NORMAL) */
+	const speedLevel = (): SpeedLevel => (stateConfig.jurisdiction.disabledTurbo ? 0 : stateUiGame.speed);
+	/** global tween time scale per speed */
+	const SPEED_SCALE = [1, 1.35, 1.75];
 	const idle = () => context.stateXstateDerived.isIdle();
 	const press = () => context.eventEmitter.broadcast({ type: 'soundPressGeneral' });
 
@@ -68,13 +72,17 @@
 		const opts = [...stateConfig.betAmountOptions].sort((a, b) => a - b);
 		const cur = stateBet.betAmount;
 		const next = dir > 0 ? opts.find((o) => o > cur + 1e-9) : [...opts].reverse().find((o) => o < cur - 1e-9);
-		if (next !== undefined) stateBetDerived.setBetAmount(next);
+		if (next !== undefined) {
+			stateBetDerived.setBetAmount(next);
+			scene?.betChanged(dir, opts.indexOf(next) / Math.max(1, opts.length - 1));
+		}
 	};
 
 	const toggleAnte = () => {
 		press();
 		stateUiGame.anteOn = !stateUiGame.anteOn;
 		stateBet.activeBetModeKey = stateUiGame.anteOn ? 'ante' : 'base';
+		scene?.anteToggled(stateUiGame.anteOn);
 	};
 
 	const actions = {
@@ -82,7 +90,13 @@
 		betUp: () => stepBet(1),
 		betDown: () => stepBet(-1),
 		betMenu: () => idle() && (press(), (stateUiGame.modal = 'bet')),
-		turbo: () => (press(), stateBetDerived.updateIsTurbo(!stateBet.isTurbo, { persistent: true })),
+		turbo: () => {
+			press();
+			const next = ((stateUiGame.speed + 1) % 3) as SpeedLevel;
+			stateUiGame.setSpeed(next);
+			stateUiGame.flashMessage(`SPEED · ${SPEED_NAMES[next]}`, 1400);
+			scene?.speedChanged(next);
+		},
 		auto: () => {
 			press();
 			if (stateBetDerived.hasAutoBetCounter()) stateBet.autoSpinsCounter = 0;
@@ -124,7 +138,8 @@
 			canBet: stateBetDerived.isBetCostAvailable(),
 			spinMode: (isIdle ? 'spin' : 'stop') as 'spin' | 'stop',
 			autoCount: auto,
-			turbo: stateBet.isTurbo,
+			turbo: stateUiGame.speed === 2,
+			speed: stateConfig.jurisdiction.disabledTurbo ? 0 : stateUiGame.speed,
 			sound: stateSound.volumeValueMaster > 0,
 			anteOn: stateUiGame.anteOn,
 			anteCost: stateUiGame.anteOn ? 'ON · 1.25×' : 'OFF',
@@ -155,7 +170,9 @@
 		if (!scene) return;
 		const app = context.stateApp.pixiApplication!;
 		scene.resize(app.screen.width, app.screen.height);
-		anim.speed = stateBet.isTurbo ? 1.6 : 1;
+		anim.speed = SPEED_SCALE[speedLevel()];
+		// the shared bet state keeps its turbo flag in step (TURBO only)
+		if (stateBet.isTurbo !== (speedLevel() === 2)) stateBet.isTurbo = speedLevel() === 2;
 		anim.reducedMotion = reduced();
 		scene.update(ticker.deltaMS);
 		// the bar shows FREE SPINS LEFT itself except in replay (side plaque only then)
@@ -177,7 +194,8 @@
 			formatAmount: formatBook,
 			formatCurrency,
 			bookToCurrency,
-			turbo: () => stateBet.isTurbo,
+			turbo: () => speedLevel() === 2,
+			speed: speedLevel,
 			reducedMotion: reduced,
 			autoplay: () => stateBetDerived.hasAutoBetCounter(),
 			maxWin: config.betModes.base.max_win,

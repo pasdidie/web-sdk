@@ -21,6 +21,8 @@ export type SceneHooks = {
 	formatCurrency: (v: number) => string;
 	bookToCurrency: (bookAmount: number) => number;
 	turbo: () => boolean;
+	/** 0 normal, 1 quick, 2 turbo */
+	speed: () => number;
 	reducedMotion: () => boolean;
 	autoplay: () => boolean;
 	maxWin: number;
@@ -165,6 +167,9 @@ export class Scene {
 	/** scatters landed in the current spin (escalating land cue) */
 	private scatterSeen = 0;
 	private frenzyShown = -1;
+	/** camera: extra zoom around a global focus point (transitions); the UI bar is counter-scaled to stay put */
+	private cam = { z: 1, x: 0, y: 0 };
+	private stageBase = { x: 0, y: 0 };
 
 	constructor(private hooks: SceneHooks) {
 		this.board = new BoardView({
@@ -177,6 +182,11 @@ export class Scene {
 			onReelStop: (r) => this.onReelStop(r),
 		});
 		this.mascot.onSfx = (name) => hooks.sfx(name, { volume: 0.45 });
+		// a tap in the open water: Maw's eye snaps to it (and he is awake again)
+		this.bg.onTap = (g) => {
+			this.mascot.activity();
+			this.mascot.spotted(g, 0.3);
+		};
 		this.mascot.onTap = (kind) => hooks.sfx(kind === 'snap' ? 'sfx_maw_chomp' : kind === 'bubbles' ? 'sfx_maw_gulp' : 'sfx_maw_open', { volume: 0.45 });
 		this.banner = new WinBanner(hooks.formatCurrency, hooks.sfx);
 		this.banner.onImpact = () => {
@@ -194,6 +204,9 @@ export class Scene {
 				// from MEGA up Maw roars for real (authored clip; ignored while one is playing)
 				if (i >= 2) void this.mascot.roar(1000);
 				this.bg.erupt(1 + i * 0.5);
+				this.bg.ripple({ x: this.screenW / 2, y: this.screenH * 0.46 }, 1.4 + i * 0.5);
+				this.bg.current(i % 2 ? 1 : -1, 0.8 + i * 0.3);
+				this.bg.winGlow(1 + i * 0.15);
 			},
 			flash: (c) => this.flash(c, 0.35),
 		});
@@ -262,6 +275,7 @@ export class Scene {
 		this.k = Math.min(w / st.w, h / st.h);
 		this.stage.scale.set(this.k);
 		this.stage.position.set((w - st.w * this.k) / 2, (h - st.h * this.k) / 2);
+		this.stageBase = { x: this.stage.x, y: this.stage.y };
 		this.bg.resize(w, h);
 		const p = (this.place = PLACEMENT[this.layoutType]);
 		this.board.root.pivot.set(BOARD_W / 2, BOARD_H / 2);
@@ -353,6 +367,9 @@ export class Scene {
 		anim.update(dt);
 		const real = Math.min(dt, 50);
 		this.bg.reduced = this.mascot.reduced = this.hooks.reducedMotion();
+		this.mascot.speed = this.hooks.speed();
+		// Maw's lure lights the painted glints and opens the anemones near it
+		this.bg.setLight(this.mascot.root.alpha > 0.5 && this.mascot.root.visible ? this.mascot.lurePoint() : null, 0.7 + this.mascot.excitement * 0.6);
 		this.bg.update(real);
 		this.board.update(real);
 		this.mascot.update(real);
@@ -374,6 +391,7 @@ export class Scene {
 			const a = this.shakeAmt * Math.max(0, this.shakeT / 300);
 			this.stage.pivot.set(rand(-a, a), rand(-a, a));
 		} else this.stage.pivot.set(0, 0);
+		this.applyCamera();
 		// idle sparkle so the grid is never dead still
 		this.idleT += real;
 		if (this.idleT > 380 && !this.board.spinning) {
@@ -405,6 +423,61 @@ export class Scene {
 		this.shakeT = Math.max(this.shakeT, ms);
 	}
 
+	/** zoom the world (background + stage) by z around a global point; the bar keeps its place and size */
+	setCamera(z: number, focus?: PIXI.PointData) {
+		this.cam.z = z;
+		if (focus) {
+			this.cam.x = focus.x;
+			this.cam.y = focus.y;
+		}
+	}
+	private applyCamera() {
+		const { z, x, y } = this.cam;
+		const b = this.stageBase;
+		if (Math.abs(z - 1) < 1e-4) {
+			this.stage.scale.set(this.k);
+			this.stage.position.set(b.x, b.y);
+			this.bg.root.scale.set(1);
+			this.bg.root.position.set(0, 0);
+			this.uiLayer.scale.set(1);
+			this.uiLayer.position.set(0, 0);
+			return;
+		}
+		this.stage.scale.set(this.k * z);
+		this.stage.position.set(x + (b.x - x) * z, y + (b.y - y) * z);
+		// the parallax backdrop zooms a little less (depth)
+		const zb = 1 + (z - 1) * 0.6;
+		this.bg.root.scale.set(zb);
+		this.bg.root.position.set(x - x * zb, y - y * zb);
+		// counter-transform the UI bar so it stays exactly where it was
+		this.uiLayer.scale.set(1 / z);
+		this.uiLayer.position.set((b.x - this.stage.x) / (this.k * z), (b.y - this.stage.y) / (this.k * z));
+	}
+	/** a short camera punch toward a point (impacts, big win entry) */
+	punch(amount = 0.04, ms = 380, at?: PIXI.PointData) {
+		if (this.hooks.reducedMotion()) return;
+		const f = at ?? { x: this.screenW / 2, y: this.screenH / 2 };
+		this.setCamera(1, f);
+		void anim.tween({ duration: ms, ease: ease.linear }, (t) => {
+			const k = t < 0.25 ? ease.outCubic(t / 0.25) : 1 - ease.inOutQuad((t - 0.25) / 0.75);
+			this.setCamera(1 + amount * k);
+		});
+	}
+
+	/** game speed changed from the bar: Maw is blown back by the current, the corals lean */
+	speedChanged(level: number) {
+		this.mascot.speedChanged(level);
+		if (level > 0) this.bg.current(-1, 0.6 + level * 0.4);
+	}
+	betChanged(dir: number, level: number) {
+		this.mascot.betChanged(dir, level);
+		if (dir > 0) this.bg.winGlow(0.25 + level * 0.4);
+	}
+	anteToggled(on: boolean) {
+		this.mascot.featureToggled(on);
+		if (on) this.bg.ripple(this.mascot.lurePoint(), 0.7);
+	}
+
 	flash(color = 0xffffff, alpha = 0.6, ms = 450) {
 		if (this.hooks.reducedMotion()) alpha *= 0.3;
 		this.flashG.tint = color;
@@ -423,6 +496,8 @@ export class Scene {
 
 	private onReelStop(r: number) {
 		const next = (this.anticipation[r + 1] ?? 0) > 0;
+		// a tease holds the whole trench's breath: rays dim, glints fade, the water almost stops
+		if (next) this.bg.setTension(0.5 + 0.12 * r);
 		this.mascot.reelStop(this.cellGlobal(next ? r + 1 : r, 3), next);
 	}
 
@@ -434,6 +509,7 @@ export class Scene {
 			this.hooks.sfx('sfx_scatter_land', { rate: Math.min(1.6, 1 + 0.12 * n) });
 			this.board.columnFlash(reel, COLORS.cyan, 0.45);
 			this.board.specialImpact(reel, row, 'pearl');
+			this.bg.ripple(this.cellGlobal(reel, row), 0.5 + n * 0.25);
 			if (n > 0) this.board.visible((s, r, rw) => s.raw.name === 'S' && !(r === reel && rw === row) && s.pulse(1));
 			this.shake(1.2 + n * 0.8, 160);
 			this.mascot.flare(0.6 + n * 0.15);
@@ -450,6 +526,8 @@ export class Scene {
 	preSpin() {
 		this.banner.hide();
 		this.mascot.crouch();
+		// Maw's dart pushes a current through the trench toward the board
+		if (this.hooks.speed() < 2) this.bg.current(this.place.mascot.x > this.place.board.x ? -1 : 1, 0.7);
 		return this.board.preSpin();
 	}
 
@@ -468,6 +546,7 @@ export class Scene {
 		this.mascot.excitement = this.anticipation.some(Boolean) ? 0.8 : this.inFreeSpins ? 0.5 : 0.1;
 		const teased = this.anticipation.some(Boolean);
 		await this.board.spin(ev);
+		this.bg.setTension(0);
 		this.anticipation = [];
 		this.mascot.relax();
 		if (teased) {
@@ -488,7 +567,11 @@ export class Scene {
 			const n = big.positions.length;
 			const cx = big.positions.reduce((a, p) => a + p.reel, 0) / n;
 			const cy = big.positions.reduce((a, p) => a + p.row, 0) / n;
-			this.mascot.bite(this.board.root.toGlobal(new PIXI.Point(cellX(cx), cellY(cy))));
+			const at = this.board.root.toGlobal(new PIXI.Point(cellX(cx), cellY(cy)));
+			this.mascot.bite(at);
+			// the bite sends a ring of water through the corals
+			this.bg.ripple(at, 0.5 + Math.min(1.2, n / 14));
+			this.bg.winGlow(0.3 + Math.min(0.6, n / 20));
 		}
 		if (isBig) this.shake(3, 200);
 		await this.board.showWins(ev.wins, this.tumbleStep);
@@ -502,6 +585,7 @@ export class Scene {
 		const fly = this.board.flyLabels(target, this.hooks.turbo() ? 220 : 340);
 		await sleep(this.hooks.turbo() ? 120 : 200);
 		const step = this.tumbleStep++;
+		this.mascot.cascade(step);
 		await Promise.all([fly, this.banner.setAmount(this.hooks.bookToCurrency(amount), true, step)]);
 	}
 
@@ -744,36 +828,31 @@ export class Scene {
 		clearInterval(trail);
 	}
 
-	/** Maw lunges a fifth of the way toward the grid, grows, roars, and shakes the screen. */
+	/**
+	 * The scatters woke him: a lap round the machine, then he rears back and lunges at the camera with his
+	 * jaws as wide as they go (authored 'swallow' clip) while he swims toward the board and grows.
+	 */
 	private async mawCharge() {
 		const p = this.place.mascot;
 		const m = this.mascot.root;
-		const dx = (this.place.board.x - p.x) * 0.2;
-		const dy = (this.place.board.y - p.y) * 0.12;
+		const dx = (this.place.board.x - p.x) * 0.32;
+		const dy = (this.place.board.y - p.y) * 0.2;
 		this.mascot.excitement = 1;
 		const turbo = this.hooks.turbo();
 		await this.mawLap(turbo);
 		this.hooks.sfx('sfx_maw_open');
-		// authored roar clip (jaws wide, head shake, lure flares into a star); it keeps playing through
-		// the lunge and is cut behind the transition veil (mawSettle). Rig fallback when it's missing.
-		void this.mascot.playClip('roar', turbo ? 1.8 : 1.3);
-		const clip = this.mascot.clipPlaying;
-		if (!clip) this.mascot.rearBack();
+		void this.mascot.play('swallow');
 		this.mascot.flare(2);
-		await sleep(turbo ? 160 : 360);
-		if (!clip) {
-			this.mascot.lungeWide();
-			this.mascot.roar(1100);
-		} else this.mascot.lungeKick();
+		this.bg.current(p.x > this.place.board.x ? -1 : 1, 1.4);
+		// rear back (clip 0..0.35 s) then the lunge drives him at the glass
+		await sleep(turbo ? 200 : 380);
 		this.hooks.sfx('sfx_fs_dive');
-		await anim.tween({ duration: 420, ease: ease.outBack }, (t) => {
+		this.bg.ripple(this.mascot.mouthPoint(), 2);
+		await anim.tween({ duration: turbo ? 300 : 420, ease: ease.inCubic }, (t) => {
 			m.position.set(p.x + dx * t, p.y + dy * t);
-			this.mascot.setHeight(p.h * (1 + 0.2 * t));
+			this.mascot.setHeight(p.h * (1 + 0.45 * t));
 		});
-		this.shake(7, 450);
-		this.bg.erupt(1.5);
-		// hold on the roar peak (the lure star) before the dive
-		await sleep(clip ? (turbo ? 380 : 700) : 480);
+		this.shake(6, 380);
 	}
 	private mawSettle() {
 		this.mascot.stopClip();
@@ -792,30 +871,48 @@ export class Scene {
 		this.board.visible((s) => s.setDim(s.raw.name !== 'S'));
 		// the clams burst open (authored video clip) while they pulse
 		for (const p of ev.positions) this.board.symbolAt(p)?.win(0);
-		// pearls pulse while Maw charges at the grid, jaws wide, and roars
+		// every pearl sends its own ring of light through the trench
+		ev.positions.forEach((p, i) => setTimeout(() => this.bg.ripple(this.boardToRoot(this.board.cellCenter(p)), 1), i * 90));
+		// pearls pulse while Maw charges at the grid, jaws wide
 		await Promise.all([...ev.positions.map((p) => this.board.symbolAt(p)?.pulse(3)), this.mawCharge()]);
-		// softer, tinted flash (a 70 % white flash read as a glitch) leading into the dive
-		this.flash(0xff7ad0, 0.32, 500);
 		this.bg.erupt(2);
-		this.shake(6, 420);
 		this.banner.hide();
-		this.hooks.sfx('sfx_fs_dive');
 		let intro: Promise<void> = Promise.resolve();
-		await this.transition.play(() => {
-			this.board.clearWins();
-			this.mawSettle();
-			this.enterFreeSpinsVisual();
-			this.fsTotal = ev.totalFs;
-			this.fsCurrent = 0;
-			this.fsCounter.set(0, ev.totalFs);
-			this.lure.set(0);
-			this.hooks.music('bgm_freespin');
-			// the intro panel rises while the dark clears, instead of a second after the board is back
-			intro = sleep(180).then(() => {
-				this.hooks.sfx('sfx_fs_intro');
-				return this.fsPanel.intro(ev.totalFs, superMode, this.hooks.autoplay());
-			});
-		}, COLORS.magenta);
+		const turbo = this.hooks.turbo();
+		// THE SWALLOW: the dark closes onto his open mouth while the camera rushes into it ...
+		const mouth = () => this.mascot.mouthPoint();
+		const focus = mouth();
+		this.setCamera(1, focus);
+		await this.transition.iris({
+			closeAt: mouth,
+			openAt: () => this.boardToRoot({ x: BOARD_W / 2, y: BOARD_H / 2 }),
+			tint: COLORS.magenta,
+			closeMs: turbo ? 420 : 620,
+			openMs: turbo ? 520 : 820,
+			onClose: (t) => this.setCamera(1 + 0.9 * t, focus),
+			midpoint: () => {
+				this.hooks.sfx('sfx_fs_dive');
+				this.board.clearWins();
+				this.mawSettle();
+				this.enterFreeSpinsVisual();
+				this.fsTotal = ev.totalFs;
+				this.fsCurrent = 0;
+				this.fsCounter.set(0, ev.totalFs);
+				this.lure.set(0);
+				this.hooks.music('bgm_freespin');
+				// ... and opens inside the frenzy: the camera settles from close in, the water still surging
+				this.setCamera(1.22, { x: this.screenW / 2, y: this.screenH * 0.46 });
+				this.bg.current(1, 1.6);
+				// the intro panel rises while the iris opens
+				intro = sleep(260).then(() => {
+					this.hooks.sfx('sfx_fs_intro');
+					return this.fsPanel.intro(ev.totalFs, superMode, this.hooks.autoplay());
+				});
+			},
+			onOpen: (t) => this.setCamera(1.22 - 0.22 * t),
+		});
+		this.setCamera(1);
+		void this.mascot.play('dance');
 		await intro;
 	}
 
@@ -852,13 +949,35 @@ export class Scene {
 			await this.bigWinFor(ev.amount, x >= this.hooks.wincapX);
 		}
 		await this.fsPanel.outro(this.hooks.bookToCurrency(ev.amount), this.fsTotal);
-		await this.transition.play(() => {
-			this.exitFreeSpinsVisual();
-			// resumed bonus (no trigger seen): re-settling the last board at least refills the shells
-			this.board.settle(this.fsEntryBoard ?? this.board.cells.map((r) => r.map((s) => s.raw)));
-			this.fsEntryBoard = null;
-			this.hooks.music('bgm_main');
-		}, COLORS.cyan);
+		const turbo = this.hooks.turbo();
+		const centre = { x: this.screenW / 2, y: this.screenH * 0.46 };
+		let spitAt = this.mascot.mouthPoint();
+		// the frenzy swallows itself into the middle of the board, then Maw spits the player back out
+		this.setCamera(1, centre);
+		await this.transition.iris({
+			closeAt: () => centre,
+			openAt: () => spitAt,
+			tint: COLORS.cyan,
+			closeMs: turbo ? 400 : 560,
+			openMs: turbo ? 560 : 900,
+			onClose: (t) => this.setCamera(1 - 0.12 * t, centre),
+			midpoint: () => {
+				this.exitFreeSpinsVisual();
+				// resumed bonus (no trigger seen): re-settling the last board at least refills the shells
+				this.board.settle(this.fsEntryBoard ?? this.board.cells.map((r) => r.map((s) => s.raw)));
+				this.fsEntryBoard = null;
+				this.hooks.music('bgm_main');
+				this.mawSettle();
+				spitAt = this.mascot.mouthPoint();
+				this.setCamera(1.3, spitAt);
+				void this.mascot.play('spit');
+				this.bg.ripple(spitAt, 2);
+				this.bg.current(this.place.mascot.x > this.place.board.x ? -1 : 1, 1.5);
+				this.bg.erupt(1.5);
+			},
+			onOpen: (t) => this.setCamera(1.3 - 0.3 * t),
+		});
+		this.setCamera(1);
 	}
 
 	async setWin(ev: { amount: number }) {
@@ -882,6 +1001,11 @@ export class Scene {
 			return;
 		}
 		this.mascot.happy(x >= 5 ? 1 : 0.4, this.stage.toGlobal(new PIXI.Point(this.place.winReadout.x, this.place.winReadout.y)));
+		this.bg.winGlow(x >= 5 ? 1 : 0.5);
+		if (x >= 5) {
+			this.punch(0.025, 360, this.banner.root.toGlobal(new PIXI.Point(0, 0)));
+			this.bg.ripple(this.banner.root.toGlobal(new PIXI.Point(0, 0)), 1);
+		}
 		this.hooks.sfx(x >= 5 ? 'sfx_win_medium' : 'sfx_win_small');
 		// the win streams from the banner into the console WIN readout (filled a static pause)
 		await this.winTransfer(x >= 5 ? 22 : 12);
@@ -951,11 +1075,28 @@ export class Scene {
 
 	private async bigWinFor(bookAmount: number, isMax: boolean) {
 		this.hooks.music('bgm_bigwin');
-		// Maw leaves his post to sweep across the big-win screen (one Maw on screen, never two)
-		const fade = (to: number) => anim.tween({ duration: 220 }, (t) => (this.mascot.root.alpha = to ? t : 1 - t));
-		void fade(0);
+		// Maw darts off screen (the big-win screen has its own fly-past Maw: one Maw at a time), the camera punches in
+		const m = this.mascot.root;
+		const p = this.place.mascot;
+		const side = p.x > this.place.board.x ? 1 : -1;
+		const offX = side > 0 ? (this.screenW - this.stage.x) / this.k + 420 : -this.stage.x / this.k - 420;
+		void this.mascot.play('spinWhip');
+		this.punch(0.05, 520);
+		this.bg.ripple({ x: this.screenW / 2, y: this.screenH * 0.46 }, 1.6);
+		void anim.tween({ duration: 380, delay: 160, ease: ease.inBack }, (t) => {
+			m.x = p.x + (offX - p.x) * t;
+			m.y = p.y - 120 * Math.sin(t * Math.PI);
+		}).then(() => (m.visible = false));
 		await this.bigWin.play(this.hooks.bookToCurrency(bookAmount), bookAmount / 100, isMax, this.hooks.turbo() ? 0.6 : 1);
-		void fade(1);
+		// ... and swims back in to his post, proud
+		m.visible = true;
+		m.alpha = 1;
+		this.bg.current(-side, 1);
+		await anim.tween({ duration: 520, ease: ease.outBack }, (t) => {
+			m.x = offX + (p.x - offX) * t;
+			m.y = p.y + 60 * Math.sin(t * Math.PI);
+		});
+		void this.mascot.play('puff');
 		this.hooks.music(this.inFreeSpins ? 'bgm_freespin' : 'bgm_main');
 	}
 
@@ -973,6 +1114,7 @@ export class Scene {
 	finalWin(amount: number) {
 		if (amount === 0) {
 			this.deadStreak++;
+			this.mascot.noWin();
 			// a dry spell bores Maw: sleepy lid, sinks a little, yawns more (any win wakes it)
 			if (this.deadStreak >= 5) this.mascot.setBored(Math.min(1, (this.deadStreak - 4) / 4));
 		} else {

@@ -5,7 +5,7 @@ import { anim, ease } from './anim';
 import { fx, hasArt, tex } from './textures';
 import type { LayoutType } from './Scene';
 
-export type UiIcon = 'menu' | 'sound' | 'mute' | 'info' | 'turbo' | 'auto' | 'plus' | 'minus' | 'spin' | 'stop' | 'close' | 'settings';
+export type UiIcon = 'menu' | 'sound' | 'mute' | 'info' | 'turbo' | 'speed0' | 'speed1' | 'speed2' | 'auto' | 'plus' | 'minus' | 'spin' | 'stop' | 'close' | 'settings';
 
 /** Crisp vector icons (UI glyphs). */
 export const drawIcon = (g: PIXI.Graphics, icon: UiIcon, s: number, color = 0xe9fbff, wk = 1) => {
@@ -41,6 +41,20 @@ export const drawIcon = (g: PIXI.Graphics, icon: UiIcon, s: number, color = 0xe9
 		case 'turbo':
 			g.poly([s * 0.06, -s * 0.4, -s * 0.24, s * 0.05, -s * 0.02, s * 0.05, -s * 0.08, s * 0.4, s * 0.24, -s * 0.06, s * 0.02, -s * 0.06]).fill(color);
 			break;
+		case 'speed0':
+		case 'speed1':
+		case 'speed2': {
+			// game speed: one, two or three chevrons (normal / quick / turbo)
+			const n = icon === 'speed0' ? 1 : icon === 'speed1' ? 2 : 3;
+			const step = s * 0.2;
+			const x0 = -((n - 1) * step) / 2;
+			for (let i = 0; i < n; i++) {
+				const x = x0 + i * step;
+				g.moveTo(x - s * 0.1, -s * 0.24).lineTo(x + s * 0.1, 0).lineTo(x - s * 0.1, s * 0.24);
+			}
+			g.stroke({ ...st, width: w * 1.25, join: 'round', cap: 'round' });
+			break;
+		}
 		case 'auto':
 			g.arc(0, 0, s * 0.3, -Math.PI * 0.15, Math.PI * 1.45).stroke(st);
 			g.poly([s * 0.3, -s * 0.36, s * 0.38, -s * 0.06, s * 0.1, -s * 0.12]).fill(color);
@@ -760,6 +774,8 @@ export type UiState = {
 	spinMode: 'spin' | 'stop';
 	autoCount: number;
 	turbo: boolean;
+	/** 0 normal, 1 quick, 2 turbo */
+	speed: number;
 	sound: boolean;
 	anteOn: boolean;
 	anteCost: string;
@@ -816,7 +832,7 @@ export class UiBar {
 	private spin = new SpinButton(58);
 	private plus = new RoundButton('plus', 21);
 	private minus = new RoundButton('minus', 21);
-	private turbo = new RoundButton('turbo', 23);
+	private turbo = new RoundButton('speed0', 23);
 	private auto = new RoundButton('auto', 23);
 	private menu = new RoundButton('menu', 22, 'ghost');
 	private sound = new RoundButton('sound', 22, 'ghost');
@@ -1052,7 +1068,8 @@ export class UiBar {
 		this.plus.disabled = !s.idle || s.maxBet || !s.showFeatures;
 		this.minus.disabled = !s.idle || s.minBet || !s.showFeatures;
 		this.bet.alpha = !s.idle || !s.showFeatures ? 0.6 : 1;
-		this.turbo.setActive(s.turbo);
+		this.turbo.setIcon(s.speed === 2 ? 'speed2' : s.speed === 1 ? 'speed1' : 'speed0');
+		this.turbo.setActive(s.speed > 0);
 		this.turbo.visible = !s.hideTurbo;
 		this.auto.setActive(s.autoCount !== 0);
 		this.auto.disabled = (!s.idle && s.autoCount === 0) || !s.showFeatures;

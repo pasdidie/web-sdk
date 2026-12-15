@@ -56,6 +56,24 @@ export class Background {
 	private frenzyTarget = 0;
 	private vents: number[] = [0.12, 0.33, 0.7, 0.9];
 	reduced = false;
+	// ---- interaction (rework pass 8): the painting answers the game and the player ----
+	/** water shock rings in painting px (wins, landings, taps): corals bend away, glints flare as a ring passes */
+	private rings: { x: number; y: number; t: number; amp: number; speed: number }[] = [];
+	/** a current pushing every frond at once (spin start, Maw's dart), spring back to rest */
+	private gust = { x: 0, v: 0 };
+	/** pointer in painting px (null = gone for a while) */
+	private touch: { x: number; y: number; seen: number } | null = null;
+	/** Maw's lure light in painting px and its strength: nearby glints and anemones answer it */
+	private light = { x: 0, y: 0, k: 0 };
+	/** 0..1 scatter tension: rays and glints hold their breath, drift slows */
+	private tension = 0;
+	private tensionTarget = 0;
+	/** win glow 0..1 decaying: rays and glints swell with the money */
+	private glow = 0;
+	/** anemone contraction per anemone (0 open .. 1 shut), spring driven */
+	private anemShut = new Map<number[], { v: number; x: number }>();
+	/** called when the player taps the open water (not the machine) */
+	onTap: ((global: PIXI.Point) => void) | null = null;
 
 	constructor() {
 		this.far.anchor.set(0.5);
@@ -83,6 +101,18 @@ export class Background {
 		this.root.addChildAt(this.paint, 2);
 		this.root.addChild(this.snow.container, this.near, this.bubbles.container, this.tintLayer, this.tintTop, this.vignette);
 		this.vignette.anchor.set(0.5);
+		// taps on the open water (anything above it that is interactive takes its own taps first)
+		this.root.eventMode = 'static';
+		this.root.on('pointertap', (e: PIXI.FederatedPointerEvent) => {
+			const g = e.global.clone();
+			this.ripple(g, 0.8);
+			this.bubbles.spawn({ texture: fx.bubble(), x: g.x, y: g.y, spreadX: 10, spreadY: 10, count: this.reduced ? 3 : 9, angle: -Math.PI / 2, cone: 1.2, speed: [40, 160], gravity: -140, drag: 0.2, life: [900, 1600], size: [6, 20], endSizeRatio: 1.2, alpha: 0.7, blend: 'normal' });
+			this.onTap?.(g);
+		});
+		this.root.on('globalpointermove', (e: PIXI.FederatedPointerEvent) => {
+			const q = this.paint.toLocal(e.global);
+			this.touch = { x: q.x, y: q.y, seen: this.t };
+		});
 		if (typeof window !== 'undefined')
 			window.addEventListener('pointermove', (e) => {
 				this.pointer.tx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
@@ -140,6 +170,8 @@ export class Background {
 	/** corals sway from their roots (weight grid from the painting), anemones breathe; rock stays put */
 	private swayWalls(sec: number) {
 		const amp = this.reduced ? 0.3 : 1;
+		const T = this.touch && this.t - this.touch.seen < 1800 ? this.touch : null;
+		const touchK = T ? Math.max(0, 1 - (this.t - T.seen) / 1800) : 0;
 		for (const w of this.walls) {
 			const buf = w.mesh.geometry.getAttribute('aPosition').buffer;
 			const d = buf.data as Float32Array;
@@ -147,7 +179,32 @@ export class Background {
 			const g = w.meta.sway!;
 			const kx = w.meta.box[2] / (w.mesh.texture.width || 1);
 			const ky = w.meta.box[3] / (w.mesh.texture.height || 1);
-			const cur = 1 + this.frenzy * 0.8;
+			const cur = (1 + this.frenzy * 0.8) * (1 - this.tension * 0.5);
+			const mx = w.mesh.position.x;
+			const my = w.mesh.position.y;
+			// anemones: shut when touched, by a passing ring; open wide toward the lure light
+			for (const an of w.anem) {
+				let st = this.anemShut.get(an);
+				if (!st) this.anemShut.set(an, (st = { v: 0, x: 0 }));
+				const [ax, ay, r] = an;
+				let want = 0;
+				if (T) {
+					const dd = Math.hypot(T.x - (ax + mx), T.y - (ay + my));
+					if (dd < r * 2.2) want = Math.max(want, (1 - dd / (r * 2.2)) * 1.4 * touchK);
+				}
+				for (const R of this.rings) {
+					const dd = Math.hypot(R.x - (ax + mx), R.y - (ay + my));
+					const band = Math.exp(-(((dd - R.t * R.speed) / 90) ** 2));
+					want = Math.max(want, band * Math.min(1, R.amp) * Math.max(0, 1 - R.t / 1.6));
+				}
+				if (this.light.k > 0) {
+					const dl = Math.hypot(this.light.x - (ax + mx), this.light.y - (ay + my));
+					want -= Math.max(0, 1 - dl / 700) * 0.5 * this.light.k;
+				}
+				// shut fast, reopen slowly (a real anemone)
+				const k = want > st.x ? 0.35 : 0.04;
+				st.x += (Math.max(-0.6, Math.min(1, want)) - st.x) * k;
+			}
 			for (let i = 0, v = 0; i < b.length; i += 2, v++) {
 				const x = b[i] * kx;
 				const y = b[i + 1] * ky;
@@ -158,14 +215,42 @@ export class Background {
 					// a slow current crossing the wall + a quicker flutter, phase running up the fronds
 					dx = (Math.sin(sec * 0.8 * cur + y * 0.006 + x * 0.002) * 9 + Math.sin(sec * 2.3 * cur + y * 0.03) * 2.5) * wt * amp;
 					dy = Math.sin(sec * 1.1 * cur + x * 0.01) * 3 * wt * amp;
+					// the whole wall leans with the current, tips first
+					dx += this.gust.x * wt * (0.6 + 0.4 * Math.sin(y * 0.01 + sec * 3));
+					const px = x + mx;
+					const py = y + my;
+					// shock rings push the fronds outward as they pass
+					for (const R of this.rings) {
+						const ex = px - R.x;
+						const ey = py - R.y;
+						const dist = Math.hypot(ex, ey) || 1;
+						const band = Math.exp(-(((dist - R.t * R.speed) / 120) ** 2));
+						if (band < 0.01) continue;
+						const a = band * R.amp * 26 * Math.max(0, 1 - R.t / 1.8) * wt;
+						dx += (ex / dist) * a;
+						dy += (ey / dist) * a * 0.6;
+					}
+					// a finger in the water parts the corals
+					if (T) {
+						const ex = px - T.x;
+						const ey = py - T.y;
+						const dist = Math.hypot(ex, ey) || 1;
+						if (dist < 220) {
+							const a = (1 - dist / 220) ** 2 * 34 * wt * touchK * amp;
+							dx += (ex / dist) * a;
+							dy += (ey / dist) * a * 0.5;
+						}
+					}
 				}
-				for (const [ax, ay, r, ph] of w.anem) {
+				for (const an of w.anem) {
+					const [ax, ay, r, ph] = an;
 					const ex = x - ax;
 					const ey = y - ay;
 					const dist = Math.hypot(ex, ey);
 					if (dist < r * 1.3) {
 						const f = 1 - dist / (r * 1.3);
-						const k = Math.sin(sec * 1.6 + ph) * 0.09 * f * f * amp;
+						const shut = this.anemShut.get(an)?.x ?? 0;
+						const k = (Math.sin(sec * 1.6 + ph) * 0.09 * (1 - Math.max(0, shut)) - 0.32 * shut) * f * f * amp;
 						dx += ex * k;
 						dy += ey * k;
 					}
@@ -175,6 +260,36 @@ export class Background {
 			}
 			buf.update();
 		}
+	}
+
+	/** a ring of moving water from a screen point (global px); strength ~0.5 tap .. 3 max win */
+	ripple(global: PIXI.PointData, strength = 1) {
+		if (!this.planesOn) return;
+		const q = this.paint.toLocal(global);
+		if (this.rings.length > 8) this.rings.shift();
+		this.rings.push({ x: q.x, y: q.y, t: 0, amp: strength * (this.reduced ? 0.35 : 1), speed: 900 + 300 * strength });
+	}
+	/** a current through the trench: dir -1 toward the left, +1 right */
+	current(dir: number, strength = 1) {
+		this.gust.v += dir * 140 * strength * (this.reduced ? 0.3 : 1);
+	}
+	/** Maw's lure (global px), strength 0..~2; call every frame */
+	setLight(global: PIXI.PointData | null, k = 1) {
+		if (!global || !this.planesOn) {
+			this.light.k = 0;
+			return;
+		}
+		const q = this.paint.toLocal(global);
+		this.light.x = q.x;
+		this.light.y = q.y;
+		this.light.k = k;
+	}
+	setTension(v: number) {
+		this.tensionTarget = Math.max(0, Math.min(1, v));
+	}
+	/** a win warms the water: rays and glints swell, decays over ~2 s */
+	winGlow(v: number) {
+		this.glow = Math.max(this.glow, Math.min(1.5, v));
 	}
 
 	/** The Veo loop is gone (backgrounds come from the painting only): kept as no-ops for old callers. */
@@ -228,6 +343,7 @@ export class Background {
 		this.tintTop.position.set(w / 2, -h * 0.05);
 		this.tintTop.width = w * 1.4;
 		this.tintTop.height = h * 0.9;
+		this.root.hitArea = new PIXI.Rectangle(0, 0, w, h);
 		this.vignette.position.set(w / 2, h / 2);
 		this.vignette.width = w * 1.15;
 		this.vignette.height = h * 1.15;
@@ -316,8 +432,15 @@ export class Background {
 		this.frenzy += (this.frenzyTarget - this.frenzy) * Math.min(1, dt * 0.002);
 		if (Math.abs(this.frenzy - this.frenzyTarget) < 0.002) this.frenzy = this.frenzyTarget;
 		const f = this.frenzy;
-		// frenzy drift: the water moves ~2.5x faster
-		this.drift += (dt / 1000) * (1 + 1.5 * f);
+		const sec = dt / 1000;
+		for (let i = this.rings.length - 1; i >= 0; i--) if ((this.rings[i].t += sec) > 2) this.rings.splice(i, 1);
+		// the current springs back to rest (underdamped: the fronds overshoot once)
+		this.gust.v += (-this.gust.x * 18 - this.gust.v * 3.2) * sec;
+		this.gust.x += this.gust.v * sec;
+		this.tension += (this.tensionTarget - this.tension) * Math.min(1, dt * 0.004);
+		this.glow = Math.max(0, this.glow - sec * 0.6);
+		// frenzy drift: the water moves ~2.5x faster (and almost stops while a tease holds its breath)
+		this.drift += (dt / 1000) * (1 + 1.5 * f) * (1 - this.tension * 0.7);
 		const d = this.drift;
 		if (this.planesOn) {
 			const P = this.pointer;
@@ -333,9 +456,21 @@ export class Background {
 			this.mid.position.set(PM.planes.bg_mid.box[0] + ox * 0.6, PM.planes.bg_mid.box[1] + oy * 0.6);
 			for (const wl of this.walls) wl.mesh.position.set(wl.meta.box[0] + ox * 1.5, wl.meta.box[1] + oy * 1.2);
 			// god rays breathe and lean slowly with the surface
-			this.rays.alpha = (0.35 + 0.3 * Math.sin(s * 0.45) + 0.12 * Math.sin(s * 1.3 + 1)) * (1 + f * 0.4);
-			this.rays.skew.x = Math.sin(s * 0.21) * 0.06 * m;
-			for (const g of this.glintList) g.s.alpha = Math.max(0, g.base + 0.6 * Math.sin(s * g.sp + g.ph)) * (1 + f * 0.5);
+			this.rays.alpha = (0.35 + 0.3 * Math.sin(s * 0.45) + 0.12 * Math.sin(s * 1.3 + 1)) * (1 + f * 0.4) * (1 - this.tension * 0.6) + this.glow * 0.35;
+			this.rays.skew.x = Math.sin(s * 0.21) * 0.06 * m + this.gust.x * 0.0012;
+			const gx = this.glints.x;
+			const gy = this.glints.y;
+			const L = this.light;
+			for (const g of this.glintList) {
+				let a = Math.max(0, g.base + 0.6 * Math.sin(s * g.sp + g.ph)) * (1 + f * 0.5) * (1 - this.tension * 0.65);
+				const px = g.s.x + gx;
+				const py = g.s.y + gy;
+				// the lure lights what is near it
+				if (L.k > 0) a += Math.max(0, 1 - Math.hypot(px - L.x, py - L.y) / 520) ** 2 * 0.9 * L.k;
+				// a passing shock ring flares each glint once
+				for (const R of this.rings) a += Math.exp(-(((Math.hypot(px - R.x, py - R.y) - R.t * R.speed) / 110) ** 2)) * R.amp * 0.8 * Math.max(0, 1 - R.t / 1.8);
+				g.s.alpha = Math.min(1.6, a + this.glow * 0.4);
+			}
 			this.swayWalls(s);
 		}
 		if (!this.reduced) {

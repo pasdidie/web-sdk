@@ -25,7 +25,8 @@
 
 	import config from '../game/config';
 	import { formatCurrency } from '../game/format';
-	import { stateUiGame } from '../game/stateUiGame.svelte';
+	import { stateUiGame, SPEED_NAMES, type SpeedLevel } from '../game/stateUiGame.svelte';
+	const SPEED_HINT = ['Full show: every reaction and transition.', 'Snappier reels and shorter celebrations.', 'Fastest reels, essential animations only.'];
 	import { assetUrl } from './assetUrl';
 
 	const { eventEmitter } = getContextEventEmitter<any>();
@@ -205,7 +206,15 @@
 				<label class="slider">MUSIC<input type="range" min="0" max="100" bind:value={stateSound.volumeValueMusic} /></label>
 				<label class="slider">EFFECTS<input type="range" min="0" max="100" bind:value={stateSound.volumeValueSoundEffect} /></label>
 				{#if !stateConfig.jurisdiction.disabledTurbo}
-					<label class="toggle"><input type="checkbox" checked={stateBet.isTurbo} onchange={(e) => stateBetDerived.updateIsTurbo((e.currentTarget as HTMLInputElement).checked, { persistent: true })} />TURBO SPIN</label>
+					<div class="speed">
+						<span>GAME SPEED</span>
+						<div class="chips fill">
+							{#each SPEED_NAMES as name, i}
+								<button class:on={stateUiGame.speed === i} onclick={() => stateUiGame.setSpeed(i as SpeedLevel)}>{name}</button>
+							{/each}
+						</div>
+						<small>{SPEED_HINT[stateUiGame.speed]}</small>
+					</div>
 				{/if}
 				<label class="toggle"><input type="checkbox" bind:checked={stateUiGame.reducedMotion} />REDUCE MOTION (no shake, fewer particles, calmer background)</label>
 				<div class="row">
@@ -287,11 +296,11 @@
 								<tr><td>SPIN</td><td>Starts a spin (space bar does the same). While a spin plays, press again to stop the reels quickly.</td></tr>
 								<tr><td>+ / −</td><td>Raise or lower the {W('bet', 'play amount')}. Tap the {W('bet', 'play')} amount to choose from all levels.</td></tr>
 								<tr><td>AUTOPLAY</td><td>Opens the autoplay setup (number of spins and stop limits); press again to stop autoplay.</td></tr>
-								<tr><td>TURBO</td><td>Faster reels and animations.</td></tr>
+								<tr><td>SPEED</td><td>Cycles the game speed: NORMAL (full show), QUICK (snappier), TURBO (fastest). Also in the menu.</td></tr>
 								<tr><td>LURE BAIT</td><td>Toggles the 1.25× mode with about double free-spin chance.</td></tr>
 								<tr><td>{W('BUY', 'GET')} FEATURE</td><td>Opens the feature menu; {W('a cost confirmation', 'a confirmation')} is always shown.</td></tr>
 								<tr><td>SOUND</td><td>Mutes or restores all sound and music.</td></tr>
-								<tr><td>MENU</td><td>Settings: volume of music and effects, turbo, reduce motion, game info.</td></tr>
+								<tr><td>MENU</td><td>Settings: volume of music and effects, game speed, reduce motion, game info.</td></tr>
 								<tr><td>INFO</td><td>This game information.</td></tr>
 							</tbody>
 						</table>
@@ -420,6 +429,8 @@
 	.controls td:first-child { font-weight: 900; color: #9ffcf3; white-space: nowrap; width: 1%; }
 	.slider { padding: 5px 0; display: grid; grid-template-columns: 100px 1fr; align-items: center; font-weight: 800; font-size: 14px; letter-spacing: 0.1em; color: #8fe9ff; }
 	input[type='range'] { accent-color: #3ff5e6; }
+	.speed { display: grid; gap: 6px; font-weight: 700; font-size: 14px; }
+	.speed small { font-weight: 500; opacity: 0.75; font-size: 12px; }
 	.toggle { display: flex; gap: 10px; align-items: center; font-weight: 700; font-size: 14px; }
 	input[type='checkbox'] { width: 20px; height: 20px; accent-color: #3ff5e6; }
 	.ver { text-align: center; font-size: 12px; color: #5d8796; margin: 0; }

@@ -791,6 +791,65 @@ export class Transition {
 		this.h = h;
 		this.dark.clear().rect(0, 0, w, h).fill(0x01030a);
 	}
+	/**
+	 * Iris: the dark closes onto a point (a ring of bubbles rides its rim), the midpoint swaps the scene, then
+	 * it opens again from another point. `onClose`/`onOpen` get the eased progress (camera moves ride on them).
+	 */
+	async iris(o: {
+		closeAt: () => PIXI.PointData;
+		openAt: () => PIXI.PointData;
+		midpoint: () => void | Promise<void>;
+		tint?: number;
+		closeMs?: number;
+		openMs?: number;
+		onClose?: (t: number) => void;
+		onOpen?: (t: number) => void;
+	}) {
+		const tint = o.tint ?? COLORS.cyan;
+		const R = Math.hypot(this.w, this.h);
+		const hole = new PIXI.Graphics();
+		this.root.addChildAt(hole, 0);
+		this.root.visible = true;
+		this.dark.alpha = 0;
+		let at = o.closeAt();
+		let r = R;
+		const draw = () => {
+			hole.clear().rect(0, 0, this.w, this.h).fill(0x01030a);
+			if (r > 1) hole.circle(at.x, at.y, r).cut();
+		};
+		const stop = anim.onFrame((dt) => {
+			this.bubbles.update(dt);
+			if (r > 4 && r < R * 0.9) {
+				for (let i = 0; i < 4; i++) {
+					const a = rand(0, Math.PI * 2);
+					this.bubbles.spawn({ texture: fx.bubble(), x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r, count: 1, angle: a, cone: 0.6, speed: [20, 90], gravity: -80, life: [500, 900], size: [10, 34], endSizeRatio: 1.2, alpha: 0.8, blend: 'normal', tint: [0xffffff, tint] });
+				}
+			}
+		});
+		await anim.tween({ duration: o.closeMs ?? 650, ease: ease.inCubic }, (t) => {
+			at = o.closeAt();
+			r = R * (1 - t);
+			draw();
+			o.onClose?.(t);
+		});
+		r = 0;
+		draw();
+		await o.midpoint();
+		await sleep(140);
+		at = o.openAt();
+		await anim.tween({ duration: o.openMs ?? 760, ease: ease.outCubic }, (t) => {
+			at = o.openAt();
+			r = R * t;
+			draw();
+			o.onOpen?.(t);
+		});
+		hole.destroy();
+		await sleep(250);
+		stop();
+		this.bubbles.clear();
+		this.root.visible = false;
+	}
+
 	async play(midpoint: () => void | Promise<void>, tint = COLORS.cyan) {
 		this.root.visible = true;
 		this.dark.alpha = 0;
