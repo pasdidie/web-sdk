@@ -292,7 +292,7 @@
 		const art = !digit && letterKey ? (app.stateApp.loadedAssets?.[letterKey] as PIXI.Texture | undefined) : undefined;
 		if (art) {
 			if (titleArt.texture !== art) titleArt.texture = art;
-			const aw = cw * 0.8;
+			const aw = cw * 0.64; // round 4 (art lead: titles ran over the ornamental border): <= 80 % of the inner field
 			const ah = Math.min(ch * (line2 ? 0.46 : 0.62), (aw * art.height) / art.width);
 			titleArt.scale.set(ah / art.height);
 			titleArt.y = txtBig.y;
@@ -346,7 +346,7 @@
 			last = now;
 			// rod: eased travel
 			const u = Math.min(1, (now - rodStart) / rodDur);
-			rodT = rodFrom + (target - rodFrom) * easeInOut(u);
+			rodT = rodFrom + (target - rodFrom) * (target < rodFrom ? 1 - (1 - u) ** 3 : easeInOut(u));
 			// rows follow the rod: stiff at the top, soft and late at the hem.
 			// pass E: integrated in 4 ms sub-steps (semi-implicit). One 50 ms
 			// Euler step on the stiff top rows diverged at low frame rates (slow
@@ -361,8 +361,8 @@
 					continue;
 				}
 				const d = r / (R - 1);
-				const k = 420 - 300 * d;
-				const zeta = 0.95 - 0.5 * d; // the hem is underdamped: it swings
+				const k = 300 - 215 * d;
+				const zeta = 0.95 - 0.55 * d; // the hem is underdamped: it swings and overshoots
 				const cdamp = 2 * zeta * Math.sqrt(k);
 				for (let i = 0; i < steps; i++) {
 					const a = k * (rodT - rowV[r]) - cdamp * rowVel[r];
@@ -387,6 +387,24 @@
 			if (still) {
 				cardY = cardTarget;
 				cardRot = 0;
+			} else if (exitT0 >= 0) {
+				// round 4 (animation supervisor: every feature card left in one frame):
+				// a timed exit, 80 ms dip (sineOut) then 280 ms up (cubicIn) with a trailing tilt
+				const e = now - exitT0;
+				if (e < 80) {
+					cardY = 0.04 * Math.sin((e / 80) * Math.PI * 0.5);
+					cardRot = 0;
+				} else {
+					const v = Math.min(1, (e - 80) / 280);
+					const c3 = v * v * v;
+					cardY = 0.04 + (-2.2 - 0.04) * c3;
+					cardRot = 0.062 * Math.sin(Math.min(1, v * 1.4) * Math.PI * 0.5);
+				}
+				cardVel = 0;
+				rotVel = 0;
+			} else if (holdT0 >= 0 && Math.abs(cardY) < 0.02) {
+				// never a still: a slow 1.5 degree pendulum while the title is read
+				cardRot += (0.026 * Math.sin(((now - holdT0) / 1000) * 2.1) - cardRot) * Math.min(1, dt * 6);
 			}
 			digitPop += (1 - digitPop) * Math.min(1, dt * 9);
 			if (leaderT >= 0 && leaderT < 1) leaderT = Math.min(1, leaderT + dt / 0.33);
@@ -406,6 +424,8 @@
 		return () => cancelAnimationFrame(raf);
 	});
 
+	let exitT0 = -1;
+	let holdT0 = -1;
 	let playing = 0;
 	const play = async (call: CurtainCallOptions & { id: number }) => {
 		const title = call.title ?? '';
@@ -422,8 +442,14 @@
 		sfx('sfx_slide_down');
 		curtainState.active = true;
 		hemFrozen = measureHem();
-		moveRod(1, still ? 1 : brisk ? 420 : 700);
-		await wait(still ? 0 : brisk ? 440 : 720);
+		// round 4 (streamer: 2.5 s before the first spin): the opening call is ~1.3 s
+		moveRod(1, still ? 1 : brisk ? 300 : 700);
+		await wait(still ? 0 : brisk ? 320 : 720);
+		// round 4: the scene only changes once every row of the cloth is shut
+		if (!still) {
+			const t0 = performance.now();
+			while (performance.now() - t0 < (brisk ? 220 : 700) && Math.min(...rowV) < 0.98) await new Promise((r) => setTimeout(r, 16));
+		}
 		context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
 		// round 1 (judge A: the WILD / SCATTER ribbons showed under the hem): the
 		// board is hidden while the cloth is fully closed
@@ -431,8 +457,10 @@
 		// 2. the scene changes behind the closed cloth
 		await call.onClosed?.();
 		// 3. the card drops in and swings to rest
+		exitT0 = -1;
 		cardAlpha = 1;
 		cardTarget = 0;
+		holdT0 = performance.now();
 		if (isReels && !still) reelSpin = 0.001;
 		if (call.countdown && !still) {
 			line2 = '';
@@ -458,7 +486,7 @@
 			}
 			// round 3 (motion judge: feature titles read for less than a second): 1.8 s
 			// round 3 (player judge: ceremony): a tap anywhere skips THE END
-			const holdMs = still ? 900 : brisk ? 300 : 1800;
+			const holdMs = still ? 900 : brisk ? 140 : 1800;
 			if (title === 'THE END') {
 				await new Promise<void>((res) => {
 					let done = false;
@@ -474,22 +502,27 @@
 			} else await wait(holdMs);
 		}
 		// 4. the card is hauled up, the curtain opens on the new scene
+		holdT0 = -1;
+		exitT0 = performance.now();
 		cardTarget = -2.2;
 		context.eventEmitter.broadcast({ type: 'pipRope' } as any);
-		await wait(brisk ? 60 : 200);
+		await wait(brisk ? 120 : 300);
 		sfx('sfx_slide_up');
 		curtainState.closed = false;
 		call.onOpening?.();
-		moveRod(0, still ? 1 : brisk ? 620 : 980);
-		await wait(still ? 0 : brisk ? 640 : 1000);
+		// the cloth parts in ~0.7 s (cubicOut), the hem follows and overshoots
+		moveRod(0, still ? 1 : brisk ? 460 : 700);
+		await wait(still ? 0 : brisk ? 480 : 860);
 		// judge round 14 (390x844 Silver Reels: RESPINS / TOTAL and the first
 		// lock ran while the soft hem rows still covered the outer columns):
 		// the call only ends once every row of the cloth is really open
 		if (!still) {
 			const t0 = performance.now();
-			while (performance.now() - t0 < 900 && Math.max(...rowV) > 0.03) await new Promise((r) => setTimeout(r, 40));
+			while (performance.now() - t0 < (brisk ? 260 : 900) && Math.max(...rowV) > (brisk ? 0.12 : 0.03)) await new Promise((r) => setTimeout(r, 40));
 		}
 		cardAlpha = 0;
+		exitT0 = -1;
+		cardY = -2.2;
 		curtainState.active = false;
 		curtainState.closed = false;
 		hemFrozen = -1;

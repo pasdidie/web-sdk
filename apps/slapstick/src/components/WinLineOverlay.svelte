@@ -109,7 +109,7 @@
 	// painted board frame ("$1.0", "$3.1_") and too small. It now hangs on the
 	// line's MIDDLE cell (the centre reel, never near the frame), on the seam
 	// between that cell and the next row, clamped inside the 3 rows, bigger.
-	const PLAQUE_W = SYMBOL_SIZE * 1.5; // ticket art width (691x237)
+	const PLAQUE_W = SYMBOL_SIZE * 2.05; // round 4: 1.4x (the amount plaque read small at 920); ticket art 691x237
 	const PLAQUE_H = PLAQUE_W * (237 / 691);
 	// round 2 (lead animator: the plaque sat on the middle winner and hid it):
 	// the line's ticket hangs on the board's bottom moulding, under the reels,

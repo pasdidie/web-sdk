@@ -58,6 +58,7 @@
 	const show = new Tween(0, { duration: 320, easing: cubicOut });
 	let reels = $state<Reel[]>([]);
 	let respins = $state(3);
+	const respinsPunch = new Tween(1, { duration: 250, easing: backOut });
 	let bulbFlash = $state(0);
 	let flicker = $state(0); // 0..1 while the empty slots warm up
 	// round 3 (motion judge: the last respin was one flickering cell, no push):
@@ -159,7 +160,7 @@
 				key: `${c.reel}-${c.row}`,
 				// round 1 (judge B: coins appeared between frames): each reel drops in
 				// from above its slot (backOut 280 ms) with a squash and a flash
-				slam: new Tween(still ? 1 : 1.18, { duration: 280, easing: backOut }),
+				slam: new Tween(still ? 1 : 1.15, { duration: 220, easing: backOut }),
 				flash: new Tween(still ? 0 : 1, { duration: 480 }),
 				drop: new Tween(still ? 0 : -0.6, { duration: 280, easing: backOut }),
 				pulse: 0,
@@ -174,7 +175,7 @@
 			reel.drop.set(0);
 			if (reels.length === 9) fullBoard();
 			sfx(c.kind === 'double' ? 'sfx_multiplier_landing' : `sfx_scatter_stop_${Math.min(3, 1 + (k++ % 3))}`);
-			shakeCamera(c.kind === 'double' ? 7 : 3, 200);
+			shakeCamera(c.kind === 'double' ? 7 : 4, 120);
 			await wait(c.kind === 'double' ? 420 : 220);
 		}
 	};
@@ -237,7 +238,10 @@
 				// dims the locked reels, so the empty slots carry the tension
 				const last = respins <= 1 && !stateBet.isTurbo;
 				lastDim = last;
-				const run = stateBet.isTurbo ? 260 : last ? 1200 : 620;
+				// round 4: from 7 of 9 filled the respin runs 600 ms longer and the house leans in
+				const tense = reels.length >= 7 && !stateBet.isTurbo;
+				if (tense) context.eventEmitter.broadcast({ type: 'audienceReact', kind: 'gasp' } as any);
+				const run = stateBet.isTurbo ? 260 : last ? 1200 : 620 + (tense ? 600 : 0);
 				const step = (stateBet.isTurbo ? 60 : 120) * (last ? 1.4 : 1);
 				const next: Record<string, number> = {};
 				empty.forEach((sl, i) => (next[sl.key] = t0 + run + i * step + (empty.length === 1 ? 400 : 0)));
@@ -262,6 +266,10 @@
 				await land(newCoins, reels.length);
 				bulbFlash = 1;
 				sfx('sfx_fs_respins');
+			}
+			if (respinsLeft !== respins && !still) {
+				respinsPunch.set(1.3, { duration: 0 });
+				respinsPunch.set(1, { duration: 250, easing: backOut });
 			}
 			respins = respinsLeft;
 			await wait(newCoins.length ? 260 : 160);
@@ -403,6 +411,20 @@
 	const PK = $derived(portrait ? 0.56 : 1);
 	// landscape: the pair sits a little right of centre, clear of Pip and his tripod
 	const PX = $derived(portrait ? 0 : TKW * 0.22);
+	// round 4: in the wide house the pair covered the front row of the crowd:
+	// they stand in the wings, stage right of the frame, one above the other
+	const sideAvail = $derived.by(() => {
+		const main = context.stateLayoutDerived.mainLayout();
+		const b = context.stateGameDerived.boardLayout();
+		const visRight = main.width / 2 + context.stateLayoutDerived.canvasSizes().width / 2 / main.scale;
+		return (visRight - (b.x + FRAME_GEOM.visibleW * 0.5 * b.scale)) / b.scale;
+	});
+	const side = $derived(respinsBelow && !portrait);
+	const SK = $derived(side ? Math.min(1, (sideAvail * 0.8) / TKW) : PK);
+	const midY = $derived((top + bottom) / 2);
+	const sideX = $derived(boardCenterX + FRAME_GEOM.visibleW * 0.5 + sideAvail * 0.48);
+	const respinsAt = $derived(side ? { x: sideX, y: midY - TKH * SK * 0.62 } : respinsBelow ? { x: boardCenterX + PX - TKW * 0.53 * PK, y: frameBottomY + TKH * 0.12 * PK } : { x: boardCenterX, y: frameTopY - TKH * 0.4 });
+	const totalAt = $derived(side ? { x: sideX, y: midY + TKH * SK * 0.62 } : { x: respinsBelow ? boardCenterX + PX + TKW * 0.53 * PK : boardCenterX, y: frameBottomY + TKH * 0.12 * PK });
 </script>
 
 {#if active}
@@ -449,20 +471,22 @@
 				<Sprite key={r.kind === 'double' ? 'sym_C_x2' : 'sym_C'} anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.04} />
 				<Sprite key={r.kind === 'double' ? 'sym_C_x2_plate' : 'sym_C_plate'} anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} />
 				<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.3} height={SYMBOL_SIZE * 1.3} alpha={r.flash.current * 0.9} blendMode="add" />
-				<Text anchor={0.5} y={SYMBOL_SIZE * 0.225} text={money(r.value).replace(/\.00(?=\D*$)/, '')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (money(r.value).length > 6 ? 0.2 : 0.27), fill: 0x0f0d09, letterSpacing: 0.5 }} />
+				{@const vt = money(r.value).replace(/\.00(?=\D*$)/, '')}
+				<Sprite key="enamel_plate_dark" anchor={0.5} y={SYMBOL_SIZE * 0.225} width={SYMBOL_SIZE * 0.64} height={SYMBOL_SIZE * 0.64 * (220 / 400)} />
+				<Text anchor={0.5} y={SYMBOL_SIZE * 0.225} text={vt} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (vt.length > 5 ? 0.15 : vt.length > 3 ? 0.19 : 0.23), fill: 0xffffff, letterSpacing: 0.5 }} />
 				</Container>
 		{/each}
 
 		<!-- judge round 8 ("RESPINS" and "TOTAL" unreadable at 920x520): both on
 		     the painted ticket of the free spins counter, hung over the frame's top
 		     moulding (respins left) and under its bottom one (the total) -->
-		<Container x={respinsBelow ? boardCenterX + PX - TKW * 0.53 * PK : boardCenterX} y={respinsBelow ? frameBottomY + TKH * 0.12 * PK : frameTopY - TKH * 0.4} scale={(1 + bulbFlash * 0.12) * PK} visible={!stateBigWin.cardUp && !ended && hudA.current > 0.01} alpha={hudA.current}>
+		<Container x={respinsAt.x} y={respinsAt.y} scale={(1 + bulbFlash * 0.12) * SK} visible={!stateBigWin.cardUp && !ended && hudA.current > 0.01} alpha={hudA.current}>
 			<Sprite key="plaque_long" anchor={0.5} width={TKW} height={TKH} />
 			<Text anchor={0.5} y={-TKH * 0.18} text="RESPINS" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
-			<Text anchor={0.5} y={TKH * 0.15} text={`${respins}`} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
+			<Text anchor={0.5} y={TKH * 0.15} scale={respinsPunch.current} text={`${respins}`} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
 		</Container>
 		{#if total > 0 && !ended}
-			<Container x={respinsBelow ? boardCenterX + PX + TKW * 0.53 * PK : boardCenterX} y={frameBottomY + TKH * 0.12 * PK} visible={!stateBigWin.cardUp && hudA.current > 0.01} alpha={hudA.current} scale={totalBump.current * PK}>
+			<Container x={totalAt.x} y={totalAt.y} visible={!stateBigWin.cardUp && hudA.current > 0.01} alpha={hudA.current} scale={totalBump.current * SK}>
 				<Sprite key="plaque_long" anchor={0.5} width={TKW} height={TKH} />
 				<Text anchor={0.5} y={-TKH * 0.18} text="TOTAL" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
 				<Text anchor={0.5} y={TKH * 0.15} text={money(total)} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
@@ -471,8 +495,8 @@
 		{#each flies as f (f.key)}
 			{@const u = Math.max(0, Math.min(1, (nowMs - f.t0) / 350))}
 			{@const e = u * u * u}
-			{@const tx = respinsBelow ? boardCenterX + PX + TKW * 0.53 * PK : boardCenterX}
-			{@const ty = frameBottomY + TKH * 0.12 * PK}
+			{@const tx = totalAt.x}
+			{@const ty = totalAt.y}
 			{#if u > 0 && u < 1}
 				<Text anchor={0.5} x={f.x0 + (tx - f.x0) * e} y={f.y0 + (ty - f.y0) * e - Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.6} scale={1 - 0.3 * u} text={f.text} style={silverText(SYMBOL_SIZE * 0.3, { stroke: { color: 0x000000, width: 7 } })} />
 			{/if}
@@ -496,7 +520,7 @@
 				<!-- round 3 art: FULL HOUSE / DOUBLED x2 are hand-lettered paintings
 				     (deco family of the big-win tiers); other titles stay typed -->
 				{#if bannerArt}
-					<Sprite key={bannerArt} anchor={0.5} y={-CH * 0.2} width={CW * 0.78} height={CW * 0.78 * 0.198} />
+					<Sprite key={bannerArt} anchor={0.5} y={-CH * 0.2} width={CW * 0.62} height={CW * 0.62 * 0.198} />
 				{:else}
 					<Text
 						anchor={0.5}
@@ -506,7 +530,7 @@
 					/>
 				{/if}
 				{#if subArt}
-					<Sprite key={subArt} anchor={0.5} y={CH * 0.03} width={CW * 0.5} height={CW * 0.5 * 0.194} />
+					<Sprite key={subArt} anchor={0.5} y={CH * 0.03} width={CW * 0.44} height={CW * 0.44 * 0.194} />
 				{:else}
 					<Text
 						anchor={0.5}

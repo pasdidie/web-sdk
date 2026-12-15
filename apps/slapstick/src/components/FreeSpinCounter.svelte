@@ -44,11 +44,19 @@
 	const frameBottom = $derived(board.y + FRAME_GEOM.visibleH * 0.5 * board.scale);
 	// never above the visible canvas top (the wide house puts the frame near the top)
 	const visTop = $derived(context.stateLayoutDerived.mainLayout().height / 2 - context.stateLayoutDerived.canvasSizes().height / 2 / context.stateLayoutDerived.mainLayout().scale);
-	const x = $derived(portrait ? board.x - SYMBOL_SIZE * 0.55 : board.x);
+	// round 4: in the wide house there is no room above the frame, and under it
+	// the plaques covered the front row of the audience: they stand in the
+	// wings instead, stage right of the frame, one above the other
+	const main = $derived(context.stateLayoutDerived.mainLayout());
+	const frameRight = $derived(board.x + FRAME_GEOM.visibleW * 0.5 * board.scale);
+	const visRight = $derived(main.width / 2 + context.stateLayoutDerived.canvasSizes().width / 2 / main.scale);
+	const side = $derived(!portrait && !roomAbove);
+	const sideScale = $derived(side ? Math.min(1, ((visRight - frameRight) * 0.8) / TW) : 1);
+	const x = $derived(portrait ? board.x - SYMBOL_SIZE * 0.55 : side ? frameRight + (visRight - frameRight) * 0.48 : board.x);
 	// round 2 (art director: the plaque cropped the frame's top rail): it hangs above the frame
 	// no room above the frame (the wide house): the plaque stands on the stage under it
 	const roomAbove = $derived(frameTop - visTop >= TH * 0.95);
-	const y = $derived(portrait || !roomAbove ? frameBottom + TH * 0.55 : frameTop - TH * 0.4);
+	const y = $derived(portrait ? frameBottom + TH * 0.55 : side ? board.y - TH * sideScale * 0.75 : frameTop - TH * 0.4);
 
 	let t = $state(0);
 	let shownAt = $state(-1);
@@ -58,11 +66,23 @@
 	let prevCount = $state(stateUi.freeSpinCounterCurrent);
 	let lastN = stateUi.freeSpinCounterCurrent;
 
+	let acc = 0;
+	let skip = 0;
 	onMount(() => {
 		let last = 0;
 		let frame = requestAnimationFrame(function tick(ts) {
 			// round 3 (perf): no clock in the base game while the ticket is away
-			if (shown || stateUi.freeSpinCounterShow || t - shownAt < 2) t += last ? Math.min((ts - last) / 1000, 0.05) : 0;
+			// round 4 (perf, throttled phone): at rest (only the slow sway) the
+			// reactive clock steps every 3rd frame; full rate while it drops or flips
+			if (shown || stateUi.freeSpinCounterShow || t - shownAt < 2) {
+				acc += last ? Math.min((ts - last) / 1000, 0.05) : 0;
+				const busy = t - shownAt < 2 || (flipAt >= 0 && t - flipAt < 1);
+				if (busy || ++skip >= 3) {
+					t += acc;
+					acc = 0;
+					skip = 0;
+				}
+			}
 			last = ts;
 			frame = requestAnimationFrame(tick);
 		});
@@ -105,7 +125,7 @@
 </script>
 
 <MainContainer>
-	<Container {x} y={y - drop * TH * 3} rotation={swing} visible={shown} {alpha}>
+	<Container {x} y={y - drop * TH * 3} rotation={swing} scale={sideScale} visible={shown} {alpha}>
 		<Container scale={{ x: 1, y: flipScale }}>
 			<Sprite key="plaque_long" anchor={0.5} width={TW} height={TH} />
 			<Text

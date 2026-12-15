@@ -80,7 +80,7 @@
 		<Symbol state="static" rawSymbol={{ name: 'W', wild: true, multiplier: lock.multiplier }} {x} {y} />
 	{/if}
 	<Container {x} {y} scale={lock.slam.current}>
-		<Sprite key="sticky_frame_thin" anchor={0.5} width={FRAME_SIZE} height={FRAME_SIZE} />
+		<Sprite key="sticky_frame_thin" anchor={0.5} width={FRAME_SIZE} height={FRAME_SIZE} tint={0xb9b3a4} alpha={0.85} />
 		{#if lock.flash.current > 0.01}
 			<Sprite key="sticky_frame_thin" anchor={0.5} width={FRAME_SIZE} height={FRAME_SIZE} alpha={lock.flash.current} blendMode="add" />
 		{/if}

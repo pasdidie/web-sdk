@@ -43,7 +43,7 @@
 	const portrait = $derived(context.stateLayoutDerived.layoutType() === 'portrait');
 	// same ticket window as the FREE SPINS counter (691x237), a little smaller
 	const FS_TW = $derived(SYMBOL_SIZE * (portrait ? 2.7 : 3.4));
-	const TW = $derived(SYMBOL_SIZE * (portrait ? 1.9 : 2.3));
+	const TW = $derived(SYMBOL_SIZE * (portrait ? 2.5 : 2.8)); // round 4: bigger (was 1.9 / 2.3)
 	const TH = $derived(TW * (457 / 1095)); // plaque_medium (round 2 plaque family)
 
 	const board = $derived(context.stateGameDerived.boardLayout());
@@ -54,11 +54,18 @@
 	// landscape: on the top moulding, right of the FREE SPINS ticket.
 	// portrait: Pip stands right of the FREE SPINS ticket, so ENCORE hangs
 	// under that ticket, on the stage floor
-	const x = $derived(portrait ? board.x - SYMBOL_SIZE * 0.55 : board.x + FS_TW * 0.5 + TW * 0.6);
+	// round 4: in the wide house both plaques stand in the wings, stage right of
+	// the frame (FreeSpinCounter), ENCORE under FREE SPINS
+	const main = $derived(context.stateLayoutDerived.mainLayout());
+	const frameRight = $derived(board.x + FRAME_GEOM.visibleW * 0.5 * board.scale);
+	const visRight = $derived(main.width / 2 + context.stateLayoutDerived.canvasSizes().width / 2 / main.scale);
+	const side = $derived(!portrait && !roomAbove);
+	const sideScale = $derived(side ? Math.min(1, ((visRight - frameRight) * 0.8) / FS_TW) : 1);
+	const x = $derived(portrait ? board.x - SYMBOL_SIZE * 0.45 : side ? frameRight + (visRight - frameRight) * 0.48 : board.x + FS_TW * 0.5 + TW * 0.56);
 	const FS_TH = $derived(FS_TW * (416 / 1217));
 	// same row as the FREE SPINS plaque: above the frame, or on the stage under it
 	const roomAbove = $derived(frameTop - visTop >= FS_TH * 0.95);
-	const y = $derived(portrait ? frameBottom + FS_TH * 1.1 + TH * 0.6 : roomAbove ? frameTop - FS_TH * 0.4 : frameBottom + FS_TH * 0.55);
+	const y = $derived(portrait ? frameBottom + FS_TH * 1.1 + TH * 0.6 : roomAbove ? frameTop - FS_TH * 0.4 : board.y + TH * sideScale * 0.72);
 
 	// board cell centre -> main coordinates
 	const cellMain = (reel: number, row: number) => ({
@@ -74,11 +81,22 @@
 	let flies = $state<Fly[]>([]);
 	let nextId = 0;
 
+	let acc = 0;
+	let skip = 0;
 	onMount(() => {
 		let last = 0;
 		let frame = requestAnimationFrame(function tick(ts) {
 			// round 3 (perf): no clock while the meter is off screen (base game)
-			if (stateGame.encore > 0 || flies.length || t - shownAt < 1.5) t += last ? Math.min((ts - last) / 1000, 0.05) : 0;
+			// round 4 (perf): at rest the reactive clock steps every 3rd frame
+			if (stateGame.encore > 0 || flies.length || t - shownAt < 1.5) {
+				acc += last ? Math.min((ts - last) / 1000, 0.05) : 0;
+				const busy = flies.length > 0 || t - shownAt < 1.5 || (punchAt >= 0 && t - punchAt < 1) || (stepAt >= 0 && t - stepAt < 1);
+				if (busy || ++skip >= 3) {
+					t += acc;
+					acc = 0;
+					skip = 0;
+				}
+			}
 			last = ts;
 			if (flies.length && flies.every((f) => t > f.t0 + f.dur)) flies = [];
 			frame = requestAnimationFrame(tick);
@@ -142,7 +160,8 @@
 	const ds = $derived(shownAt < 0 ? 10 : t - shownAt);
 	const drop = $derived(still ? 0 : Math.max(-0.08, Math.exp(-ds * 6) * Math.cos(ds * 13)));
 	const ps = $derived(punchAt < 0 ? 10 : t - punchAt);
-	const punch = $derived(ps > 0.4 ? 1 : 1 + 0.25 * Math.exp(-ps * 14) * Math.cos(ps * 20));
+	// round 4: the whole plaque punches 1.35 (300 ms), not only the figure
+	const punch = $derived(ps > 0.4 ? 1 : 1 + 0.35 * Math.exp(-ps * 12) * Math.cos(ps * 16));
 	const inkFlash = $derived(ps > 0.3 ? 0 : (1 - ps / 0.3) ** 2);
 	const swing = $derived(still ? 0 : 0.05 * Math.exp(-Math.min(ds, ps) * 2.6) * Math.sin(Math.min(ds, ps) * 8) + 0.008 * Math.sin(t * 1.4 + 1));
 	// steps out with the FREE SPINS ticket (end card) and under a big-win card
@@ -167,7 +186,7 @@
 </script>
 
 <MainContainer>
-	<Container {x} y={y - drop * TH * 3} rotation={swing + stepKick * 0.3} scale={levelScale * (1 + stepKick)} visible={shown} {alpha}>
+	<Container {x} y={y - drop * TH * 3} rotation={swing + stepKick * 0.3} scale={sideScale * levelScale * (1 + stepKick) * (1 + (punch - 1) * 0.55)} visible={shown} {alpha}>
 		<!-- always mounted (pixi-svelte appends a late mount on top of the figure) -->
 		<Container visible={level === 0}><Sprite key="plaque_medium" anchor={0.5} width={TW} height={TH} /></Container>
 		<Container visible={level > 0}><MarqueeBulbs item="ticket" width={TW} mode={level > 0 ? 'gala' : 'off'} seed={0.5} /></Container>

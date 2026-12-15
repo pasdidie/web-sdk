@@ -206,7 +206,7 @@
 		</Container>
 
 		{#if exit.current <= 0}
-		<PressToContinue showText={landed} at={{ x: fit.x, y: fit.captionY }} onpress={() => oncomplete()} />
+		<PressToContinue plate showText={landed} at={{ x: fit.x, y: fit.captionY }} onpress={() => oncomplete()} />
 		{/if}
 	{/if}
 </FadeContainer>

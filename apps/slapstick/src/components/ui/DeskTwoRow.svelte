@@ -52,7 +52,9 @@
 
 	<!-- the win, on its plaque above the desk; judge round 8 (390x844: it covered
 	     Pip's leg): left of the centre, Pip stands on the right of the floor -->
-	<Readout kind="win" x={X(395)} y={H - 600 * props.K} width={340 * props.K} labelSize={40 * props.K} valueSize={56 * props.K} />
+	<!-- round 4 (art lead, streamer: a WIN box floating over the empty floor):
+	     docked on the desk rim, over the spin button -->
+	<Readout kind="win" x={X(540)} y={H - 545 * props.K} width={330 * props.K} labelSize={36 * props.K} valueSize={52 * props.K} />
 
 	<!-- row A: menu · autoplay · SPIN · turbo · sound -->
 	<Container x={X(110)} y={yA} scale={BTN}>

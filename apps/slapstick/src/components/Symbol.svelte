@@ -80,11 +80,13 @@
 	<Container x={props.x} y={props.y}>
 		<Sprite anchor={0.5} key="sym_C_plate" width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} />
 		{#if prizeText}
+			<!-- round 4 art (judges: grey on grey values): the value on a black enamel plate -->
+			<Sprite anchor={0.5} key="enamel_plate_dark" y={SYMBOL_SIZE * 0.225} width={SYMBOL_SIZE * 0.64} height={SYMBOL_SIZE * 0.64 * (220 / 400)} />
 			<Text
 				anchor={0.5}
 				y={SYMBOL_SIZE * 0.225}
 				text={prizeText}
-				style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (prizeText.length > 5 ? 0.19 : 0.26), fill: 0x0f0d09, letterSpacing: 0.5 }}
+				style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (prizeText.length > 5 ? 0.15 : prizeText.length > 3 ? 0.19 : 0.23), fill: 0xffffff, letterSpacing: 0.5 }}
 			/>
 		{/if}
 	</Container>
@@ -113,11 +115,12 @@
 	<!-- round 1 (judge A: the plaque hid half of the hat): a smaller tag hung
 	     under the hat band, ~35 % of the cell -->
 	<NumberPopSprite x={props.x} y={(props.y ?? 0) + SYMBOL_SIZE * 0.36}>
-		<Sprite anchor={0.5} key="badge_mult" width={SYMBOL_SIZE * 0.92} height={SYMBOL_SIZE * 0.92} />
+		<!-- round 4 (art lead, streamer: a tiny x2): bigger and brighter -->
+		<Sprite anchor={0.5} key="enamel_badge" width={SYMBOL_SIZE * 0.5} height={SYMBOL_SIZE * 0.5} />
 		<Text
 			anchor={0.5}
 			text={`x${props.rawSymbol.multiplier}`}
-			style={{ fontFamily: 'Limelight', fontSize: SYMBOL_SIZE * 0.24, fill: 0xffffff, stroke: { color: 0x0b0a08, width: 4 } }}
+			style={{ fontFamily: 'Limelight', fontSize: SYMBOL_SIZE * 0.25, fill: 0xffffff }}
 		/>
 	</NumberPopSprite>
 {/if}

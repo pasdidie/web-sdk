@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { FRAME_GEOM } from '../game/stateGame.svelte';
 	import { onMount } from 'svelte';
 	import { Tween } from 'svelte/motion';
@@ -365,6 +366,42 @@
 			stateModal.modal = { name: 'buyBonusConfirm' };
 		},
 	});
+	// round 4 (animation supervisor: Pip changed scale and place in one frame
+	// behind the cloth): during a curtain call a jump of his mark is walked in
+	// 350 ms (cubicInOut); outside a call he follows his mark exactly
+	let pipShown = $state<{ x: number; y: number; height: number; showCamera?: boolean } | null>(null);
+	let pipTween: { from: { x: number; y: number; height: number }; t0: number } | null = null;
+	let pipLastRaw = { x: NaN, y: NaN, height: NaN };
+	$effect(() => {
+		const raw = pipPlacement;
+		const jump = Number.isFinite(pipLastRaw.x) && (Math.abs(raw.x - pipLastRaw.x) > 12 || Math.abs(raw.height - pipLastRaw.height) > raw.height * 0.04 || Math.abs(raw.y - pipLastRaw.y) > 12);
+		pipLastRaw = { x: raw.x, y: raw.y, height: raw.height };
+		if (!curtainState.active) {
+			pipTween = null;
+			pipShown = null;
+			return;
+		}
+		if (jump) {
+			const cur = untrack(() => pipShown) ?? raw;
+			pipTween = { from: { x: cur.x, y: cur.y, height: cur.height }, t0: performance.now() };
+			pipShown = { ...raw, ...pipTween.from };
+			const step = () => {
+				if (!pipTween) return;
+				const u = Math.min(1, (performance.now() - pipTween.t0) / 350);
+				const e = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+				const now = untrack(() => pipPlacement);
+				const f = pipTween.from;
+				pipShown = { ...now, x: f.x + (now.x - f.x) * e, y: f.y + (now.y - f.y) * e, height: f.height + (now.height - f.height) * e };
+				if (u < 1) requestAnimationFrame(step);
+				else {
+					pipTween = null;
+					pipShown = null;
+				}
+			};
+			requestAnimationFrame(step);
+		}
+	});
+	const pipDraw = $derived(pipShown ?? pipPlacement);
 	// round 3: the HUD plaques fade out before the curtain closes, back once it is open
 	const hudCurtainA = new Tween(1, { duration: 200 });
 	$effect(() => {
@@ -437,7 +474,7 @@
 		<!-- the front row of the house: over the footlights, under the bar (desktop base game); judge round 7: under the
 		     transition so the film-leader disc never shows heads over it -->
 		<MainContainer>
-			<Audience visible={!curtainState.active && houseCam.t <= 0} />
+			<Audience visible={!curtainState.active && (houseCam.t <= 0 || context.stateLayoutDerived.layoutType() === 'portrait')} />
 		</MainContainer>
 
 		<!-- scene changes: the main curtain closes over the stage, BEHIND Pip
@@ -449,13 +486,13 @@
 		<!-- above the hanging marquee sign too (his hat reaches it), not over the open menu -->
 		<!-- pass H2 (judge round 4, 920x433: his umbrella covered BALANCE): in the
 		     compact landscape layout the control columns stay above him -->
-		<Container zIndex={stateBigWin.active || stateBigWin.cardUp ? 40 : stateUi.menuOpen || context.stateGame.gameType === 'freegame' || context.stateLayoutDerived.layoutType() === 'landscape' ? 0 : 1}>
+		<Container zIndex={(stateBigWin.active || stateBigWin.cardUp) && !(stateBigWin.finaleUp && context.stateLayoutDerived.layoutType() === 'portrait') ? 40 : stateUi.menuOpen || context.stateGame.gameType === 'freegame' || context.stateLayoutDerived.layoutType() === 'landscape' ? 0 : 1}>
 		<MainContainer>
 			<!-- grounded on the painted stage: contact shadows behind the actors,
 			     and their tones matched to the painting (StageShadow, actorTone) -->
-			<StageShadow {...pipPlacement} />
+			<StageShadow {...pipDraw} />
 			<!-- actorTone is baked into the textures (tools/assets/bake_actor_tone.py, perf) -->
-			<PipPuppet {...pipPlacement} />
+			<PipPuppet {...pipDraw} />
 			<PieGag pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
 			<!-- desktop only (landscape puts buttons there); hidden during free spins, where the spin counter takes that corner -->
 			{#if context.stateLayoutDerived.layoutType() === 'desktop' && context.stateGame.gameType !== 'freegame' && !curtainState.active && !stateBigWin.active && !stateBigWin.cardUp && !stateBigWin.outroUp && houseCam.t <= 0}
@@ -533,6 +570,13 @@
 		</UI>
 		</Container>
 		<Win />
+		<!-- round 4 (animation supervisor: THE GRAND FINALE was a still): the front
+		     row's standing ovation in front of the finale painting -->
+		<Container zIndex={41}>
+			<MainContainer>
+				<Audience mode="finale" visible={stateBigWin.finaleUp} />
+			</MainContainer>
+		</Container>
 		<FreeSpinIntro />
 		<!-- pass E: the spins left show once, on the bar's flipped BUY BONUS sign -->
 		<FreeSpinOutro />

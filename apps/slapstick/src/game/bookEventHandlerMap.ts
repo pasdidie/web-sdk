@@ -23,7 +23,7 @@ import { stateApp } from './stateApp';
 // user request: in the bonus features the camera pulls back to the balcony
 // (game/houseCam.svelte.ts, game/stage.ts): in after the curtain opens on the
 // feature, back in before the curtain closes on its end
-const CAM_IN_MS = 1500;
+const CAM_IN_MS = 900; // round 4: one 900 ms cubicInOut pull-back
 const CAM_OUT_MS = 1100;
 // phones keep the stage view: no wait for a move nobody sees
 const houseCamTo = (target: 0 | 1, ms: number, ref?: 'basegame' | 'freegame') => {
@@ -32,7 +32,7 @@ const houseCamTo = (target: 0 | 1, ms: number, ref?: 'basegame' | 'freegame') =>
 };
 // judge round 8: in, the camera reveals the whole house (pulls back past the
 // playing shot, holds on the crowd), then settles on a board kept big
-const REVEAL_MS = 2500;
+const REVEAL_MS = 3000;
 // round 2 (player judge: 10 s from trigger to the first free spin): the full
 // reveal of the house plays once per session, later features take a short move
 let revealedOnce = false;
@@ -42,8 +42,10 @@ const houseCamIn = (ref: 'basegame' | 'freegame') => {
 	const first = !revealedOnce;
 	if (wide) revealedOnce = true;
 	return Promise.all([
-		camMove(1, wide ? (first ? CAM_IN_MS : Math.round(CAM_IN_MS * 0.6)) : 0, ref),
-		houseReveal(wide && first ? REVEAL_MS : 0),
+		camMove(1, wide ? CAM_IN_MS : 0, ref),
+		// round 4 (animation supervisor: out, hold, back in read as three moves):
+		// one pull-back straight to the playing shot, no reveal past it
+		houseReveal(0),
 	]).then(() => {});
 };
 
@@ -80,6 +82,21 @@ const belowCost = (bookEvents: BookEvent[] | undefined) => {
 	return total !== undefined && total < cost * BOOK_AMOUNT_MULTIPLIER;
 };
 const PLAIN_WIN = winLevelMap[5 as WinLevel];
+// round 4 (streamer: 7 full-screen cards in an 80x Matinee, a BRAVO for 18x):
+// inside a feature a spin only gets its full-screen card from 50x the bet,
+// and in a bought round from 60 % of its price; smaller spins are told on the
+// board (the medium presentation), the round's end card tells the total
+const featureCardFloor = () => {
+	const mode = stateBetDerived.activeBetMode();
+	const cost = !mode || mode.type === 'default' ? 1 : (mode.costMultiplier ?? 1);
+	return Math.max(50, cost > 2 ? cost * 0.6 : 0);
+};
+const inlineInFeature = (setWin: BookEventOfType<'setWin'> | undefined) =>
+	!!setWin &&
+	stateGame.gameType === 'freegame' &&
+	winLevelMap[setWin.winLevel as WinLevel]?.type === 'big' &&
+	winLevelMap[setWin.winLevel as WinLevel]?.alias !== 'max' &&
+	setWin.amount / BOOK_AMOUNT_MULTIPLIER < featureCardFloor();
 
 const winLevelSoundsPlay = ({ winLevelData, music = true }: { winLevelData: WinLevelData; music?: boolean }) => {
 	// big wins take the whole stage (like the free spins intro / outro): the
@@ -215,7 +232,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const capNext = nextEvent?.type === 'wincap';
 		// (a round below its price shows its big win as a plain one: no card)
 		const bigNext =
-			capNext || ((winLevelMap[nextSetWin?.winLevel as WinLevel]?.type ?? '') === 'big' && !belowCost(bookEvents));
+			capNext || ((winLevelMap[nextSetWin?.winLevel as WinLevel]?.type ?? '') === 'big' && !belowCost(bookEvents) && !inlineInFeature(nextSetWin));
 		const wins = bookEvent.wins;
 		const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -294,8 +311,14 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			await Promise.all([...pending.values()]);
 		} else {
 			if (!stateBet.isTurbo && !subBet) {
+				// round 4 (animation supervisor): every winning line together for
+				// 0.6 s first (the whole win reads at once), then line by line
+				stateGame.winAllLines = wins.map((w) => w.positions);
+				playCells(_.uniqBy(wins.flatMap((w) => w.positions), (p) => `${p.reel}-${p.row}`));
+				await wait(600);
+				stateGame.winAllLines = [];
 				// 1) each line on its own: 0.6 s a line (0.45 s before a big win)
-				const perLine = bigNext ? 450 : Math.max(500, Math.min(650, 2600 / wins.length)); // review 6: was 650 to 800
+				const perLine = bigNext ? 450 : Math.max(520, Math.min(700, 2800 / wins.length)); // round 4: 0.7 s a line (flicker at 0.4 s)
 				await sequence(wins, async (win) => showLine(win, perLine));
 				stateGame.winLine = [];
 				stateGame.winLineData = null;
@@ -374,8 +397,11 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			// round 3b: the camera starts pulling back as the cloth parts (one
 			// gesture), and the spins ticket and the bar come in during the move
 			onOpening: () => {
-				camIn = houseCamIn('freegame');
-				setTimeout(showHud, stateBet.isTurbo ? 250 : 700);
+				// round 4 (animation supervisor): the cloth parts (700 ms), a 150 ms
+				// beat, then ONE 900 ms pull-back; the HUD comes in during the move
+				const beat = stateBet.isTurbo ? 0 : 850;
+				camIn = new Promise<void>((r) => setTimeout(r, beat)).then(() => houseCamIn('freegame'));
+				setTimeout(showHud, beat + (stateBet.isTurbo ? 250 : 450));
 			},
 		});
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
@@ -549,7 +575,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const levelData = winLevelMap[bookEvent.winLevel as WinLevel];
 		// judge round 9: a round below its price throws no confetti either
 		const quiet = belowCost(bookEvents);
-		const winLevelData = levelData?.type === 'big' && quiet ? PLAIN_WIN : levelData;
+		const winLevelData = levelData?.type === 'big' && (quiet || inlineInFeature(bookEvent)) ? PLAIN_WIN : levelData;
 		// never more than this spin may add under the round cap
 		const amount = Math.max(0, Math.min(bookEvent.amount, capped(Infinity) - roundTotalBefore(bookEvents, (bookEvent as any).index)));
 		const isBig = winLevelData?.type === 'big';

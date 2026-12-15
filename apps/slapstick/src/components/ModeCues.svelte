@@ -56,6 +56,8 @@
 	let lastKey: string | undefined;
 	const show = (title: string, sub: string) => {
 		if (!quietStage) return;
+		// round 4: never a toast over a feature or its curtain (a held Space flipped turbo mid-transition)
+		if (context.stateGame.holdActive || context.stateGame.gameType !== 'basegame') return;
 		toast = { title, sub, at: t };
 	};
 	$effect(() => {

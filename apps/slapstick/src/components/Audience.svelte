@@ -45,14 +45,16 @@
 
 	// mode 'house': the same spectators as the nearest row of the wide shot
 	// (bonus features), along the whole bar, in front of the painted stalls
-	type Props = { visible: boolean; mode?: 'base' | 'house' };
+	type Props = { visible: boolean; mode?: 'base' | 'house' | 'finale' };
 	const props: Props = $props();
 
 	const context = getContext();
 	const app = getContextApp();
 	const parent = getContextParent();
 	const still = prefersReducedMotion();
-	const house = props.mode === 'house';
+	// 'finale': the house row again, in front of THE GRAND FINALE painting, on its feet the whole time
+	const finaleMode = props.mode === 'finale';
+	const house = props.mode === 'house' || finaleMode;
 
 	const root = new PIXI.Container();
 	root.eventMode = 'none';
@@ -92,7 +94,7 @@
 		actDx: number;
 		actUntil: number;
 		shake: number; // laughter / boo, decays
-		sink: number; // groan target, decays
+		sink: number; // groan: seconds since it started (-1 = none)
 	};
 
 	const chars: Char[] = [...FAR, ...NEAR].map((k, i) => {
@@ -122,7 +124,7 @@
 			actDx: 0,
 			actUntil: 0,
 			shake: 0,
-			sink: 0,
+			sink: -1,
 		};
 	});
 	// draw order: the far row (odd seats a little closer, on top), then the near seats
@@ -191,6 +193,19 @@
 		// the console does not reach the canvas edges: the seats stay behind it
 		const deskRight = toMainX(canvas.width * 0.945);
 		const ok = type === 'desktop' && (house ? houseWideAvailable() : context.stateGame.gameType === 'basegame');
+		if (!house && type === 'portrait') {
+			// round 4 (art lead, streamer: the phone lost the show): a cropped front
+			// row along the two-row desk, in the base game and in the features
+			// (phones keep the stage view), behind Pip
+			const top = toMainY(canvas.height - 470 * stdScale);
+			const roomP = Math.min((canvas.height * 0.14) / main.scale, top - frameBottom + FRAME_GEOM.visibleH * 0.03 * board.scale);
+			return { ok: roomP > 30, portrait: true, room: roomP, left: toMainX(0), deskTop: top, frameBottom, frameRight: toMainX(canvas.width), deskRight: toMainX(canvas.width), boardX: board.x, boardY: board.y, boardScale: board.scale };
+		}
+		if (finaleMode) {
+			// along the bottom edge of the screen (the bar has stepped aside)
+			const roomF = (canvas.height * 0.13) / main.scale;
+			return { ok: type === 'desktop', room: roomF, left: toMainX(canvas.width * 0.02), deskTop: toMainY(canvas.height) - roomF * 0.1, frameBottom, frameRight: toMainX(canvas.width * 0.98), deskRight: toMainX(canvas.width * 0.98), boardX: toMainX(canvas.width / 2), boardY: board.y, boardScale: board.scale };
+		}
 		if (house) {
 			// the wide shot: one row along the bar, as tall as the stage floor
 			// under Pip's boots allows (never over him), ~15 % of the screen
@@ -209,7 +224,9 @@
 	$effect(() => {
 		const p = place;
 		// seated height above the desk: the far row fills the room, the near seats ~2x
-		const sFar = Math.max(0.05, p.room / (H_REF * 0.9));
+		// round 4 (animation supervisor: a 40 px strip of hats at 920): the base row is
+		// 1.3x, its heads overlap the frame's bottom rail
+		const sFar = Math.max(0.05, p.room / (H_REF * 0.9)) * (house ? 1.12 : 1.3);
 		if (house) {
 			const x0 = p.left + 80 * sFar;
 			const x1 = p.deskRight - 80 * sFar;
@@ -218,10 +235,27 @@
 				const closer = c.k % 2 === 1;
 				c.s = sFar * (closer ? 1.12 : 1);
 				c.x = x0 + ((x1 - x0) * i) / (row.length - 1);
-				c.y = p.deskTop + H_REF * (closer ? 0.2 : 0.12) * sFar;
+				c.y = p.deskTop + H_REF * (closer ? 0.3 : 0.24) * sFar;
 			});
 			return;
 		}
+		if ((p as any).portrait) {
+			// seven seats across the phone
+			const sP = Math.max(0.05, p.room / (H_REF * 0.9));
+			const seats = [0, 2, 3, 5, 7, 8, 9];
+			const row = chars.filter((c) => seats.includes(c.k)).sort((a, b) => a.k - b.k);
+			for (const c of chars) c.sprite.visible = seats.includes(c.k);
+			const xa = p.left + 55 * sP;
+			const xb = p.deskRight - 55 * sP;
+			row.forEach((c, i) => {
+				const closer = i % 2 === 1;
+				c.s = sP * (closer ? 1.1 : 0.98);
+				c.x = xa + ((xb - xa) * i) / (row.length - 1);
+				c.y = p.deskTop + H_REF * (closer ? 0.26 : 0.2) * sP;
+			});
+			return;
+		}
+		for (const c of chars) c.sprite.visible = true;
 		const far = chars.filter((c) => !c.near);
 		const x0 = p.left + 70 * sFar;
 		const x1 = p.frameRight - 40 * sFar;
@@ -230,7 +264,7 @@
 			c.s = sFar * (closer ? 1.1 : 0.98);
 			c.x = x0 + ((x1 - x0) * i) / (far.length - 1);
 			// the bust is cut by a straight line: it goes under the bar's top edge
-			c.y = p.deskTop + H_REF * (closer ? 0.16 : 0.1) * sFar;
+			c.y = p.deskTop + H_REF * (closer ? 0.26 : 0.2) * sFar;
 		});
 		const near = chars.filter((c) => c.near);
 		const span = p.deskRight - p.frameRight;
@@ -246,12 +280,18 @@
 	let time = 0;
 	let lean = 0; // 0..1, everybody cranes toward the screen
 	let leanUntil = 0;
+	let leanT0 = -10; // when the crowd started craning
+	let leanAmt = 0;
 	let cheerLevel = 0;
 	let cheering = false;
 	let nextAct = 2.5;
+	let nextOvation = 0;
 
 	/** ask a spectator for a pose, `delay` s from now, held `hold` s */
 	const pose = (c: Char, p: Pose, delay: number, hold: number) => {
+		// round 4 (art lead: hats and raised hands over the Silver Reels TOTAL):
+		// during the hold round the seats under the plaques applaud seated
+		if (p === 'cheer' && context.stateGame.holdActive && Math.abs(c.x - place.boardX) < FRAME_GEOM.visibleW * 0.6 * place.boardScale) p = 'clap';
 		c.want = p;
 		c.wantAt = time + delay;
 		c.until = time + delay + hold;
@@ -269,7 +309,7 @@
 		some(3, 'clap', 1.0);
 	};
 	const groan = () => {
-		for (const c of chars) c.sink = 1;
+		for (const c of chars) c.sink = 0;
 	};
 
 	type Tomato = { stage: 'fly' | 'splat'; t0: number; from: PIXI.Point; to: PIXI.Point; apex: PIXI.Point; sprite: PIXI.Sprite };
@@ -310,6 +350,8 @@
 
 	// the boy's throw: he stands and winds up (his tomato held high), Pip sees
 	// it coming, then the arm snaps forward and the tomato leaves his hand
+	// kid_windup 292x315 / kid_throw 324x346 (atlas px): feet anchor and the hand (kid_anchors.json x 0.72)
+	const KID = { windup: { ax: 146, ay: 311, hx: 18, hy: 38 }, throw: { ax: 162, ay: 342, hx: 301, hy: 17 } };
 	let throwT0 = -1;
 	let thrown = false;
 	const WIND = 0.56;
@@ -321,6 +363,7 @@
 				if (lean > 0 && time > leanUntil - 3.4) lean = 0;
 			}
 			if (m === 'anticipation') {
+				if (lean === 0) leanT0 = time;
 				lean = 1;
 				leanUntil = time + 4;
 			} else if (m === 'winSmall') some(3 + Math.floor(Math.random() * 2), 'clap', 0.9);
@@ -351,15 +394,15 @@
 			cheerLevel = 0;
 		},
 		holdRespin: ({ newCoins }: any) => {
-			if (!house || !newCoins?.length) return;
+			if (!(house || (place as any).portrait) || !newCoins?.length) return;
 			if (newCoins.length > 1) everybody('cheer', 1.6, 0.03);
 			else everybody('clap', 1.1);
 		},
 		holdCollect: ({ fullHouse }: any) => {
-			if (house) everybody(fullHouse ? 'cheer' : 'clap', fullHouse ? 3 : 1.6, 0.03);
+			if (house || (place as any).portrait) everybody(fullHouse ? 'cheer' : 'clap', fullHouse ? 3 : 1.6, 0.03);
 		},
 		encoreAdd: ({ wilds }: any) => {
-			if (house && wilds?.length) some(4, 'clap', 0.8);
+			if ((house || (place as any).portrait) && wilds?.length) some(4, 'clap', 0.8);
 		},
 		pieGagPlay: () => {
 			// the pie lands ~0.8 s after the throw: the house roars
@@ -368,7 +411,7 @@
 		audienceReact: ({ kind }) => {
 			if (kind === 'laugh') laugh();
 			else if (kind === 'groan') groan();
-			else if (kind === 'gasp') ((lean = 1), (leanUntil = time + 1.2));
+			else if (kind === 'gasp') ((leanT0 = lean === 0 ? time : leanT0), (lean = 1), (leanUntil = time + 1.2));
 			else if (kind === 'applause') everybody('clap', 1.4);
 			else if (kind === 'ovation') everybody('cheer', 2.2, 0.03);
 		},
@@ -384,7 +427,7 @@
 			pose(booer, 'boo', 0, 1.3);
 			booer.shake = 1.2;
 			const boy = byK.get(THROWER)!;
-			pose(boy, 'boo', 0.08, WIND + 0.22);
+			pose(boy, 'boo', 0.08, WIND + 0.7);
 			throwT0 = time + 0.08;
 			thrown = false;
 			// Pip sees it coming
@@ -409,10 +452,16 @@
 			frame = requestAnimationFrame(tick);
 			// eased in and out with the scene (the curtain, the wide shot), never a pop
 			const wantA = props.visible && place.ok ? 1 : 0;
-			root.alpha += (wantA - root.alpha) * Math.min(1, dt * (wantA ? 5 : 9));
+			// round 4: out in ~260 ms, back in ~320 ms, with the curtain
+			root.alpha = wantA ? Math.min(1, root.alpha + dt / 0.32) : Math.max(0, root.alpha - dt / 0.26);
 			root.visible = root.alpha > 0.01;
 			if (root.visible) {
 				time += dt;
+				if (finaleMode && props.visible && time > nextOvation) {
+					nextOvation = time + 1.9;
+					cheerLevel = 3;
+					everybody('cheer', 2.3, 0.03);
+				}
 				stepCrowd(dt);
 			}
 			if (tomatoes.length) stepTomatoes();
@@ -425,9 +474,14 @@
 		const p = place;
 		const turbo = stateBet.isTurbo ? 1.5 : 1;
 		if (time > leanUntil) lean = 0;
+		// lean: 280 ms backOut in, 300 ms out
+		if (lean > 0) {
+			const u = Math.min(1, (time - leanT0) / 0.28);
+			leanAmt = 1 + 2.70158 * (u - 1) ** 3 + 1.70158 * (u - 1) ** 2;
+		} else leanAmt = Math.max(0, leanAmt - dt / 0.3);
 		// idle acts: a glance, a couple leaning in to whisper, someone shifting in his seat
 		if (!still && time > nextAct && !cheering && lean === 0) {
-			nextAct = time + 1.6 + Math.random() * 2.4;
+			nextAct = time + 1.5 + Math.random() * 1.5;
 			const far = chars.filter((c) => !c.near);
 			const r = Math.random();
 			if (r < 0.45) {
@@ -435,14 +489,14 @@
 				const a = far[i];
 				const b = far[i + 1];
 				const hold = 1.4 + Math.random() * 1.2;
-				a.actRot = 0.11;
-				a.actDx = 0.05;
-				b.actRot = -0.11;
-				b.actDx = -0.05;
+				a.actRot = 0.17;
+				a.actDx = 0.08;
+				b.actRot = -0.17;
+				b.actDx = -0.08;
 				a.actUntil = b.actUntil = time + hold;
 			} else if (r < 0.8) {
 				const c = chars[Math.floor(Math.random() * chars.length)];
-				c.actRot = (Math.random() < 0.5 ? -1 : 1) * 0.07;
+				c.actRot = (Math.random() < 0.5 ? -1 : 1) * 0.12;
 				c.actDx = 0;
 				c.actUntil = time + 0.9 + Math.random();
 			} else {
@@ -466,23 +520,28 @@
 			const h = H_REF * c.s;
 			let rotT = time < c.actUntil ? c.actRot : 0;
 			let dx = time < c.actUntil ? c.actDx * h : 0;
-			let dyT = Math.sin(time * c.speed * 2 + c.phase) * 0.006 * h;
+			let dyT = Math.sin(time * c.speed * 2 + c.phase) * 0.02 * h;
+			let dyNow = 0; // timed moves (lean, slump), added after the smoothing
+			let rotNow = 0;
 			let sx = 1;
 			let sy = 1;
-			if (lean > 0) {
-				// everybody cranes toward the screen: up, forward, heads toward the board
-				rotT = (c.x < p.boardX ? 0.05 : -0.05) * (c.near ? 1.4 : 1);
-				dyT -= 0.05 * h;
-				sy *= 1.03;
+			if (leanAmt > 0.001) {
+				// everybody cranes toward the screen: up 0.16 h, heads toward the board
+				// (280 ms backOut in, eased out)
+				rotNow += (c.x < p.boardX ? 0.1 : -0.1) * (c.near ? 1.2 : 1) * leanAmt;
+				dyNow -= 0.16 * h * leanAmt;
+				sy *= 1 + 0.04 * leanAmt;
 			}
 			if (c.shown === 'clap') {
 				// hands flutter at ~6 Hz, the shoulders bob with them
-				const f = Math.sin((time * 6 * turbo + c.phase) * Math.PI * 2);
-				sx *= 1 + 0.03 * f;
-				dyT -= Math.abs(f) * 0.022 * h;
-				rotT += 0.015 * Math.sin(time * 3 + c.phase);
+				// two hand frames at 6 Hz (apart / together), raised over the hat line
+				const beat = Math.floor((time * 12 * turbo + c.phase * 3) % 2);
+				sx *= beat ? 0.9 : 1.04;
+				sy *= beat ? 1.05 : 0.99;
+				dyNow -= (0.12 + (beat ? 0.035 : 0)) * h;
+				rotT += 0.04 * Math.sin(time * 3 + c.phase);
 			} else if (c.shown === 'cheer') {
-				const amp = 0.05 + cheerLevel * 0.014;
+				const amp = 0.09 + cheerLevel * 0.02;
 				dyT -= Math.abs(Math.sin((time + c.phase * 0.21) * (7.5 + cheerLevel) * turbo)) * amp * h;
 				rotT += Math.sin(time * 5.2 + c.phase) * (0.045 + cheerLevel * 0.008);
 			}
@@ -492,15 +551,46 @@
 				dyT -= Math.abs(Math.sin(time * 19 + c.phase)) * 0.03 * h * Math.min(1, c.shake);
 				c.shake = Math.max(0, c.shake - dt * 0.95);
 			}
-			if (c.sink > 0.01) {
-				// the groan: they slump back into their seats, heads away
-				const u = Math.sin(Math.min(1, 1 - c.sink + 0.0001) * Math.PI);
-				dyT += u * 0.05 * h;
-				rotT += u * (c.x < p.boardX ? -0.07 : 0.07);
-				c.sink = Math.max(0, c.sink - dt * 1.15);
+			if (c.sink >= 0) {
+				// the groan: 350 ms down (cubicOut), held 0.9 s, 600 ms back (sineInOut)
+				c.sink += dt;
+				const t = c.sink;
+				let u = 0;
+				if (t < 0.35) u = 1 - (1 - t / 0.35) ** 3;
+				else if (t < 1.25) u = 1;
+				else if (t < 1.85) u = 0.5 + 0.5 * Math.cos(((t - 1.25) / 0.6) * Math.PI);
+				else c.sink = -1;
+				dyNow += u * 0.14 * h;
+				rotNow += u * (c.x < p.boardX ? -0.09 : 0.09);
 			}
 			// the boy's wind-up and throw
-			if (c.k === THROWER && throwT0 >= 0) {
+			const kidW = c.k === THROWER && throwT0 >= 0 ? tex('kid_windup') : undefined;
+			const kidT = kidW ? tex('kid_throw') : undefined;
+			if (kidW && kidT && time >= throwT0) {
+				// round 4 art: the boy really gets up (two paintings cut from edits of
+				// the row: wind-up with the tomato cocked, then the arm thrown out)
+				const since = time - throwT0;
+				const out = since >= WIND;
+				const K = out ? KID.throw : KID.windup;
+				const t = out ? kidT : kidW;
+				if (c.sprite.texture !== t) {
+					c.sprite.texture = t;
+					c.sprite.anchor.set(K.ax / t.width, K.ay / t.height);
+					c.pop = 1;
+				}
+				// he rocks back with the tomato, then snaps forward with the throw
+				rotT = out ? 0.1 * (1 - easeOut(Math.min(1, (since - WIND) / 0.2))) - 0.04 : -0.07 * easeOut(Math.min(1, since / WIND));
+				if (out && !thrown) {
+					thrown = true;
+					throwTomato(new PIXI.Point(c.x + (K.hx - K.ax) * c.s, c.y + (K.hy - K.ay) * c.s));
+				}
+				if (since > WIND + 0.6) {
+					throwT0 = -1;
+					c.want = 'calm';
+					show(c, 'calm');
+					c.pop = 1;
+				}
+			} else if (c.k === THROWER && throwT0 >= 0) {
 				const u = (time - throwT0) / WIND;
 				if (u < 0) {
 					/* about to stand */
@@ -535,8 +625,8 @@
 				sx *= 1 - 0.05 * Math.sin(u * Math.PI * 2.2) * c.pop;
 				c.pop = Math.max(0, c.pop - dt * 4.2);
 			}
-			c.sprite.position.set(c.x + dx, c.y + c.dy + (1 - root.alpha) * h * 0.45);
-			c.sprite.rotation = c.rot;
+			c.sprite.position.set(c.x + dx, c.y + c.dy + dyNow + (1 - root.alpha) ** 2 * 28);
+			c.sprite.rotation = c.rot + rotNow;
 			c.sprite.scale.set(c.s * sx, c.s * sy);
 		}
 		if (import.meta.env.DEV) (globalThis as any).__aud = { lean, cheerLevel, cheering, visible: root.visible, room: p.room, tomatoes: tomatoes.length };

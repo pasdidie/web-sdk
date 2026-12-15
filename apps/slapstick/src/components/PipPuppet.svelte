@@ -27,6 +27,7 @@
 </script>
 
 <script lang="ts">
+	import { Tween as TweenCam } from 'svelte/motion';
 	/**
 	 * Monsieur Pip v3 (user review: the cut-out pieces from different Gemini
 	 * sheets looked badly assembled). Everything now comes from ONE front
@@ -1218,13 +1219,18 @@
 	// the umbrella frame turns with the hand; at a hanging arm it is upright
 	const umbFrameRot = $derived(meshR.up + meshR.fore + meshR.hand);
 	const hangOffset = Math.PI / 2 - REST_R.fore;
+	// round 4: the camera prop fades in / out in 200 ms (it popped behind the curtain)
+	const camA = new TweenCam((props.showCamera ?? true) ? 1 : 0, { duration: 200 });
+	$effect(() => {
+		camA.target = (props.showCamera ?? true) ? 1 : 0;
+	});
 </script>
 
 <Container x={props.x} y={props.y} scale={scale} zIndex={2}>
-	{#if props.showCamera ?? true}
+	{#if camA.current > 0.01}
 		<!-- Hand-cranked camera on its tripod, crank turns while the reels spin -->
 		<!-- the camera judders a little while cranked, its front reel turns -->
-		<Container x={CAMERA_WORLD_X} y={0}>
+		<Container x={CAMERA_WORLD_X} y={0} alpha={camA.current}>
 			<!-- no judder: a hand-cranked camera sits still on its tripod, only the
 			     crank and the reels move (the old lift made the tripod hop) -->
 			<Container>

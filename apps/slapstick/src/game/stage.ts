@@ -90,6 +90,9 @@ const HOUSE_FC = { x: (HOUSE.screen.x0 + HOUSE.screen.x1) / 2, y: (HOUSE.screen.
 // in the wide shot): the frame keeps ~52 % of the canvas height, centred above
 // the middle so the stage floor, the side boxes and the first rows of the
 // stalls stay in view over the bar
+// round 4: 0.56 was tried (bigger board) and lost the house at 920x520: no
+// stalls, no front row, nothing to pull back to. At 0.52 the board is 37 % of
+// a 920 px canvas and the crowd stays in the shot
 export const WIDE = { frameFrac: 0.52, centreY: 0.355 };
 // judge round 8: Pip stood in front of the left proscenium box. In the wide
 // shot his mark is on the stage floor stage-left, INSIDE the arch, between the

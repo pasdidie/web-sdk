@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { MainContainer, OnPressFullScreen } from 'components-layout';
 	import { OnHotkey } from 'components-shared';
-	import { Text } from 'pixi-svelte';
+	import { Text, Sprite, Container } from 'pixi-svelte';
 	import { stateI18nDerived } from 'state-shared';
 	import { onMount } from 'svelte';
 
@@ -19,6 +19,12 @@
 		at?: { x: number; y: number };
 		/** round 3b: the caption never runs past this width (main units): it is set smaller */
 		maxWidth?: number;
+		/** round 4: the caption sits on a small painted plate (plaque_long) */
+		plate?: boolean;
+		/** round 4: keep it centred at `at` on tall screens too (the portrait finale's own panel) */
+		centre?: boolean;
+		/** round 4: another caption (TAP TO SKIP while a count runs) */
+		text?: string;
 	};
 
 	const props: Props = $props();
@@ -28,7 +34,7 @@
 	// on tall screens it is folded on two lines and hangs on the free stage
 	// floor beside Pip (stateBigWin.pipFeet), off the reels
 	const portraitAt = $derived.by(() => {
-		if (context.stateLayoutDerived.layoutType() !== 'portrait') return null;
+		if (props.centre || context.stateLayoutDerived.layoutType() !== 'portrait') return null;
 		const f = stateBigWin.pipFeet;
 		if (!(f.height > 0) || !Number.isFinite(f.y)) return null;
 		const main = context.stateLayoutDerived.mainLayout();
@@ -70,14 +76,21 @@
 {:else if (props.showText ?? true) && props.at}
 <!-- pass I (judge round 5: the caption sat on the card's moulding): under the card -->
 <MainContainer>
-	<Text
-		anchor={{ x: 0.5, y: 0 }}
-		x={props.at.x}
-		y={props.at.y}
-		alpha={pulse}
-		text={stateI18nDerived.translate('PRESS ANYWHERE TO CONTINUE')}
-		style={silverText(fitSize, { stroke: { color: 0x000000, width: 7, join: 'round' }, dropShadow: { color: 0x000000, alpha: 0.95, blur: 10, distance: 0, angle: 0 } })}
-	/>
+	{@const label = stateI18nDerived.translate(props.text ?? 'PRESS ANYWHERE TO CONTINUE')}
+	{@const size = props.plate ? Math.min(fitSize, 30) : fitSize}
+	{@const pw = Math.min(props.maxWidth ?? 1e9, label.length * size * 0.62 + size * 3)}
+	<Container x={props.at.x} y={props.at.y + (props.plate ? 6 : 0)}>
+		{#if props.plate}
+			<Sprite key="plaque_long" anchor={{ x: 0.5, y: 0 }} width={pw} height={size * 2.1} />
+		{/if}
+		<Text
+			anchor={{ x: 0.5, y: props.plate ? 0.5 : 0 }}
+			y={props.plate ? size * 1.05 : 0}
+			alpha={props.plate ? 0.75 + pulse * 0.25 : pulse}
+			text={label}
+			style={silverText(size, props.plate ? {} : { stroke: { color: 0x000000, width: 7, join: 'round' }, dropShadow: { color: 0x000000, alpha: 0.95, blur: 10, distance: 0, angle: 0 } })}
+		/>
+	</Container>
 </MainContainer>
 {:else if props.showText ?? true}
 <MainContainer alignVertical="bottom">

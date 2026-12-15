@@ -52,6 +52,9 @@ export default {
 	house_c24: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/house/house_c24.webp', import.meta.url).href, lazy: true },
 	// Tomato (whole / flight / splat): cut from assets/raw/ideas/T1_tomato*.png, thrown on a rare boo.
 	aud2_atlas: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/audience/aud2_atlas.webp', import.meta.url).href },
+	// round 4 art: the tomato boy on his feet, at the row's scale (assets/processed/r4, atlas scale 0.72)
+	kid_windup: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/audience/kid_windup.webp', import.meta.url).href, lazy: true },
+	kid_throw: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/audience/kid_throw.webp', import.meta.url).href, lazy: true },
 	fx_tomato_whole: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/audience/fx_tomato_whole.webp', import.meta.url).href, lazy: true },
 	fx_tomato_flight: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/audience/fx_tomato_flight.webp', import.meta.url).href, lazy: true },
 	fx_tomato_splat: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/audience/fx_tomato_splat.webp', import.meta.url).href, lazy: true },
@@ -132,11 +135,16 @@ export default {
 	sym_S_aura: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_S_aura.webp', import.meta.url).href },
 	sym_ribbon: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/sym_ribbon.webp', import.meta.url).href },
 	reel_strip: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/reel_strip.webp', import.meta.url).href },
+	// round 4 art: enamel plates (canister values) and badge (sticky-wild multipliers), assets/processed/r4
+	enamel_plate_dark: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/enamel_plate_dark.webp', import.meta.url).href },
+	enamel_badge: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/enamel_badge.webp', import.meta.url).href },
 	badge_mult: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/badge_mult.webp', import.meta.url).href },
 	intertitle_frame: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/intertitle_frame.webp', import.meta.url).href },
 	// round 2 art: tiered card family, lettered tier words, plaque family, DC switch, blank hanging sign
 	card_marquee: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/card_marquee.webp', import.meta.url).href },
 	card_grandfinale: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/card_grandfinale.webp', import.meta.url).href, lazy: true },
+	// round 4 art: THE GRAND FINALE composed for portrait (assets/processed/r4)
+	card_grandfinale_portrait: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/card_grandfinale_portrait.webp', import.meta.url).href, lazy: true },
 	title_big: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/title_bravo.webp', import.meta.url).href },
 	title_superwin: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/title_whatluck.webp', import.meta.url).href },
 	title_mega: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/title_marvellous.webp', import.meta.url).href },

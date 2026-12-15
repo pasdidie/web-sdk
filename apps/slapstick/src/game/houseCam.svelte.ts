@@ -54,6 +54,7 @@ export const setHouseStage = (on: boolean, ms = 260) => {
 
 let revealRaf = 0;
 const smooth = (u: number) => u * u * (3 - 2 * u);
+const cubicIO = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
 /** the entry reveal: out with the move, hold on the full house, in to the playing shot */
 export const houseReveal = (ms: number) => {
 	cancelAnimationFrame(revealRaf);
@@ -65,7 +66,9 @@ export const houseReveal = (ms: number) => {
 		const t0 = performance.now();
 		const tick = (now: number) => {
 			const u = Math.min(1, (now - t0) / ms);
-			houseCam.reveal = u < 0.4 ? smooth(u / 0.4) : u < 0.62 ? 1 : 1 - smooth((u - 0.62) / 0.38);
+			// round 4 (animation supervisor: three moves in 2 s, no hold): out in the
+			// first 30 %, a real hold on the full house, then a slow settle
+			houseCam.reveal = u < 0.3 ? cubicIO(u / 0.3) : u < 0.55 ? 1 : 1 - cubicIO((u - 0.55) / 0.45);
 			if (u < 1) revealRaf = requestAnimationFrame(tick);
 			else {
 				houseCam.reveal = 0;
@@ -102,7 +105,8 @@ export const houseCamTo = (target: 0 | 1, ms: number, ref?: 'basegame' | 'freega
 	return new Promise<void>((resolve) => {
 		resolveRun = resolve;
 		const t0 = performance.now();
-		const ease = target > from ? easeOutSettle : easeInOutCubic;
+		// round 4: one move, cubicInOut both ways (the overshoot read as a second move)
+		const ease = easeInOutCubic;
 		const tick = (now: number) => {
 			const u = Math.min(1, (now - t0) / ms);
 			houseCam.t = from + (target - from) * ease(u);

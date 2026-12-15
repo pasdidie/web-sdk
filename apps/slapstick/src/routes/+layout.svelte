@@ -27,6 +27,12 @@
 
 	// the shared Settings / Auto Spin modals get the Art Deco frame from menus.css
 	if (typeof document !== 'undefined') document.documentElement.style.setProperty('--sk-frame', `url(${panelArt.frame})`);
+	if (typeof document !== 'undefined') {
+		const rootStyle = document.documentElement.style;
+		rootStyle.setProperty('--sk-track', `url(${panelArt.track})`);
+		rootStyle.setProperty('--sk-knob', `url(${panelArt.knob})`);
+		rootStyle.setProperty('--sk-chip', `url(${panelArt.chip})`);
+	}
 </script>
 
 <GlobalStyle>

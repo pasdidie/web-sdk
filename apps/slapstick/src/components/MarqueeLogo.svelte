@@ -73,7 +73,7 @@
 		const n = bulbs.length;
 		if (gala) return 0.6 + 0.4 * (0.5 + 0.5 * Math.sin((i / n) * Math.PI * 8 - time * (3 + excite * 4)));
 		const step = Math.floor(time * (3 + excite * 6));
-		const chase = (i + step) % 3 === 0 ? 1 : 0.06;
+		const chase = (i + step) % 3 === 0 ? 1 : 0.3; // round 4 (art lead: the logo read dull): the bulbs at rest glow, the chase runs over them
 		const twinkle = Math.sin(i * 12.9898 + time * 0.9) > 0.993 ? 0.9 : 0;
 		return Math.min(1, Math.max(chase, twinkle, excite * 0.9));
 	};

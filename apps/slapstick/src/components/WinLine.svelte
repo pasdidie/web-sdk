@@ -149,7 +149,7 @@
 		// round 2 (lead animator: the strip and its sprocket disc ran across every
 		// winner's centre): the film only shows in the gutters between the cells,
 		// at 40 %, the winning pictures stay clear
-		drawStrip(g, line, reached, STRIP, 0.4, loop);
+		drawStrip(g, line, reached, STRIP, 0.62, loop); // round 4: 0.4 was invisible at 920
 	};
 
 	// light pools under the winning cells, lit when the light reaches them

@@ -220,10 +220,11 @@
 	padding: 0;
 }
 :root .sk-chips li {
-	padding: 0.15rem 0.7rem;
+	/* round 4 art: a painted ticket stub (was a thin-bordered box) */
+	padding: 0.3rem 1.15rem;
 	font-size: 0.86rem;
-	border: 1px solid var(--sk-line-strong);
-	background: rgba(255, 255, 255, 0.04);
+	color: #14130f;
+	background: var(--sk-chip) center / 100% 100% no-repeat;
 }
 
 /* paytable */
@@ -349,7 +350,13 @@
 	:root .sk-feature .sk-chips { justify-content: center; }
 	/* round 2 (player judge: rules ~8-9 px, paytable values ~8 px on a phone):
 	   full-width paytable cards, body >= 15 px, values >= 20 px */
-	:root .sk-pay-grid { grid-template-columns: 1fr; }
+	/* round 4 (streamer: one symbol per row, a long scroll): a 3-column grid on phones too */
+	:root .sk-pay-grid { grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+	:root .sk-pay-card { padding: 0.45rem 0.25rem; }
+	:root .sk-pay-grid .sk-pay-name { font-size: 10.5px; letter-spacing: 0; }
+	:root .sk-pay-grid .sk-mult { font-size: 18px; }
+	:root .sk-pay-grid .sk-mult small { display: block; margin: 0; }
+	:root .sk-pay-card img { width: min(72px, 20vw); height: min(72px, 20vw); }
 	:root .sk-panel-body { font-size: 15px; line-height: 1.5; }
 	:root .sk-pay-name { font-size: 13px; }
 	:root .sk-mult { font-size: 22px; }
@@ -445,19 +452,16 @@
 }
 :root .ui-popup-standard-content-wrap:has(input.range) input.range::-webkit-slider-runnable-track {
 	height: 24px;
-	background:
-		repeating-linear-gradient(90deg, transparent 0 7px, rgba(242, 238, 228, 0.28) 7px 11px) 0 3px / 100% 3px no-repeat,
-		repeating-linear-gradient(90deg, transparent 0 7px, rgba(242, 238, 228, 0.28) 7px 11px) 0 18px / 100% 3px no-repeat,
-		#050505;
-	box-shadow: inset 0 0 0 1px var(--sk-line-strong);
+	/* round 4 art: the painted strip of film (was CSS gradients) */
+	background: var(--sk-track) center / 100% 100% no-repeat, #050505;
 }
 :root .ui-popup-standard-content-wrap:has(input.range) input.range::-webkit-slider-thumb {
 	-webkit-appearance: none;
 	width: 24px;
 	height: 24px;
 	border-radius: 50%;
-	background: radial-gradient(circle at 40% 35%, #fffdf6, #cfcabf 45%, #57534b);
-	box-shadow: -1000px 0 0 988px rgba(242, 238, 228, 0.32), 0 0 0 1px #000;
+	background: var(--sk-knob) center / contain no-repeat;
+	box-shadow: -1000px 0 0 988px rgba(242, 238, 228, 0.22);
 }
 :root .ui-popup-standard-content-wrap:has(input.range) input.range::-moz-range-track {
 	height: 24px;
@@ -473,7 +477,7 @@
 	height: 24px;
 	border: none;
 	border-radius: 50%;
-	background: radial-gradient(circle at 40% 35%, #fffdf6, #cfcabf 45%, #57534b);
+	background: var(--sk-knob) center / contain no-repeat;
 }
 
 /* auto spin */

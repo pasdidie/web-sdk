@@ -18,6 +18,11 @@ export const panelArt = {
 	btnSecondary: new URL('../../assets/sprites/slapstick/ui/r3/btn_secondary.webp', import.meta.url).href,
 	btnRound: new URL('../../assets/sprites/slapstick/ui/r3/btn_round.webp', import.meta.url).href,
 	btnRoundPressed: new URL('../../assets/sprites/slapstick/ui/r3/btn_round_pressed.webp', import.meta.url).href,
+	// round 4 art (art lead: typed boxes, CSS slider): film-strip slider track,
+	// lever knob, ticket-stub chip; desaturated to the game's neutral greys
+	track: new URL('../../assets/sprites/slapstick/menu/menu_filmstrip_track.webp', import.meta.url).href,
+	knob: new URL('../../assets/sprites/slapstick/menu/menu_lever_knob.webp', import.meta.url).href,
+	chip: new URL('../../assets/sprites/slapstick/menu/menu_ticket_chip.webp', import.meta.url).href,
 	cartouche: new URL('../../assets/sprites/slapstick/ui/r3/cartouche_paytable.webp', import.meta.url).href,
 };
 
