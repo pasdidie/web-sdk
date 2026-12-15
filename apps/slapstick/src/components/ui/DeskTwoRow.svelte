@@ -22,6 +22,7 @@
 	import FsHide from './FsHide.svelte';
 	import Readout from './Readout.svelte';
 	import ToggleTag from './ToggleTag.svelte';
+	import { stateBigWin } from '../../game/stateBigWin.svelte';
 
 	type Props = { ui: LayoutUiProps; W: number; K: number };
 	const props: Props = $props();
@@ -71,7 +72,7 @@
 	</Container>
 	<!-- 2026-12-12 (user: turbo on did not show enough): lit TURBO ticket on the desk rim,
 	     stage left (Pip stands over the turbo side of the floor and would hide it) -->
-	<ToggleTag on={stateBet.isTurbo} text={stateI18nDerived.translate('TURBO')} x={X(205)} y={yA - 146 * props.K} width={230 * props.K} seed={0.27} />
+	<ToggleTag on={stateBet.isTurbo && !stateBet.isSpaceHold && !stateBigWin.skipTurbo} text={stateI18nDerived.translate('TURBO')} x={X(205)} y={yA - 146 * props.K} width={230 * props.K} seed={0.27} />
 	<Container x={X(970)} y={yA} scale={BTN * 0.9}>
 		{@render props.ui.buttonSoundSwitch({ anchor: 0.5 })}
 	</Container>

@@ -23,6 +23,9 @@ export const stateBigWin = $state({
 	cardUp: false,
 	// round 4: THE GRAND FINALE card is up (the house's ovation plays in front of its painting)
 	finaleUp: false,
+	// round 4: a Stop / Space skip borrows turbo for the rest of the round; the
+	// TURBO ticket must not light for it (ModeCues sets it, the desks read it)
+	skipTurbo: false,
 	// round 3: the Silver Reels FULL HOUSE card already told this total (book units)
 	holdTold: 0,
 	outroUp: false,

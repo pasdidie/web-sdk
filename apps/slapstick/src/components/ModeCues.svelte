@@ -60,6 +60,12 @@
 		if (context.stateGame.holdActive || context.stateGame.gameType !== 'basegame') return;
 		toast = { title, sub, at: t };
 	};
+	context.eventEmitter.subscribeOnMount({
+		stopButtonClick: () => {
+			if (!lastTurbo) stateBigWin.skipTurbo = true;
+		},
+		stopButtonEnable: () => (stateBigWin.skipTurbo = false),
+	});
 	$effect(() => {
 		const on = stateBet.isTurbo;
 		untrack(() => {

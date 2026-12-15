@@ -486,7 +486,7 @@
 		<!-- above the hanging marquee sign too (his hat reaches it), not over the open menu -->
 		<!-- pass H2 (judge round 4, 920x433: his umbrella covered BALANCE): in the
 		     compact landscape layout the control columns stay above him -->
-		<Container zIndex={(stateBigWin.active || stateBigWin.cardUp) && !(stateBigWin.finaleUp && context.stateLayoutDerived.layoutType() === 'portrait') ? 40 : stateUi.menuOpen || context.stateGame.gameType === 'freegame' || context.stateLayoutDerived.layoutType() === 'landscape' ? 0 : 1}>
+		<Container visible={!(stateBigWin.finaleUp && context.stateLayoutDerived.layoutType() === 'portrait')} zIndex={stateBigWin.active || stateBigWin.cardUp ? 40 : stateUi.menuOpen || context.stateGame.gameType === 'freegame' || context.stateLayoutDerived.layoutType() === 'landscape' ? 0 : 1}>
 		<MainContainer>
 			<!-- grounded on the painted stage: contact shadows behind the actors,
 			     and their tones matched to the painting (StageShadow, actorTone) -->

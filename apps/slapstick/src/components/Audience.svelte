@@ -203,8 +203,8 @@
 		}
 		if (finaleMode) {
 			// along the bottom edge of the screen (the bar has stepped aside)
-			const roomF = (canvas.height * 0.13) / main.scale;
-			return { ok: type === 'desktop', room: roomF, left: toMainX(canvas.width * 0.02), deskTop: toMainY(canvas.height) - roomF * 0.1, frameBottom, frameRight: toMainX(canvas.width * 0.98), deskRight: toMainX(canvas.width * 0.98), boardX: toMainX(canvas.width / 2), boardY: board.y, boardScale: board.scale };
+			const roomF = (canvas.height * (type === 'portrait' ? 0.085 : 0.13)) / main.scale;
+			return { ok: true, room: roomF, left: toMainX(canvas.width * 0.02), deskTop: toMainY(canvas.height) - roomF * 0.1, frameBottom, frameRight: toMainX(canvas.width * 0.98), deskRight: toMainX(canvas.width * 0.98), boardX: toMainX(canvas.width / 2), boardY: board.y, boardScale: board.scale };
 		}
 		if (house) {
 			// the wide shot: one row along the bar, as tall as the stage floor

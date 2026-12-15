@@ -25,6 +25,7 @@
 	import ConsoleMarquee from './ConsoleMarquee.svelte';
 	import Readout from './Readout.svelte';
 	import ToggleTag from './ToggleTag.svelte';
+	import { stateBigWin } from '../../game/stateBigWin.svelte';
 
 	const props: LayoutUiProps = $props();
 	const context = getContext();
@@ -80,7 +81,7 @@
 			{@render props.buttonTurbo({ anchor: 0.5 })}
 		</Container>
 		<!-- 2026-12-12 (user: turbo on did not show enough): a lit TURBO ticket stands on the desk rim over the button while it is on -->
-		<ToggleTag on={stateBet.isTurbo} text={stateI18nDerived.translate('TURBO')} x={1128} y={-84} width={226} seed={0.27} />
+		<ToggleTag on={stateBet.isTurbo && !stateBet.isSpaceHold && !stateBigWin.skipTurbo} text={stateI18nDerived.translate('TURBO')} x={1128} y={-84} width={226} seed={0.27} />
 
 		<!-- right wing: − bet + · win -->
 		<FsHide x={1220} y={MID} scale={BTN}>
