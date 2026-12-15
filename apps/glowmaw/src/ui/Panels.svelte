@@ -40,12 +40,15 @@
 	};
 
 	// ---------------------------------------------------------------- buy
-	type BuyMode = 'bonus' | 'super';
+	type BuyMode = 'bonus' | 'super' | 'feast';
 	let confirming = $state<BuyMode | null>(null);
-	const buyCards: { mode: BuyMode; name: string; text: string; img: string }[] = [
-		{ mode: 'bonus', name: 'FEEDING FRENZY', text: '12 to 20 free spins. Every Glow Orb feeds the Lure, which multiplies every winning free spin.', img: 'buy_frenzy' },
-		{ mode: 'super', name: 'SUPER FRENZY', text: '12 to 20 free spins with the Lure already lit at ×25.', img: 'buy_super' },
+	/** vol: volatility on a 5-pearl scale (shown on each card) */
+	const buyCards: { mode: BuyMode; name: string; text: string; img: string; vol: number; volLabel: string }[] = [
+		{ mode: 'bonus', name: 'FEEDING FRENZY', text: '12 to 20 free spins. Every Glow Orb feeds the Lure, which multiplies every winning free spin.', img: 'buy_frenzy', vol: 3, volLabel: 'HIGH' },
+		{ mode: 'super', name: 'SUPER FRENZY', text: '12 to 20 free spins with the Lure already lit at ×25.', img: 'buy_super', vol: 4, volLabel: 'VERY HIGH' },
+		{ mode: 'feast', name: 'ABYSS FEAST', text: 'Only 8 free spins, but the Lure starts at ×100. Rare, huge wins.', img: 'buy_feast', vol: 5, volLabel: 'EXTREME' },
 	];
+	const cardOf = (mode: BuyMode) => buyCards.find((c) => c.mode === mode)!;
 	const costOf = (mode: BuyMode) => stateBet.betAmount * config.betModes[mode].cost;
 	const canAfford = (mode: BuyMode) => costOf(mode) <= stateBet.balanceAmount;
 	const confirmBuy = () => {
@@ -96,6 +99,7 @@
 		{ key: 'ante', name: 'Lure Bait', cost: config.betModes.ante.cost },
 		{ key: 'bonus', name: 'Feeding Frenzy', cost: config.betModes.bonus.cost },
 		{ key: 'super', name: 'Super Frenzy', cost: config.betModes.super.cost },
+		{ key: 'feast', name: 'Abyss Feast', cost: config.betModes.feast.cost },
 	] as const);
 	const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
 
@@ -112,7 +116,7 @@
 {#if stateUiGame.modal || stateModal.modal?.name === 'error'}
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class="veil" onclick={(e) => e.target === e.currentTarget && stateModal.modal?.name !== 'error' && close()}>
+	<div class="veil" style="--frame: url({assetUrl('frame')}); --plaque: url({assetUrl('ui2_plaque')})" onclick={(e) => e.target === e.currentTarget && stateModal.modal?.name !== 'error' && close()}>
 		{#if stateModal.modal?.name === 'error'}
 			<div class="panel small">
 				<h2>CONNECTION PROBLEM</h2>
@@ -121,7 +125,7 @@
 				<button class="cta" onclick={() => location.reload()}>RELOAD</button>
 			</div>
 		{:else if stateUiGame.modal === 'buy'}
-			<div class="panel">
+			<div class="framewrap"><div class="panel framed buy">
 				<button class="x" onclick={close} aria-label="close">✕</button>
 				{#if !confirming}
 					<h2>{W('BUY FEATURE', 'GET FEATURE')}</h2>
@@ -137,6 +141,10 @@
 							<button class="buy-card" class:poor={!canAfford(c.mode)} onclick={() => (confirming = c.mode)}>
 								<div class="buy-art" style="background-image: url({assetUrl(c.img)})"></div>
 								<h3>{c.name}</h3>
+								<div class="vol" title="Volatility">
+									<span class="vol-pearls">{#each [1, 2, 3, 4, 5] as i}<i class:on={i <= c.vol}></i>{/each}</span>
+									<span class="vol-label">{c.volLabel}</span>
+								</div>
 								<p>{c.text}</p>
 								<div class="price">{formatCurrency(costOf(c.mode))}</div>
 								<div class="mult">{config.betModes[c.mode].cost} × {formatCurrency(stateBet.betAmount)} {W('bet', 'play')}</div>
@@ -145,9 +153,9 @@
 						{/each}
 					</div>
 				{:else}
-					<h2>{confirming === 'bonus' ? 'FEEDING FRENZY' : 'SUPER FRENZY'}</h2>
+					<h2>{cardOf(confirming).name}</h2>
 					<p class="lead">
-						{W('Buy', 'Play')} {confirming === 'bonus' ? 'Feeding Frenzy' : 'Super Frenzy'} {W('for', 'for')}
+						{W('Buy', 'Play')} {cardOf(confirming).name} {W('for', 'for')}
 						<b class="hot">{formatCurrency(costOf(confirming))}</b> ({config.betModes[confirming].cost}× your {W('bet', 'play')})?
 					</p>
 					<div class="betbar">
@@ -162,7 +170,7 @@
 						<button class="cta" disabled={!canAfford(confirming)} onclick={confirmBuy}>{W('BUY', 'PLAY')} · {formatCurrency(costOf(confirming))}</button>
 					</div>
 				{/if}
-			</div>
+			</div></div>
 		{:else if stateUiGame.modal === 'auto'}
 			<div class="panel small auto">
 				<button class="x" onclick={close} aria-label="close">✕</button>
@@ -223,7 +231,7 @@
 				<p class="ver">Glowmaw · math v1.0</p>
 			</div>
 		{:else if stateUiGame.modal === 'info'}
-			<div class="panel wide">
+			<div class="framewrap wide"><div class="panel wide framed">
 				<button class="x" onclick={close} aria-label="close">✕</button>
 				<h2>GAME INFO</h2>
 				<div class="tabs">
@@ -266,7 +274,7 @@
 						<h4>LURE BAIT</h4>
 						<p>Turn on Lure Bait to {W('bet', 'play')} 1.25× your {W('bet', 'play')} per spin for about double the chance to trigger Feeding Frenzy. Wins are calculated on the base {W('bet', 'play')}.</p>
 						<h4>{W('BUY FEATURE', 'GET FEATURE')}</h4>
-						<p><b>Feeding Frenzy</b>: {config.betModes.bonus.cost}× the {W('bet', 'play')}, starts the free spins straight away (12, 15 or 20 spins). <b>Super Frenzy</b>: {config.betModes.super.cost}× the {W('bet', 'play')}, same free spins with the Lure starting at ×25. {W('A confirmation showing the cost is always displayed first.', 'A confirmation is always shown first.')}</p>
+						<p><b>Feeding Frenzy</b>: {config.betModes.bonus.cost}× the {W('bet', 'play')}, starts the free spins straight away (12, 15 or 20 spins). <b>Super Frenzy</b>: {config.betModes.super.cost}× the {W('bet', 'play')}, same free spins with the Lure starting at ×25. <b>Abyss Feast</b>: {config.betModes.feast.cost}× the {W('bet', 'play')}, a fixed round of 8 free spins with the Lure starting at ×100 (retriggers still add spins); extreme volatility, most rounds pay less than the price and a few pay a lot. {W('A confirmation showing the cost is always displayed first.', 'A confirmation is always shown first.')}</p>
 					{:else if tab === 'rules'}
 						<h4>RETURN TO PLAYER AND MAX WIN</h4>
 						<table>
@@ -306,7 +314,7 @@
 						</table>
 					{/if}
 				</div>
-			</div>
+			</div></div>
 		{/if}
 	</div>
 {/if}
@@ -453,6 +461,104 @@
 		.buy-card { display: block; text-align: center; }
 		.buy-art, .buy-card p { display: none; }
 	}
+	/* ---- painted frames (user 2026-12-15: "le contour est beaucoup trop simple") ----
+	   Big panels sit inside the machine's own carved frame (frame.webp: 1600x1304, opening 125,177 1350x1006), drawn
+	   around the panel at the same scale on every side; small panels and cards wear the UI kit's coral plaque. */
+	.framewrap {
+		position: relative;
+		width: min(78vw, 94vh, 1040px);
+		aspect-ratio: 1350 / 1006;
+		animation: pop 0.32s cubic-bezier(0.2, 1.3, 0.4, 1);
+	}
+	.framewrap::after {
+		content: '';
+		position: absolute;
+		pointer-events: none;
+		left: -9.26%;
+		right: -9.26%;
+		top: -17.59%;
+		bottom: -12.03%;
+		background: var(--frame) center / 100% 100% no-repeat;
+		filter: drop-shadow(0 0 22px rgba(63, 245, 230, 0.28)) drop-shadow(0 10px 24px rgba(0, 0, 0, 0.6));
+		animation: frameglow 4.5s ease-in-out infinite;
+	}
+	.framewrap.wide { width: min(76vw, 92vh, 1000px); }
+	.panel.framed {
+		width: 100%;
+		height: 100%;
+		max-height: none;
+		border: none;
+		border-radius: 6px;
+		padding: 3% 3.5% 2.5%;
+		background: radial-gradient(ellipse at 50% 0%, rgba(20, 70, 96, 0.95), rgba(4, 16, 32, 0.97) 55%, rgba(2, 6, 16, 0.98));
+		box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.6);
+		animation: none;
+	}
+	.panel.framed .x { right: 10px; top: 8px; z-index: 2; }
+	.panel.small {
+		border-style: solid;
+		border-width: 34px 30px 26px;
+		border-image: var(--plaque) 120 130 90 130 / 34px 30px 26px stretch;
+		border-radius: 0;
+		background: linear-gradient(180deg, rgba(10, 44, 64, 0.96), rgba(3, 12, 26, 0.98)) padding-box;
+		box-shadow: none;
+		filter: drop-shadow(0 0 18px rgba(63, 245, 230, 0.25)) drop-shadow(0 8px 16px rgba(0, 0, 0, 0.55));
+		padding: 10px 16px 14px;
+	}
+	.panel.small .x { right: 2px; top: 0; }
+	/* portrait / narrow / short: the machine frame would be cut off, the plaque frames the whole panel instead */
+	@media (max-aspect-ratio: 1/1), (max-width: 700px), (max-height: 520px) {
+		.framewrap, .framewrap.wide { width: min(94vw, 820px); aspect-ratio: auto; }
+		.framewrap::after { display: none; }
+		.panel.framed {
+			max-height: 90vh;
+			border-style: solid;
+			border-width: 34px 30px 26px;
+			border-image: var(--plaque) 120 130 90 130 / 34px 30px 26px stretch;
+			background: linear-gradient(180deg, rgba(10, 44, 64, 0.96), rgba(3, 12, 26, 0.98)) padding-box;
+			padding: 10px 14px 14px;
+		}
+		.framewrap.wide .panel.framed { height: 90vh; }
+	}
+	.buy .buy-grid { grid-template-columns: repeat(3, 1fr); gap: 1.6%; flex: 1; align-content: center; }
+	.panel.framed.buy { justify-content: center; gap: 1.4%; padding-top: 2.4%; }
+	.buy h2 { font-size: clamp(18px, 2.4vw, 30px); }
+	.buy .buy-card {
+		border-radius: 0;
+		border-style: solid;
+		border-width: 26px 22px 20px;
+		border-image: var(--plaque) 120 130 90 130 / 26px 22px 20px stretch;
+		background: linear-gradient(180deg, rgba(48, 14, 66, 0.95), rgba(10, 3, 22, 0.98)) padding-box;
+		box-shadow: none;
+		filter: drop-shadow(0 0 10px rgba(255, 63, 180, 0.25));
+		padding: 2px 6px 8px;
+		transition: transform 0.18s, filter 0.18s;
+	}
+	.buy .buy-card:hover { transform: translateY(-4px); box-shadow: none; filter: drop-shadow(0 0 20px rgba(255, 63, 180, 0.6)); }
+	.buy .buy-card p { min-height: 3.2em; font-size: clamp(12px, 1.05vw, 16px); margin: 4px 0 8px; }
+	.buy .buy-art { border-radius: 8px; aspect-ratio: 16 / 11; }
+	.buy .price { font-size: clamp(20px, 1.9vw, 30px); }
+	.buy .mult { font-size: 12px; }
+	.vol { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: -2px; }
+	.vol-pearls { display: flex; gap: 4px; }
+	.vol-pearls i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); }
+	.vol-pearls i.on { background: radial-gradient(circle at 35% 35%, #fff, #ffb3e1 45%, #ff3fb4); box-shadow: 0 0 6px #ff3fb4; }
+	.vol-label { font-size: 11px; font-weight: 900; letter-spacing: 0.14em; color: #ffb3e1; }
+	@media (max-aspect-ratio: 1/1), (max-width: 700px) {
+		.buy .buy-grid { grid-template-columns: 1fr; }
+		.buy .buy-card { display: grid; grid-template-columns: 34% 1fr; gap: 0 10px; text-align: left; align-items: center; }
+		.buy .buy-art { grid-row: span 5; aspect-ratio: 1; }
+		.buy .vol { justify-content: flex-start; }
+	}
+	@media (max-height: 520px) and (min-aspect-ratio: 1/1) and (min-width: 701px) {
+		.buy .buy-grid { grid-template-columns: repeat(3, 1fr); }
+		.buy .buy-card { display: block; text-align: center; }
+		.buy .buy-art, .buy .buy-card p { display: none; }
+	}
+	@media (max-height: 520px) {
+		.framewrap .panel.framed { max-height: 94vh; }
+	}
+	@keyframes frameglow { 50% { filter: drop-shadow(0 0 34px rgba(63, 245, 230, 0.45)) drop-shadow(0 10px 24px rgba(0, 0, 0, 0.6)); } }
 	@keyframes fade { from { opacity: 0; } }
 	@keyframes pop { from { transform: scale(0.85); opacity: 0; } }
 </style>

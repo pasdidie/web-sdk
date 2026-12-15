@@ -4,7 +4,7 @@ import { anim, ease, sleep, rand } from './anim';
 import { Background } from './Background';
 import { BoardView, cellX, cellY, effectiveAnticipation, type Position, type WinEntry, type RevealEvent } from './BoardView';
 import { Mascot } from './Mascot';
-import { WinBanner, LureMeter, FsCounter, MaxWinPlaque, BigWin, FsPanel, Transition, makeText } from './Overlays';
+import { WinBanner, LureMeter, FsCounter, MaxWinPlaque, BigWin, FsPanel, Transition, makeText, type FsKind } from './Overlays';
 import { Plaque } from './Plaque';
 import { Sweep } from './UiBar';
 import { ParticleSystem } from './particles';
@@ -862,8 +862,8 @@ export class Scene {
 		this.mascot.setHeight(p.h);
 	}
 
-	async freeSpinTrigger(ev: { totalFs: number; positions: Position[] }, superMode: boolean) {
-		this.superMode = superMode;
+	async freeSpinTrigger(ev: { totalFs: number; positions: Position[] }, kind: FsKind) {
+		this.superMode = kind !== 'normal';
 		// the base board that triggered: shown again on the way out (the last free spin's board keeps
 		// the swallowed orbs as empty shells, which read as a missing symbol in the base game)
 		this.fsEntryBoard = this.board.cells.map((r) => r.map((s) => s.raw));
@@ -906,7 +906,7 @@ export class Scene {
 				// the intro panel rises while the iris opens
 				intro = sleep(260).then(() => {
 					this.hooks.sfx('sfx_fs_intro');
-					return this.fsPanel.intro(ev.totalFs, superMode, this.hooks.autoplay());
+					return this.fsPanel.intro(ev.totalFs, kind, this.hooks.autoplay());
 				});
 			},
 			onOpen: (t) => this.setCamera(1.22 - 0.22 * t),

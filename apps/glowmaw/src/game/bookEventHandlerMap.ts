@@ -8,7 +8,11 @@ import { getScene } from './sceneRef';
 import { stateGame } from './stateGame.svelte';
 import type { BookEvent, BookEventOfType, BookEventContext } from './typesBookEvent';
 
-const isSuper = () => stateBet.activeBetModeKey.toLowerCase() === 'super';
+/** which free-spin feature this round is: a bought Super Frenzy / Abyss Feast, else the normal one */
+const fsKind = () => {
+	const m = stateBet.activeBetModeKey.toLowerCase();
+	return m === 'super' ? 'super' : m === 'feast' ? 'feast' : 'normal';
+};
 
 export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContext> = {
 	reveal: async (ev: BookEventOfType<'reveal'>, { bookEvents }: BookEventContext) => {
@@ -53,7 +57,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const scene = await getScene();
 		eventEmitter.broadcast({ type: 'uiHide' });
 		stateGame.lure = 0;
-		await scene.freeSpinTrigger(ev, isSuper());
+		await scene.freeSpinTrigger(ev, fsKind());
 		stateGame.gameType = 'freegame';
 		eventEmitter.broadcast({ type: 'uiShow' });
 	},

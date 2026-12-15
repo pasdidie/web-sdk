@@ -43,4 +43,14 @@ export const betModeMeta = (): BetModeMeta => ({
 		text: text('Super Frenzy', '12 to 20 free spins with the Lure already lit at x25.'),
 		maxWin: config.betModes.super.max_win,
 	},
+	feast: {
+		mode: 'feast',
+		costMultiplier: config.betModes.feast.cost,
+		type: 'buy',
+		parent: '',
+		children: '',
+		assets: EMPTY_ASSETS,
+		text: text('Abyss Feast', '8 free spins with the Lure already lit at x100. Extreme volatility.'),
+		maxWin: config.betModes.feast.max_win,
+	},
 });

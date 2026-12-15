@@ -968,8 +968,9 @@ export class UiBar {
 			P(this.fsLeft, 946, cy);
 			P(this.plus, 1066, cy);
 			P(this.spin, 1196, cy);
-			P(this.turbo, 1306, cy - 27);
-			P(this.auto, 1306, cy + 27);
+			// clear of the spin ring (art radius ~80) with an even gap: the coral rings no longer touch
+			P(this.turbo, 1324, cy - 34);
+			P(this.auto, 1324, cy + 34);
 			let gs = 1;
 			let gx = 0;
 			let gy = 0;

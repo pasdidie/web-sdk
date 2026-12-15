@@ -736,13 +736,13 @@ export class FsPanel {
 		});
 		spin();
 	}
-	async intro(spins: number, superMode: boolean, autoplay: boolean) {
-		this.title.text = superMode ? 'SUPER FRENZY' : 'FEEDING FRENZY';
+	async intro(spins: number, kind: FsKind, autoplay: boolean) {
+		this.title.text = FS_TITLE[kind];
 		this.big.visible = true;
 		this.amount.text.visible = false;
 		this.big.text = `${spins}`;
 		this.sub.text = 'FREE SPINS';
-		this.hint.text = superMode ? 'The Lure starts at ×25 and never resets' : 'Every Glow Orb feeds the Lure. It never resets.';
+		this.hint.text = FS_HINT[kind];
 		await this.open();
 		anim.tween({ duration: 700, ease: ease.outElastic }, (t) => this.big.scale.set(this.k * (0.2 + 0.8 * t)));
 		await this.hold(autoplay ? 2200 : 3200);
@@ -775,6 +775,14 @@ export class FsPanel {
 }
 
 /** Dive transition: the water floods with bubbles and darkens, then clears. */
+export type FsKind = 'normal' | 'super' | 'feast';
+const FS_TITLE: Record<FsKind, string> = { normal: 'FEEDING FRENZY', super: 'SUPER FRENZY', feast: 'ABYSS FEAST' };
+const FS_HINT: Record<FsKind, string> = {
+	normal: 'Every Glow Orb feeds the Lure. It never resets.',
+	super: 'The Lure starts at ×25 and never resets',
+	feast: 'Only 8 spins, but the Lure starts at ×100',
+};
+
 export class Transition {
 	readonly root = new PIXI.Container();
 	private dark = new PIXI.Graphics();
