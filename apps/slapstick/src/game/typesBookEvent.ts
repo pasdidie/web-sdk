@@ -108,7 +108,26 @@ type BookEventStickyWilds = {
 
 // v3: Silver Reels (hold & win buy mode). Positions use padded rows; value
 // = multiple of the bet; kind 'double' = the x2 reel (pays its value too).
-export type HoldCoin = Position & { value: number; kind: 'coin' | 'double' };
+// math v6 kinds: 'coin', the fixed prizes 'mini' / 'major', 'doubleFeature'
+// (own value; a doubleFeature event follows) and 'projectionist' (value 0
+// when it lands; a projectionist event follows). 'double' no longer exists.
+export type HoldKind = 'coin' | 'mini' | 'major' | 'doubleFeature' | 'projectionist';
+export type HoldCoin = Position & { value: number; kind: HoldKind };
+type BookEventDoubleFeature = {
+	index: number;
+	type: 'doubleFeature';
+	reel: number;
+	row: number;
+	targets: (Position & { from: number; to: number })[];
+};
+type BookEventProjectionist = {
+	index: number;
+	type: 'projectionist';
+	reel: number;
+	row: number;
+	collected: (Position & { value: number })[];
+	value: number;
+};
 type BookEventHoldStart = {
 	index: number;
 	type: 'holdStart';
@@ -125,6 +144,8 @@ type BookEventHoldRespin = {
 type BookEventHoldEnd = {
 	index: number;
 	type: 'holdEnd';
+	// math v6: the final canisters, values after every special
+	coins?: HoldCoin[];
 	coinTotal: number;
 	fullHouse: number;
 	doubled: boolean;
@@ -145,7 +166,7 @@ type BookEventCanisterCollect = {
 	index: number;
 	type: 'canisterCollect';
 	scatters: Position[];
-	coins: (Position & { value: number })[];
+	coins: (Position & { value: number; kind?: HoldKind })[];
 	amount: number;
 };
 
@@ -181,6 +202,8 @@ export type BookEvent =
 	| BookEventStickyWilds
 	| BookEventHoldStart
 	| BookEventHoldRespin
+	| BookEventDoubleFeature
+	| BookEventProjectionist
 	| BookEventHoldEnd
 	| BookEventUpdateGlobalMult
 	| BookEventCanisterCollect

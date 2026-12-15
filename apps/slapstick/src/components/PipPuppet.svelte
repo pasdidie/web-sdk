@@ -294,7 +294,15 @@
 		elbowUmbrella.set(pose.elbowUmbrella);
 		hatTilt.set(pose.hatTilt);
 	};
-	const THROW_RELEASE_MS = 380;
+	// math v6: the pie is 1 spin in 9, so the wind-up is short (PieGag releases
+	// at the same time) and three throws take turns: overarm, sidearm, a lob
+	const THROW_RELEASE_MS = 220;
+	let throwIx = -1;
+	const THROWS: { wind: Partial<Pose>; follow: Partial<Pose> }[] = [
+		{ wind: {}, follow: {} },
+		{ wind: { armCrank: 2.1, elbowCrank: 1.6, lean: 0.16, hatTilt: 0.05, head: 'sly' }, follow: { armCrank: 0.9, elbowCrank: 0.05, lean: -0.16, head: 'sly' } },
+		{ wind: { armCrank: 3.1, elbowCrank: 0.5, lean: 0.05, hatTilt: 0.25, head: 'surprised' }, follow: { armCrank: 1.7, elbowCrank: 0.35, lean: -0.07, hatTilt: -0.15, head: 'ecstatic' } },
+	];
 	// the throwing (camera-side) arm swings down toward the screen
 	const FOLLOW_THROUGH: Pose = { ...IDLE, head: 'ecstatic', armCrank: 1.35, elbowCrank: 0.2, lean: -0.12, armUmbrella: -0.4, hatTilt: -0.3, umbrellaOpen: false, holdMs: 900 };
 
@@ -354,7 +362,9 @@
 					? mood === 'winBig'
 						? CELEBRATIONS[(celebrateIx + CELEBRATIONS.length - 1) % CELEBRATIONS.length]
 						: CELEBRATIONS[celebrateIx++ % CELEBRATIONS.length]
-					: POSES[next],
+					: next === 'throwPie'
+						? { ...POSES.throwPie, ...THROWS[(throwIx = (throwIx + 1) % THROWS.length)].wind }
+						: POSES[next],
 		);
 		if (mood === 'asleep' && next !== 'asleep') wake();
 		// pass H2 (judge round 4: never fell asleep in 36 s): his own bits of
@@ -397,16 +407,17 @@
 		clearTimeout(revertTimer);
 		if (next === 'throwPie') {
 			revertTimer = setTimeout(() => {
-				setHead(FOLLOW_THROUGH.head);
-				lean.set(FOLLOW_THROUGH.lean);
-				armCrank.set(FOLLOW_THROUGH.armCrank);
-				armUmbrella.set(FOLLOW_THROUGH.armUmbrella);
-				elbowCrank.set(FOLLOW_THROUGH.elbowCrank);
-				elbowUmbrella.set(FOLLOW_THROUGH.elbowUmbrella);
-				hatTilt.set(FOLLOW_THROUGH.hatTilt);
+				const FT = fitPose({ ...FOLLOW_THROUGH, ...THROWS[Math.max(0, throwIx)].follow, holdMs: 520 });
+				setHead(FT.head);
+				lean.set(FT.lean);
+				armCrank.set(FT.armCrank);
+				armUmbrella.set(FT.armUmbrella);
+				elbowCrank.set(FT.elbowCrank);
+				elbowUmbrella.set(FT.elbowUmbrella);
+				hatTilt.set(FT.hatTilt);
 				// the throw jolts the hat: it hops off the head and lands back
 				hatLift.set(28).then(() => hatLift.set(0)).catch(() => {});
-				revertTimer = setTimeout(() => setMood('idle'), FOLLOW_THROUGH.holdMs);
+				revertTimer = setTimeout(() => setMood('idle'), 520);
 			}, THROW_RELEASE_MS * (stateBet.isTurbo ? 0.6 : 1)); // same release as PieGag
 			return;
 		}

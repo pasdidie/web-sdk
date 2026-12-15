@@ -44,10 +44,10 @@
 	let pies = $state<Pie[]>([]);
 	let nextId = 0;
 
-	const RELEASE_DELAY_MS = 380; // Pip's wind-up (PipPuppet 'throwPie')
-	const STAGGER_MS = 230;
-	const FLIGHT_MS = 520;
-	const SPLAT_MS = 1100;
+	const RELEASE_DELAY_MS = 220; // math v6: 1 spin in 9, the win must show well under 1 s after the reels stop // Pip's wind-up (PipPuppet 'throwPie')
+	const STAGGER_MS = 110;
+	const FLIGHT_MS = 360;
+	const SPLAT_MS = 700;
 
 	const easeOutElastic = (t: number) =>
 		t === 0 || t === 1 ? t : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1;
@@ -112,6 +112,9 @@
 					shakeCamera(7, 320);
 					context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_pie_splat' });
 					swapToWild(p);
+					// math v6: the pie always wins: the win presentation starts on the
+					// impact, the cream slides off while the line lights up
+					resolve();
 				}
 				const s = Math.min((now - start - flight) / splatMs, 1);
 				pie.splat = Math.max(s, 0.001);
@@ -126,7 +129,6 @@
 					return;
 				}
 				pies = pies.filter((x) => x.id !== pie.id);
-				resolve();
 			};
 			requestAnimationFrame(tick);
 		});

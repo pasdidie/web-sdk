@@ -138,7 +138,6 @@ export default {
 	// round 4 art: enamel plates (canister values) and badge (sticky-wild multipliers), assets/processed/r4
 	enamel_plate_dark: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/enamel_plate_dark.webp', import.meta.url).href },
 	enamel_badge: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/enamel_badge.webp', import.meta.url).href },
-	badge_mult: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/badge_mult.webp', import.meta.url).href },
 	intertitle_frame: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/intertitle_frame.webp', import.meta.url).href },
 	// round 2 art: tiered card family, lettered tier words, plaque family, DC switch, blank hanging sign
 	card_marquee: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/card_marquee.webp', import.meta.url).href },
@@ -155,7 +154,6 @@ export default {
 	title_premiere: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/title_premiere.webp', import.meta.url).href },
 	title_freespins10: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/title_freespins10.webp', import.meta.url).href },
 	title_fullhouse: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/title_fullhouse.webp', import.meta.url).href },
-	title_doubled: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/title_doubled.webp', import.meta.url).href },
 	title_theend: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/title_theend.webp', import.meta.url).href },
 	// r3 painted button kit + paytable cartouche (blank, labels in code)
 	btn_primary: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/r3/btn_primary.webp', import.meta.url).href },
@@ -233,6 +231,8 @@ export default {
 	// cut from sticky_frame_thin.png (tools/assets/build_win_frames.py, game/winMarquee.json)
 	win_winframe: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/win/winframe.webp', import.meta.url).href },
 	win_anticCol: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/win/anticCol.webp', import.meta.url).href },
+	// the big cards' painted bulbs as additive patches (tools/assets/build_card_bulbs.py, game/cardMarquee.json)
+	card_lights: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/card_lights.webp', import.meta.url).href },
 	win_lights: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/win/lights.webp', import.meta.url).href },
 	ui_console: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_console@4x.webp', import.meta.url).href },
 	ui_reel: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/ui_reel.webp', import.meta.url).href },

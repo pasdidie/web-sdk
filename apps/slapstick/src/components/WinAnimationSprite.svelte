@@ -15,6 +15,7 @@
 	 * again here doubled the offset and would push the banner far off-screen
 	 * the first time a win actually triggers it. Position relative to (0,0).
 	 */
+	import MarqueeBulbs from './ui/MarqueeBulbs.svelte';
 	import type { Snippet } from 'svelte';
 	import { onMount, untrack } from 'svelte';
 	import { BaseSprite, Container, Sprite } from 'pixi-svelte';
@@ -221,6 +222,10 @@
 				alpha={since(1) < 0 ? 0 : Math.min(1, since(1) / 0.08)}
 				visible={since(1) >= 0 && !finaleOn}
 			/>
+			<!-- round 4 (#2): the card's own painted bulbs run a slow chase while it holds -->
+			<Container y={-0.04 * marqH} visible={since(1) >= 0.3 && !finaleOn}>
+				<MarqueeBulbs set="card" item="marquee" base={false} width={marqW} mode={since(1) >= 0.3 && !finaleOn ? 'idle' : 'off'} seed={0.2} />
+			</Container>
 			{@render props.children()}
 		</Container>
 	</Container>

@@ -734,13 +734,20 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 	holdRespin: async (bookEvent: BookEventOfType<'holdRespin'>) => {
 		await eventEmitter.broadcastAsync({ type: 'holdRespin', newCoins: bookEvent.newCoins, respinsLeft: bookEvent.respinsLeft });
 	},
+	// math v6: right after the respin it landed in
+	doubleFeature: async (bookEvent: BookEventOfType<'doubleFeature'>) => {
+		await eventEmitter.broadcastAsync({ type: 'holdDouble', reel: bookEvent.reel, row: bookEvent.row, targets: bookEvent.targets });
+	},
+	projectionist: async (bookEvent: BookEventOfType<'projectionist'>) => {
+		await eventEmitter.broadcastAsync({ type: 'holdProject', reel: bookEvent.reel, row: bookEvent.row, collected: bookEvent.collected, value: bookEvent.value });
+	},
 	holdEnd: async (bookEvent: BookEventOfType<'holdEnd'>) => {
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 		await eventEmitter.broadcastAsync({
 			type: 'holdCollect',
+			coins: bookEvent.coins,
 			coinTotal: bookEvent.coinTotal,
 			fullHouse: bookEvent.fullHouse,
-			doubled: bookEvent.doubled,
 			amount: capped(bookEvent.amount),
 		});
 		// judge round 3: the big-win card recounted from $2.47 beside a board

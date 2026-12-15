@@ -62,9 +62,9 @@ const bonusTiers: BonusTier[] = [
 		title: 'Silver Reels',
 		description: 'Hold & win: film canisters lock in, 3 respins.',
 		dialog:
-			'Buy Silver Reels: film canisters with cash values lock on the screen and you get 3 respins, back to 3 every time a new canister lands. A full screen adds 250×, then a ×2 canister doubles the whole total. Same return to player as the base game.',
+			`Buy Silver Reels: film canisters with cash values, MINI ${config.hold.prizes.mini}× and MAJOR ${config.hold.prizes.major}× lock on the screen and you get 3 respins, back to 3 every time a new canister lands. A Double Feature doubles its row, a Projectionist collects every value, a full screen adds ${config.hold.fullHouse}×. Same return to player as the base game.`,
 		dialogSocial:
-			'Play Silver Reels: film canisters with values lock on the screen and you get 3 respins, back to 3 every time a new canister lands. A full screen adds 250×, then a ×2 canister doubles the whole total. Same return as regular play.',
+			`Play Silver Reels: film canisters with values, MINI ${config.hold.prizes.mini}× and MAJOR ${config.hold.prizes.major}× lock on the screen and you get 3 respins, back to 3 every time a new canister lands. A Double Feature doubles its row, a Projectionist collects every value, a full screen adds ${config.hold.fullHouse}×. Same return as regular play.`,
 	},
 	{
 		mode: 'super',

@@ -122,7 +122,8 @@
 		<img class="sk-feature-art" src={iconSrc('C')} alt="Film canister" />
 		<div>
 			<h2>{t('Film canister')}</h2>
-			<p>{t('Carries a value from 1× to 250× and is not part of a line.')} <strong>4</strong> {t('or more start Silver Reels, where the values pay.')}</p>
+			<p>{t(`Carries a value from ${config.hold.minValue}× to ${config.hold.maxValue}×, MINI ${config.hold.prizes.mini}× or MAJOR ${config.hold.prizes.major}×, and is not part of a line.`)} <strong>{config.hold.trigger}</strong> {t('or more start Silver Reels, where the values pay.')}</p>
+			<p class="sk-note">{t(`In Silver Reels a Double Feature doubles the values in its row, a Projectionist collects every value on the screen, and a full screen adds ${config.hold.fullHouse}×.`)}</p>
 			<p class="sk-note">{t('1 to 3 canisters with 1 or 2 Scatters: the projector collects them and pays their values. One feature per spin.')}</p>
 		</div>
 	</div>

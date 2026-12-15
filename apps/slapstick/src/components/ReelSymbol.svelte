@@ -78,6 +78,7 @@
 		<Symbol
 			state={props.reelSymbol.symbolState}
 			rawSymbol={props.reelSymbol.rawSymbol}
+			delayMs={props.reelIndex * 60}
 			oncomplete={() => {
 				if (props.reelSymbol.symbolState === 'win') props.reelSymbol.oncomplete();
 				if (props.reelSymbol.symbolState === 'land') props.reelSymbol.symbolState = 'static';

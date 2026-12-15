@@ -4,7 +4,11 @@
 	export type EmitterEventHold =
 		| { type: 'holdShow'; coins: HoldCoin[]; respins: number; onRevealed?: () => Promise<void> }
 		| { type: 'holdRespin'; newCoins: HoldCoin[]; respinsLeft: number }
-		| { type: 'holdCollect'; coinTotal: number; fullHouse: number; doubled: boolean; amount: number }
+		// math v6: a Double Feature doubles every other value of its row; a
+		// Projectionist collects every value on screen into itself
+		| { type: 'holdDouble'; reel: number; row: number; targets: { reel: number; row: number; from: number; to: number }[] }
+		| { type: 'holdProject'; reel: number; row: number; collected: { reel: number; row: number; value: number }[]; value: number }
+		| { type: 'holdCollect'; coins?: HoldCoin[]; coinTotal: number; fullHouse: number; amount: number }
 		| { type: 'holdHide'; instant?: boolean };
 </script>
 
@@ -70,7 +74,35 @@
 	let spinUntil = $state<Record<string, number>>({});
 	let nowMs = $state(0);
 	// FULL HOUSE collect: the reel values fly to the TOTAL ticket
-	type Fly = { key: string; x0: number; y0: number; t0: number; text: string };
+	type Fly = { key: string; x0: number; y0: number; tx?: number; ty?: number; t0: number; text: string };
+	// math v6: the Double Feature's light runs along its row
+	let sweep = $state<{ row: number; t0: number; from: number } | null>(null);
+	const SWEEP_MS = 520;
+	const speed = () => (stateBet.isTurbo ? 0.55 : 1);
+	const sumReels = () => reels.reduce((a, r) => a + r.value, 0);
+	const find = (reel: number, row: number) => reels.find((r) => r.key === `${reel}-${row}`);
+	// a canister's own value counts on its plate (the TOTAL follows it)
+	const countValue = async (r: Reel, from: number, to: number, ms: number) => {
+		if (still) {
+			r.value = to;
+			total = sumReels();
+			return;
+		}
+		const t0 = performance.now();
+		const dur = ms * speed();
+		await new Promise<void>((resolve) => {
+			requestAnimationFrame(function tick(now) {
+				const u = Math.min(1, (now - t0) / dur);
+				r.value = u >= 1 ? to : Math.round(from + (to - from) * cubicOut(u));
+				total = sumReels();
+				syncBar();
+				if (u >= 1) resolve();
+				else requestAnimationFrame(tick);
+			});
+		});
+	};
+	const SPECIAL = new Set(['mini', 'major', 'doubleFeature', 'projectionist']);
+	const kindLabel = (k: string) => (k === 'mini' ? 'MINI' : k === 'major' ? 'MAJOR' : '');
 	let flies = $state<Fly[]>([]);
 	const totalBump = new Tween(1, { duration: 200, easing: backOut });
 	const fhSlam = new Tween(1, { duration: 240, easing: cubicOut });
@@ -111,8 +143,8 @@
 		}
 		shakeCamera(12, 520);
 	};
-	const bannerArt = $derived(banner === 'FULL HOUSE' || banner === 'FULL HOUSE DOUBLED!' ? 'title_fullhouse' : banner === 'DOUBLED!' ? 'title_doubled' : '');
-	const subArt = $derived(banner === 'FULL HOUSE DOUBLED!' ? 'title_doubled' : '');
+	const bannerArt = $derived(banner === 'FULL HOUSE' ? 'title_fullhouse' : '');
+	const subArt = '';
 	let time = $state(0);
 
 	const cellX = (reel: number) => getSymbolX(reel);
@@ -168,15 +200,21 @@
 			reels.push(reel);
 			// pass D: the TOTAL always equals the reels on screen (judge saw
 			// TOTAL $8.00 beside reels worth 16 while the collect was counting)
-			total += c.value; // the ×2 reel pays its own value too (rules)
+			total = sumReels();
 			syncBar();
 			reel.slam.set(1);
 			reel.flash.set(0);
 			reel.drop.set(0);
 			if (reels.length === 9) fullBoard();
-			sfx(c.kind === 'double' ? 'sfx_multiplier_landing' : `sfx_scatter_stop_${Math.min(3, 1 + (k++ % 3))}`);
-			shakeCamera(c.kind === 'double' ? 7 : 4, 120);
-			await wait(c.kind === 'double' ? 420 : 220);
+			const special = SPECIAL.has(c.kind);
+			sfx(c.kind === 'major' ? 'sfx_winlevel_nice' : special ? 'sfx_multiplier_landing' : `sfx_scatter_stop_${Math.min(3, 1 + (k++ % 3))}`);
+			shakeCamera(c.kind === 'major' ? 12 : special ? 7 : 4, c.kind === 'major' ? 360 : 120);
+			// a MAJOR is a beat of its own: the house gasps, Pip cheers
+			if (c.kind === 'major') {
+				context.eventEmitter.broadcast({ type: 'audienceReact', kind: 'applause' } as any);
+				context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
+			}
+			await wait(c.kind === 'major' ? 700 : special ? 420 : 220);
 		}
 	};
 
@@ -274,8 +312,93 @@
 			respins = respinsLeft;
 			await wait(newCoins.length ? 260 : 160);
 		},
-		holdCollect: async ({ coinTotal, fullHouse, doubled, amount }) => {
+		holdDouble: async ({ reel, row, targets }) => {
+			const src = find(reel, row);
+			context.eventEmitter.broadcast({ type: 'pipMood', mood: 'point' } as any);
+			sfx('sfx_multiplier_win');
+			if (src && !still) {
+				src.flash.set(1, { duration: 0 });
+				src.flash.set(0, { duration: 600 });
+			}
+			if (!still) sweep = { row, t0: performance.now(), from: cellX(reel) };
+			await wait(160);
+			await Promise.all(
+				targets.map(async (t, i) => {
+					await wait(i * 110);
+					const r = find(t.reel, t.row);
+					if (!r) return;
+					r.pulse = 1;
+					shakeCamera(5, 140);
+					await countValue(r, t.from, t.to, 460);
+					r.pulse = 0;
+					totalBump.set(1.15, { duration: 0 });
+					totalBump.set(1);
+				}),
+			);
+			// the book is the truth, whatever the count did
+			for (const t of targets) {
+				const r = find(t.reel, t.row);
+				if (r) r.value = t.to;
+			}
+			total = sumReels();
+			syncBar();
+			await wait(320);
+			sweep = null;
+		},
+		holdProject: async ({ reel, row, collected, value }) => {
+			const p = find(reel, row);
+			if (!p) return;
+			// the house leans in while the projector draws every value to itself
+			context.eventEmitter.broadcast({ type: 'audienceReact', kind: 'gasp' } as any);
+			context.eventEmitter.broadcast({ type: 'pipMood', mood: 'watch' } as any);
+			await wait(260);
+			if (!still) {
+				const k = speed();
+				const t0 = performance.now();
+				const STEP = 110 * k;
+				flies = collected.map((c, i) => ({ key: `p${c.reel}-${c.row}`, x0: cellX(c.reel), y0: cellY(c.row), tx: cellX(reel), ty: cellY(row), t0: t0 + i * STEP, text: money(c.value) }));
+				collected.forEach((c, i) => {
+					const src = find(c.reel, c.row);
+					if (src) src.pulse = 1;
+					setTimeout(() => {
+						if (src) src.pulse = 0;
+						p.value = Math.min(value, p.value + c.value);
+						p.pulse = p.pulse > 0 ? 0 : 1;
+						total = sumReels();
+						syncBar();
+						sfx('sfx_winlevel_small');
+					}, 350 + i * STEP);
+				});
+				await new Promise((r) => setTimeout(r, 350 + collected.length * STEP + 80));
+				flies = [];
+			}
+			p.pulse = 0;
+			p.value = value;
+			total = sumReels();
+			syncBar();
+			if (!still) {
+				p.slam.set(1.2, { duration: 0 });
+				p.slam.set(1);
+				p.flash.set(1, { duration: 0 });
+				p.flash.set(0, { duration: 800 });
+				bulbFlash = 1;
+			}
+			totalBump.set(1.2, { duration: 0 });
+			totalBump.set(1);
+			shakeCamera(10, 420);
+			sfx('sfx_winlevel_nice');
+			context.eventEmitter.broadcast({ type: 'audienceReact', kind: 'applause' } as any);
+			context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
+			await wait(750);
+		},
+		holdCollect: async ({ coins, coinTotal, fullHouse, amount }) => {
 			context.eventEmitter.broadcast({ type: 'pipMood', mood: 'winMedium' } as any);
+			// math v6: holdEnd.coins is the final state of every canister
+			for (const c of coins ?? []) {
+				const r = find(c.reel, c.row);
+				if (r) r.value = c.value;
+			}
+			if (coins?.length) total = sumReels();
 			const ordered = [...reels].sort((a, b) => a.reel - b.reel || a.row - b.row);
 			// round 1 (judge B: no collect sequence): every value flies to the
 			// TOTAL ticket in turn (70 ms apart, 350 ms arcs), the ticket bumps
@@ -283,7 +406,7 @@
 				// round 3: a full board freezes 100 ms before the wave
 				if (fullHouse) await new Promise((r) => setTimeout(r, 100));
 				const t0 = performance.now();
-				flies = ordered.map((r, i) => ({ key: r.key, x0: cellX(r.reel), y0: cellY(r.row), t0: t0 + i * 60 * (stateBet.isTurbo ? 0.55 : 1), text: money(r.value) }));
+				flies = ordered.map((r, i) => ({ key: r.key, x0: cellX(r.reel), y0: cellY(r.row), t0: t0 + i * 60 * speed(), text: money(r.value) }));
 				for (let i = 0; i < ordered.length; i++) {
 					const r = ordered[i];
 					r.pulse = 1;
@@ -292,7 +415,7 @@
 						totalBump.set(1.15, { duration: 0 });
 						totalBump.set(1);
 						sfx('sfx_winlevel_small');
-					}, 350 + i * 60 * (stateBet.isTurbo ? 0.55 : 1));
+					}, 350 + i * 60 * speed());
 				}
 				await wait(350 + ordered.length * 70 + 60);
 				flies = [];
@@ -320,27 +443,8 @@
 				sfx('sfx_youwon_panel');
 				shakeCamera(18, 800);
 				await wait(360);
-				await countTo(total, total + fullHouse / 100, doubled ? 1400 : 2200);
-				if (!doubled) await wait(900);
-			}
-			if (doubled) {
-				// round 3 (motion judge: FULL HOUSE, then DOUBLED!, then a third card):
-				// on a full house the same card is stamped x2 and counts on
-				if (fullHouse) {
-					bannerSub = '×2';
-					banner = 'FULL HOUSE DOUBLED!';
-					if (!still) {
-						fhSlam.set(1.35, { duration: 0 });
-						fhSlam.set(1);
-						shakeCamera(12, 500);
-					}
-				} else showCard('DOUBLED!', 'x2');
-				sfx('sfx_multiplier_win');
-				await wait(260);
-				await countTo(total, amount / 100, fullHouse ? 1200 : 900);
-				await wait(800);
-			}
-			if (fullHouse) {
+				await countTo(total, amount / 100, 2200);
+				await wait(900);
 				fullHouseCard = false;
 				context.eventEmitter.broadcast({ type: 'pipMood', mood: 'winMedium' } as any);
 				stateBigWin.holdTold = amount;
@@ -367,16 +471,17 @@
 		},
 	});
 
-	// dev only: window.__hold() plays a sample round (start, respins, x2, full house, collect)
+	// dev only: window.__hold() plays a sample v6 round
 	if (import.meta.env.DEV)
 		(window as any).__hold = async () => {
 			const e = context.eventEmitter;
-			const C = (reel: number, row: number, value: number, kind: 'coin' | 'double' = 'coin') => ({ reel, row, value, kind });
-			await e.broadcastAsync({ type: 'holdShow', coins: [C(0, 1, 5), C(1, 2, 2), C(2, 3, 25)], respins: 3 });
-			await e.broadcastAsync({ type: 'holdRespin', newCoins: [], respinsLeft: 2 });
-			await e.broadcastAsync({ type: 'holdRespin', newCoins: [C(0, 3, 10), C(2, 1, 3, 'double')], respinsLeft: 3 });
-			await e.broadcastAsync({ type: 'holdRespin', newCoins: [C(0, 2, 1), C(1, 1, 50), C(1, 3, 2), C(2, 2, 5)], respinsLeft: 0 });
-			await e.broadcastAsync({ type: 'holdCollect', coinTotal: 10300, fullHouse: 25000, doubled: true, amount: 70600 });
+			const C = (reel: number, row: number, value: number, kind: HoldCoin['kind'] = 'coin') => ({ reel, row, value, kind });
+			await e.broadcastAsync({ type: 'holdShow', coins: [C(0, 1, 5), C(1, 2, 15, 'mini'), C(2, 3, 100, 'major')], respins: 3 });
+			await e.broadcastAsync({ type: 'holdRespin', newCoins: [C(1, 1, 3, 'doubleFeature')], respinsLeft: 3 });
+			await e.broadcastAsync({ type: 'holdDouble', reel: 1, row: 1, targets: [{ reel: 0, row: 1, from: 5, to: 10 }] });
+			await e.broadcastAsync({ type: 'holdRespin', newCoins: [C(2, 1, 0, 'projectionist')], respinsLeft: 3 });
+			await e.broadcastAsync({ type: 'holdProject', reel: 2, row: 1, collected: [{ reel: 0, row: 1, value: 10 }, { reel: 1, row: 1, value: 3 }, { reel: 1, row: 2, value: 15 }, { reel: 2, row: 3, value: 100 }], value: 128 });
+			await e.broadcastAsync({ type: 'holdCollect', coinTotal: 25600, fullHouse: 0, amount: 25600 });
 			await e.broadcastAsync({ type: 'holdHide' });
 		};
 
@@ -441,7 +546,7 @@
 		/>
 		{#each slots as sl (sl.key)}
 			{@const lit = occupied.has(sl.key) ? 0 : flicker}
-			<Sprite key="hold_slot" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row)} width={REEL_PITCH * 0.96} height={SYMBOL_SIZE * 0.98} tint={occupied.has(sl.key) ? 0x6f6c66 : 0xb9b5ac} />
+			<Sprite key="hold_slot" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row)} width={REEL_PITCH * 0.96} height={SYMBOL_SIZE * 0.98} tint={occupied.has(sl.key) ? 0x77746d : 0xffffff} />
 			{#if (spinUntil[sl.key] ?? 0) > nowMs}
 				<!-- a blurred strip running through the slot (pre-blurred reel art) -->
 				{@const ph = (nowMs / 70 + sl.reel * 0.37 + sl.row * 0.61) % 1}
@@ -454,13 +559,21 @@
 			{/if}
 		{/each}
 
+		{#if sweep}
+			{@const su = Math.max(0, Math.min(1, (nowMs - sweep.t0) / SWEEP_MS))}
+			{@const dir = sweep.from > boardCenterX ? -1 : 1}
+			{@const sx0 = sweep.from}
+			{@const sx1 = dir > 0 ? cellX(2) + REEL_PITCH * 0.4 : cellX(0) - REEL_PITCH * 0.4}
+			<BaseSprite texture={halo} anchor={0.5} x={sx0 + (sx1 - sx0) * su} y={cellY(sweep.row)} width={SYMBOL_SIZE * 1.1} height={SYMBOL_SIZE * 1.5} alpha={0.75 * Math.sin(Math.min(1, su * 1.05) * Math.PI)} blendMode="add" />
+			<BaseSprite texture={halo} anchor={0.5} x={boardCenterX} y={cellY(sweep.row)} width={REEL_PITCH * 3.4} height={SYMBOL_SIZE * 0.9} alpha={0.22 * Math.sin(su * Math.PI)} blendMode="add" />
+		{/if}
 		{#each reels as r (r.key)}
 			{@const x = cellX(r.reel)}
 			{@const y = cellY(r.row)}
 			<!-- judge round 13: the reels step back under a FULL HOUSE / DOUBLED! card
 			     (their value strips peeked round its edges) -->
 			<Container {x} y={y + r.drop.current * SYMBOL_SIZE} scale={{ x: r.slam.current * (1 + r.pulse * 0.12), y: (2 - r.slam.current) * (1 + r.pulse * 0.12) }} alpha={(banner || ended) && !stateBigWin.cardUp ? (portrait ? 0.08 : 0.28) : lastDim ? 0.6 : 1}>
-				{#if r.kind === 'double'}
+				{#if r.kind === 'doubleFeature' || r.kind === 'projectionist' || r.kind === 'major'}
 					<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 1.5} alpha={0.55 + 0.25 * Math.sin(time * 5)} blendMode="add" />
 				{/if}
 				<!-- round 2 (art director / player: two icons for one mechanic): the
@@ -468,12 +581,24 @@
 				     value on the canister's own painted plate -->
 				<!-- r3: the x2 canister is its own painting (a bright riveted band on the
 				     same tin), no overprinted glyph -->
-				<Sprite key={r.kind === 'double' ? 'sym_C_x2' : 'sym_C'} anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.04} />
-				<Sprite key={r.kind === 'double' ? 'sym_C_x2_plate' : 'sym_C_plate'} anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} />
+				<!-- math v6: the Projectionist is the projector itself (the Scatter's
+				     painting); the Double Feature keeps the x2 tin -->
+				{#if r.kind === 'projectionist'}
+					<Sprite key="sym_S_body" anchor={0.5} y={-SYMBOL_SIZE * 0.08} width={SYMBOL_SIZE * 0.92} height={SYMBOL_SIZE * 0.92} />
+				{:else}
+					<Sprite key={r.kind === 'doubleFeature' ? 'sym_C_x2' : 'sym_C'} anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.04} />
+					<Sprite key={r.kind === 'doubleFeature' ? 'sym_C_x2_plate' : 'sym_C_plate'} anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} />
+				{/if}
 				<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.3} height={SYMBOL_SIZE * 1.3} alpha={r.flash.current * 0.9} blendMode="add" />
-				{@const vt = money(r.value).replace(/\.00(?=\D*$)/, '')}
+				{@const vt = r.value > 0 ? money(r.value).replace(/\.00(?=\D*$)/, '') : ''}
+				{@const lab = kindLabel(r.kind)}
 				<Sprite key="enamel_plate_dark" anchor={0.5} y={SYMBOL_SIZE * 0.225} width={SYMBOL_SIZE * 0.64} height={SYMBOL_SIZE * 0.64 * (220 / 400)} />
 				<Text anchor={0.5} y={SYMBOL_SIZE * 0.225} text={vt} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (vt.length > 5 ? 0.15 : vt.length > 3 ? 0.19 : 0.23), fill: 0xffffff, letterSpacing: 0.5 }} />
+				{#if lab}
+					<!-- the fixed prize's name on its own enamel plate, over the tin's lid -->
+					<Sprite key="enamel_plate_dark" anchor={0.5} y={-SYMBOL_SIZE * 0.3} width={SYMBOL_SIZE * 0.6} height={SYMBOL_SIZE * 0.6 * (220 / 400) * 0.72} />
+					<Text anchor={0.5} y={-SYMBOL_SIZE * 0.3} text={lab} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (lab.length > 4 ? 0.125 : 0.14), fill: 0xffffff, letterSpacing: 1.5 }} />
+				{/if}
 				</Container>
 		{/each}
 
@@ -481,22 +606,22 @@
 		     the painted ticket of the free spins counter, hung over the frame's top
 		     moulding (respins left) and under its bottom one (the total) -->
 		<Container x={respinsAt.x} y={respinsAt.y} scale={(1 + bulbFlash * 0.12) * SK} visible={!stateBigWin.cardUp && !ended && hudA.current > 0.01} alpha={hudA.current}>
-			<Sprite key="plaque_long" anchor={0.5} width={TKW} height={TKH} />
+			<Sprite key="enamel_plate_dark" anchor={0.5} width={TKW * 0.84} height={TKH * 1.18} />
 			<Text anchor={0.5} y={-TKH * 0.18} text="RESPINS" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
 			<Text anchor={0.5} y={TKH * 0.15} scale={respinsPunch.current} text={`${respins}`} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
 		</Container>
 		{#if total > 0 && !ended}
 			<Container x={totalAt.x} y={totalAt.y} visible={!stateBigWin.cardUp && hudA.current > 0.01} alpha={hudA.current} scale={totalBump.current * SK}>
-				<Sprite key="plaque_long" anchor={0.5} width={TKW} height={TKH} />
+				<Sprite key="enamel_plate_dark" anchor={0.5} width={TKW * 0.84} height={TKH * 1.18} />
 				<Text anchor={0.5} y={-TKH * 0.18} text="TOTAL" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
-				<Text anchor={0.5} y={TKH * 0.15} text={money(total)} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
+				<Text anchor={0.5} y={TKH * 0.15} text={money(total)} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * (money(total).length > 10 ? 0.3 : money(total).length > 7 ? 0.36 : 0.42), fill: 0xffffff, letterSpacing: 2 }} />
 			</Container>
 		{/if}
 		{#each flies as f (f.key)}
 			{@const u = Math.max(0, Math.min(1, (nowMs - f.t0) / 350))}
 			{@const e = u * u * u}
-			{@const tx = totalAt.x}
-			{@const ty = totalAt.y}
+			{@const tx = f.tx ?? totalAt.x}
+			{@const ty = f.ty ?? totalAt.y}
 			{#if u > 0 && u < 1}
 				<Text anchor={0.5} x={f.x0 + (tx - f.x0) * e} y={f.y0 + (ty - f.y0) * e - Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.6} scale={1 - 0.3 * u} text={f.text} style={silverText(SYMBOL_SIZE * 0.3, { stroke: { color: 0x000000, width: 7 } })} />
 			{/if}

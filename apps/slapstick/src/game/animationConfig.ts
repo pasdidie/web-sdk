@@ -15,7 +15,7 @@ export const ANIMATION_CONFIG = {
 	},
 	symbolWin: {
 		scaleFrom: 1,
-		scaleTo: 1.17,
+		scaleTo: 1.14,
 		loopDurationMs: 600,
 		glowColor: 0xf2eee4,
 		glowOuterStrength: 2.2,
@@ -72,7 +72,7 @@ export const ANIMATION_CONFIG = {
 		landSquashSeconds: 0.45,
 	},
 	winLine: {
-		drawMs: 380,
+		drawMs: 300,
 		color: 0xf2eee4,
 		width: 5,
 		shadowWidth: 11,

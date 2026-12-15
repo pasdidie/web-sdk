@@ -22,6 +22,7 @@
 		assetKey: string;
 		sizeRatios: { width: number; height: number };
 		loop?: boolean;
+		delayMs?: number;
 		oncomplete?: () => void;
 	};
 
@@ -31,13 +32,16 @@
 	const cfg = ANIMATION_CONFIG.symbolWin;
 	const halo = getHaloTexture();
 
-	let t = $state(0); // seconds since the win started
+	// round 4 (#7): the winners of a line step forward one after the other (60 ms
+	// per reel, delayMs): the clock starts negative and the gesture waits at rest
+	let raw = $state(0); // seconds since the win started (negative while delayed)
+	const t = $derived(Math.max(0, raw));
 
 	$effect(() => {
 		const loop = props.loop;
-		t = 0;
+		raw = -(props.delayMs ?? 0) / 1000;
 		if (prefersReducedMotion()) {
-			t = 1;
+			raw = 1;
 			props.oncomplete?.();
 			return;
 		}
@@ -46,9 +50,9 @@
 		let last = 0;
 		let frame = requestAnimationFrame(function tick(ts) {
 			if (!running) return;
-			t += last ? Math.min((ts - last) / 1000, 0.05) : 0;
+			raw += last ? Math.min((ts - last) / 1000, 0.05) : 0;
 			last = ts;
-			if (!loop && !done && t * 1000 >= HOLD_MS + EXIT_MS) {
+			if (!loop && !done && raw * 1000 >= HOLD_MS + EXIT_MS) {
 				done = true;
 				props.oncomplete?.();
 			}

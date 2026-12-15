@@ -507,7 +507,7 @@
 		const H = (W * 1920) / 1080;
 		const x = mainL.width / 2;
 		const y = mainL.height / 2 + (0.535 - 0.5) * H;
-		return { on: portrait && finMax, x, y, W, H, width: (0.4 * W * 0.76) / (0.62 * 1.35), captionY: y + 0.14 * H };
+		return { on: portrait && finMax, x, y, W, H, width: (0.4 * W * 0.74) / (0.62 * 1.35), captionY: y + 0.155 * H, textDy: -0.085 * H };
 	});
 	// the finale plate's width: covers the visible canvas around the card panel
 	const gfW = $derived.by(() => {
@@ -558,7 +558,14 @@
 			     (a late {#if} mount went on TOP of the card: an empty finale card) -->
 			<Sprite key="card_grandfinale_portrait" anchor={{ x: 0.5, y: 0.535 }} x={pfin.x} y={pfin.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} width={pfin.W} height={pfin.H} visible={pfin.on} />
 			<Sprite key="card_grandfinale" anchor={{ x: 0.505, y: 0.52 }} x={cardAt.x} y={cardAt.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} width={gfW} height={gfW * (1080 / 1920)} visible={finMax && !portrait} />
-			<Container x={pfin.on ? pfin.x : cardAt.x + finShift} y={(pfin.on ? pfin.y : cardAt.y) - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} alpha={1} scale={finale ? cardSlam.current : 1}>
+			<!-- round 4 (#5): THE GRAND FINALE's own painted bulbs chase round the card (lights cut from the painting) -->
+			<Container x={cardAt.x - 0.005 * gfW} y={cardAt.y - 0.02 * gfW * (1080 / 1920) - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} visible={finMax && !portrait}>
+				<MarqueeBulbs set="card" item="grandfinale" base={false} width={gfW} mode={finMax && !portrait ? 'spin' : 'off'} seed={0.1} />
+			</Container>
+			<Container x={pfin.x} y={pfin.y - 0.035 * pfin.H - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} visible={pfin.on}>
+				<MarqueeBulbs set="card" item="grandfinale_portrait" base={false} width={pfin.W} mode={pfin.on ? 'spin' : 'off'} seed={0.1} />
+			</Container>
+			<Container x={pfin.on ? pfin.x : cardAt.x + finShift} y={(pfin.on ? pfin.y + pfin.textDy : cardAt.y) - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} alpha={1} scale={finale ? cardSlam.current : 1}>
 				<WinAnimation animationMap={winLevelData.animation} {tier} wide={wide || portrait} finale={finale && tier >= TIERS.length - 1} width={cardAt.width} onlanded={() => { if (landed && !cardSettled) cardSettled = true; }}>
 					<Container scale={pfin.on ? pfin.width / nominalW : textScale}>
 					{#key tier}
@@ -610,7 +617,7 @@
 		{#if exit.current <= 0 && exit.target <= 0}
 			<!-- judge round 9: the caption waits for the card to land (the bar is still
 			     stepping aside during the first 0.4 s, it faded in over it) -->
-			<PressToContinue plate centre={pfin.on} text={bigDone ? undefined : 'TAP TO SKIP'} maxWidth={pfin.on ? pfin.W * 0.3 : finCaptionW} showText={landed && cardSettled && (!finale || bigDone)} at={pfin.on ? { x: pfin.x, y: pfin.captionY } : { x: captionX + finShift, y: finMax && !portrait ? cardAt.y + cardAt.width * 0.4 : cardAt.captionY }} onpress={() => (bigDone ? close() : skip())} />
+			<PressToContinue plate centre={pfin.on} text={bigDone ? undefined : 'TAP TO SKIP'} maxWidth={pfin.on ? pfin.W * 0.46 : finCaptionW} showText={landed && cardSettled && (!finale || bigDone)} at={pfin.on ? { x: pfin.x, y: pfin.captionY } : { x: captionX + finShift, y: finMax && !portrait ? cardAt.y + cardAt.width * 0.4 : cardAt.captionY }} onpress={() => (bigDone ? close() : skip())} />
 		{/if}
 		{#if flash.current > 0.01}
 			<!-- round 1 (judge B: the finale opened on a white flash over a ghost of the

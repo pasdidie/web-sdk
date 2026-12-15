@@ -69,7 +69,7 @@
 	$effect(() => {
 		const on = stateBet.isTurbo;
 		untrack(() => {
-			if (lastTurbo !== undefined && on !== lastTurbo) show(on ? tr('TURBO ON') : tr('TURBO OFF'), on ? tr('FAST SPINS') : tr('NORMAL SPEED'));
+			if (lastTurbo !== undefined && on !== lastTurbo && !stateBet.isSpaceHold && !stateBigWin.skipTurbo) show(on ? tr('TURBO ON') : tr('TURBO OFF'), on ? tr('FAST SPINS') : tr('NORMAL SPEED'));
 			lastTurbo = on;
 		});
 	});

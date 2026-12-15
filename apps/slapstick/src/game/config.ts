@@ -75,21 +75,16 @@ export default {
 		]
 	},
 	"symbols": {
-		"W": {
-			"paytable": [
-				{
-					"3": 50
-				}
-			],
+		"C": {
+			"paytable": null,
 			"special_properties": [
-				"wild",
-				"multiplier"
+				"prize"
 			]
 		},
-		"H3": {
+		"L1": {
 			"paytable": [
 				{
-					"3": 5
+					"3": 3
 				}
 			]
 		},
@@ -99,10 +94,17 @@ export default {
 				"scatter"
 			]
 		},
-		"L1": {
+		"L2": {
 			"paytable": [
 				{
-					"3": 3
+					"3": 2
+				}
+			]
+		},
+		"H3": {
+			"paytable": [
+				{
+					"3": 5
 				}
 			]
 		},
@@ -113,12 +115,6 @@ export default {
 				}
 			]
 		},
-		"C": {
-			"paytable": null,
-			"special_properties": [
-				"prize"
-			]
-		},
 		"H1": {
 			"paytable": [
 				{
@@ -126,11 +122,15 @@ export default {
 				}
 			]
 		},
-		"L2": {
+		"W": {
 			"paytable": [
 				{
-					"3": 2
+					"3": 50
 				}
+			],
+			"special_properties": [
+				"wild",
+				"multiplier"
 			]
 		},
 		"H2": {
@@ -1409,5 +1409,15 @@ export default {
 				}
 			]
 		]
+	},
+	"hold": {
+		"prizes": {
+			"mini": 15,
+			"major": 100
+		},
+		"fullHouse": 250,
+		"trigger": 4,
+		"minValue": 1,
+		"maxValue": 10
 	}
 } as const;

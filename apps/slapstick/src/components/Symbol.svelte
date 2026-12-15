@@ -1,4 +1,5 @@
 <script lang="ts">
+	import config from '../game/config';
 	import SymbolSpine from './SymbolSpine.svelte';
 	import SymbolSprite from './SymbolSprite.svelte';
 	import SymbolWinSprite from './SymbolWinSprite.svelte';
@@ -14,6 +15,7 @@
 	import { numberToCurrencyString } from 'utils-shared/amount';
 
 	type Props = {
+		delayMs?: number;
 		x?: number;
 		y?: number;
 		state: SymbolState;
@@ -30,6 +32,7 @@
 	// math v4: a film canister carries a cash value (bet multiples) on its
 	// painted plate; padding-row canisters have none and keep the plate blank
 	const prize = $derived(props.rawSymbol.name === 'C' ? (props.rawSymbol.prize ?? 0) : 0);
+	const prizeLabel = $derived(prize === config.hold.prizes.major ? 'MAJOR' : prize === config.hold.prizes.mini ? 'MINI' : '');
 	const prizeText = $derived(prize > 0 ? numberToCurrencyString(stateBet.betAmount * prize).replace(/\.00(?=\D*$)/, '') : '');
 </script>
 
@@ -42,6 +45,7 @@
 		assetKey={symbolInfo.assetKey}
 		sizeRatios={symbolInfo.sizeRatios}
 		loop={props.loop}
+		delayMs={props.delayMs}
 		oncomplete={props.oncomplete}
 	/>
 {:else if symbolInfo.type === 'sprite-aura'}
@@ -88,6 +92,11 @@
 				text={prizeText}
 				style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (prizeText.length > 5 ? 0.15 : prizeText.length > 3 ? 0.19 : 0.23), fill: 0xffffff, letterSpacing: 0.5 }}
 			/>
+			{#if prizeLabel}
+				<!-- math v6: a canister showing a fixed prize is a MINI / MAJOR -->
+				<Sprite anchor={0.5} key="enamel_plate_dark" y={-SYMBOL_SIZE * 0.3} width={SYMBOL_SIZE * 0.6} height={SYMBOL_SIZE * 0.6 * (220 / 400) * 0.72} />
+				<Text anchor={0.5} y={-SYMBOL_SIZE * 0.3} text={prizeLabel} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (prizeLabel.length > 4 ? 0.125 : 0.14), fill: 0xffffff, letterSpacing: 1.5 }} />
+			{/if}
 		{/if}
 	</Container>
 {/if}

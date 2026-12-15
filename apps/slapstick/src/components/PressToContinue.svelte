@@ -77,7 +77,8 @@
 <!-- pass I (judge round 5: the caption sat on the card's moulding): under the card -->
 <MainContainer>
 	{@const label = stateI18nDerived.translate(props.text ?? 'PRESS ANYWHERE TO CONTINUE')}
-	{@const size = props.plate ? Math.min(fitSize, 30) : fitSize}
+	<!-- round 4: on a plate the words always fit inside it, with a margin -->
+	{@const size = props.plate ? Math.min(fitSize, 30, (props.maxWidth ?? 1e9) / (label.length * 0.62 + 3.2)) : fitSize}
 	{@const pw = Math.min(props.maxWidth ?? 1e9, label.length * size * 0.62 + size * 3)}
 	<Container x={props.at.x} y={props.at.y + (props.plate ? 6 : 0)}>
 		{#if props.plate}

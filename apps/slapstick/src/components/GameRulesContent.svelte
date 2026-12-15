@@ -25,6 +25,8 @@
 	const t = stateI18nDerived.translate;
 	const social = stateUrlDerived.social;
 
+	// math v6: Silver Reels figures from the generated config, never hard-coded
+	const hold = config.hold;
 	const numPaylines = Object.keys(config.paylines).length;
 	const baseRtp = (config.betModes.base.rtp * 100).toFixed(2);
 	const maxWin = config.betModes.base.max_win;
@@ -106,7 +108,7 @@
 		<div>
 			<h2>{t('Pie gag')}</h2>
 			<p>
-				{t('On any base game spin, Monsieur Pip may throw cream pies at the screen. Each splattered position (1 to 3, never a Scatter) turns into a Wild before wins are counted.')}
+				{t('On any base game spin, Monsieur Pip may throw cream pies at the screen. Each splattered position (1 to 3, never a Scatter) turns into a Wild before wins are counted. The pie gag always awards a win.')}
 			</p>
 		</div>
 	</div>
@@ -115,7 +117,7 @@
 		<div>
 			<h2>{t('Film canister')}</h2>
 			<p>
-				{t('A Film canister carries a value from 1× to 250× the bet. It is not part of a line. 4 or more Film canisters on the screen start Silver Reels with every canister locked in place. When 1 or 2 Scatters land with 1 to 3 Film canisters, the projector collects them: their values are paid.')}
+				{t(`A Film canister carries a value from ${hold.minValue}× to ${hold.maxValue}× the bet, or a fixed prize: MINI ${hold.prizes.mini}× or MAJOR ${hold.prizes.major}×. It is not part of a line. ${hold.trigger} or more Film canisters on the screen start Silver Reels with every canister locked in place. When 1 or 2 Scatters land with 1 to 3 Film canisters, the projector collects them: their values are paid.`)}
 				{t('A spin starts at most one feature: free spins, Silver Reels or a projector collect.')}
 			</p>
 		</div>
@@ -165,10 +167,11 @@
 				<h2>{t('Silver Reels')}</h2>
 				<p>
 					{t('4 or more Film canisters on a base game spin start Silver Reels with those canisters locked; it can also be bought. Film canisters pay nothing on lines: their values pay inside Silver Reels or when the projector collects them.')}
-					{t('A hold & win feature. 3 to 5 film canisters carrying a value (1× to 250×) lock on the screen and you get 3 respins. Every respin, each empty cell can land a new canister; each new canister locks in and resets the respins to 3. The feature ends when no respin is left or all 9 cells are filled.')}
+					{t('A hold & win feature. Film canisters carrying a value lock on the screen and you get 3 respins. Every respin, each empty cell can land a new canister; each new canister locks in and resets the respins to 3. The feature ends when no respin is left or all 9 cells are filled.')}
 				</p>
 				<p>
-					{t('Each canister pays its value. Filling all 9 cells adds a 250× full house bonus. A rare ×2 canister pays its value, then doubles the whole total at the end, full house bonus included.')}
+					{t(`Each canister pays the value it shows at the end: ${hold.minValue}× to ${hold.maxValue}×, MINI ${hold.prizes.mini}× or MAJOR ${hold.prizes.major}×. Filling all 9 cells adds a ${hold.fullHouse}× full house bonus.`)}
+					{t('Double Feature: a ×2 canister carries its own value and, when it lands, doubles once every other value already in its row. Projectionist: a projector lands empty and takes the sum of every value on the screen as its own value; the collected canisters keep theirs. A MINI or MAJOR can be doubled and collected like any value.')}
 					{t('Cost:')} {reels.cost}{per()}
 				</p>
 				<ul class="sk-chips"><li>RTP {reels.rtp}%</li><li>{t('Max win')} {num(reels.maxWin)}×</li></ul>

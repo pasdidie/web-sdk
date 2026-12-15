@@ -2,6 +2,9 @@
 	import type { Snippet } from 'svelte';
 
 	import { waitForResolve } from 'utils-shared/wait';
+	import { Tween } from 'svelte/motion';
+	import { cubicInOut } from 'svelte/easing';
+	import { Container } from 'pixi-svelte';
 	import { FadeContainer } from 'components-pixi';
 
 	import { getContext } from '../context';
@@ -16,6 +19,12 @@
 
 	let show = $state(true);
 	let oncomplete = $state(() => {});
+	// opt-in slide (uiSkin.uiSlidePx): 0 when the skin does not ask for it
+	const slidePx = getUiSkin().uiSlidePx ?? 0;
+	const slide = new Tween(0, { duration: getUiSkin().uiFadeMs ?? 300, easing: cubicInOut });
+	$effect(() => {
+		if (slidePx) slide.target = show ? 0 : slidePx;
+	});
 
 	context.eventEmitter.subscribeOnMount({
 		uiShow: async () => {
@@ -35,6 +44,14 @@
 	});
 </script>
 
-<FadeContainer persistent {show} {oncomplete} duration={getUiSkin().uiFadeMs}>
-	{@render props.children()}
-</FadeContainer>
+{#if slidePx}
+	<Container y={slide.current}>
+		<FadeContainer persistent {show} {oncomplete} duration={getUiSkin().uiFadeMs}>
+			{@render props.children()}
+		</FadeContainer>
+	</Container>
+{:else}
+	<FadeContainer persistent {show} {oncomplete} duration={getUiSkin().uiFadeMs}>
+		{@render props.children()}
+	</FadeContainer>
+{/if}

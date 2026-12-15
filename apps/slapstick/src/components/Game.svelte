@@ -110,7 +110,9 @@
 		labelText: { label: 1.22, value: 1.5, labelY: 1, valueY: 35, valueFill: 0xffffff, valueMaxWidth: 0.8 },
 		// pass E (judge: the bar vanished in one frame before a curtain call and
 		// left a black block on phones): eased fade; on phones it stays up
-		uiFadeMs: 380,
+		// round 4 (#3): the bar steps down 28 px as it fades (260 ms) and comes back up with the curtain
+		uiFadeMs: 260,
+		uiSlidePx: 28,
 		uiHideKeep: ['portrait'],
 		buttonArt: MarqueeButtonArt,
 		spinArt: MarqueeSpinArt,
@@ -372,22 +374,26 @@
 	let pipShown = $state<{ x: number; y: number; height: number; showCamera?: boolean } | null>(null);
 	let pipTween: { from: { x: number; y: number; height: number }; t0: number } | null = null;
 	let pipLastRaw = { x: NaN, y: NaN, height: NaN };
+	let pipLastCamT = 0;
 	$effect(() => {
 		const raw = pipPlacement;
 		const jump = Number.isFinite(pipLastRaw.x) && (Math.abs(raw.x - pipLastRaw.x) > 12 || Math.abs(raw.height - pipLastRaw.height) > raw.height * 0.04 || Math.abs(raw.y - pipLastRaw.y) > 12);
 		pipLastRaw = { x: raw.x, y: raw.y, height: raw.height };
-		if (!curtainState.active) {
-			pipTween = null;
-			pipShown = null;
-			return;
-		}
-		if (jump) {
+		// round 4 (#4): outside a curtain call too (a card leaving, the wide shot
+		// ending) a jump of his mark is blended in 250 ms, never a snap
+		const inCall = untrack(() => curtainState.active);
+		const walkMs = inCall ? 350 : 250;
+		// a camera move already carries him every frame: only a jump on a still camera is walked
+		const camT = untrack(() => houseCam.t);
+		const camStill = Math.abs(camT - pipLastCamT) < 1e-4;
+		pipLastCamT = camT;
+		if (jump && (inCall || camStill)) {
 			const cur = untrack(() => pipShown) ?? raw;
 			pipTween = { from: { x: cur.x, y: cur.y, height: cur.height }, t0: performance.now() };
 			pipShown = { ...raw, ...pipTween.from };
 			const step = () => {
 				if (!pipTween) return;
-				const u = Math.min(1, (performance.now() - pipTween.t0) / 350);
+				const u = Math.min(1, (performance.now() - pipTween.t0) / walkMs);
 				const e = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
 				const now = untrack(() => pipPlacement);
 				const f = pipTween.from;

@@ -178,7 +178,7 @@
 		{/if}
 		{#if mult}
 			<Container x={data.quiet ? 0 : -PLAQUE_W / 2 - 30} y={0} scale={multPulse}>
-				<Sprite key="badge_mult" anchor={0.5} width={78} height={78} />
+				<Sprite key="enamel_badge" anchor={0.5} width={84} height={84} />
 				<Text anchor={0.5} y={1} text={`x${mult}`} style={{ fontFamily: 'Limelight, serif', fontSize: 28, fill: 0xffffff }} />
 			</Container>
 		{/if}

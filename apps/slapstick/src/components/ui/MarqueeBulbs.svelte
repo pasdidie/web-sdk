@@ -27,6 +27,7 @@
 	import { getHaloTexture } from '../../game/lightTextures';
 	import uiMeta from '../../game/uiMarquee.json';
 	import winMeta from '../../game/winMarquee.json';
+	import cardMeta from '../../game/cardMarquee.json';
 
 	type Props = {
 		item: string;
@@ -37,7 +38,8 @@
 		base?: boolean;
 		tint?: number;
 		// 'ui' = bet-bar pieces (uiMarquee.json), 'win' = board win frames (winMarquee.json)
-		set?: 'ui' | 'win';
+		// 'card' = the big cards' own painted bulbs (cardMarquee.json, tools/assets/build_card_bulbs.py)
+		set?: 'ui' | 'win' | 'card';
 		// sizing: width (default) or an explicit height for tall pieces
 		height?: number;
 		// another sprite drawn as the base art (same size and bulb layout), e.g. the lit BUY BONUS face
@@ -48,8 +50,8 @@
 	const still = prefersReducedMotion();
 
 	type Bulb = { frame: number[]; at: number[]; c: number[] };
-	const meta = props.set === 'win' ? winMeta : uiMeta;
-	const prefix = props.set === 'win' ? 'win' : 'ui5';
+	const meta = props.set === 'win' ? winMeta : props.set === 'card' ? cardMeta : uiMeta;
+	const prefix = props.set === 'win' ? 'win' : props.set === 'card' ? 'card' : 'ui5';
 	const items = meta.items as Record<string, { size: number[]; bulbs: Bulb[] }>;
 	const it = $derived(items[props.item]);
 	const W = $derived(it.size[0]);
@@ -174,7 +176,7 @@
 
 <Container {scale}>
 	<!-- always mounted (pixi-svelte puts sprites mounted later by an {#if} on top) -->
-	<BaseSprite texture={halo} anchor={0.5} width={W * 2.1} height={H * 2.1} alpha={Math.min(1, glow * 1.4)} visible={glow > 0.01 && props.set !== 'win'} blendMode="add" eventMode="none" />
+	<BaseSprite texture={halo} anchor={0.5} width={W * 2.1} height={H * 2.1} alpha={Math.min(1, glow * 1.4)} visible={glow > 0.01 && props.set !== 'win' && props.set !== 'card'} blendMode="add" eventMode="none" />
 	<Container x={-W / 2} y={-H / 2}>
 		{#if props.base !== false}
 			<Sprite key={props.baseKey ?? `${prefix}_${props.item}`} x={0} y={0} width={W} height={H} tint={props.tint ?? 0xffffff} />

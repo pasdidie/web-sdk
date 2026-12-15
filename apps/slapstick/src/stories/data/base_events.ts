@@ -38,7 +38,7 @@ export default {
 				},
 				{
 					"name": "C",
-					"prize": 10
+					"prize": 5
 				}
 			],
 			[
@@ -85,20 +85,20 @@ export default {
 	"winInfo": {
 		"index": 1,
 		"type": "winInfo",
-		"totalWin": 100,
+		"totalWin": 200,
 		"wins": [
 			{
-				"symbol": "L3",
+				"symbol": "L2",
 				"kind": 3,
-				"win": 100,
+				"win": 200,
 				"positions": [
 					{
 						"reel": 0,
-						"row": 1
+						"row": 3
 					},
 					{
 						"reel": 1,
-						"row": 1
+						"row": 2
 					},
 					{
 						"reel": 2,
@@ -106,9 +106,9 @@ export default {
 					}
 				],
 				"meta": {
-					"lineIndex": 1,
+					"lineIndex": 5,
 					"multiplier": 1,
-					"winWithoutMult": 100,
+					"winWithoutMult": 200,
 					"globalMult": 1,
 					"lineMultiplier": 1
 				}
@@ -118,22 +118,179 @@ export default {
 	"setWin": {
 		"index": 2,
 		"type": "setWin",
-		"amount": 100,
-		"winLevel": 3
+		"amount": 200,
+		"winLevel": 4
 	},
 	"pieGag": {
 		"index": 1,
 		"type": "pieGag",
 		"positions": [
 			{
+				"reel": 1,
+				"row": 2
+			}
+		]
+	},
+	"holdStart": {
+		"index": 2,
+		"type": "holdStart",
+		"coins": [
+			{
 				"reel": 0,
-				"row": 3
+				"row": 3,
+				"value": 1,
+				"kind": "coin"
+			},
+			{
+				"reel": 1,
+				"row": 2,
+				"value": 3,
+				"kind": "coin"
+			},
+			{
+				"reel": 1,
+				"row": 3,
+				"value": 2,
+				"kind": "coin"
 			},
 			{
 				"reel": 2,
-				"row": 3
+				"row": 2,
+				"value": 5,
+				"kind": "coin"
+			}
+		],
+		"respins": 3
+	},
+	"holdRespin": {
+		"index": 3,
+		"type": "holdRespin",
+		"newCoins": [
+			{
+				"reel": 2,
+				"row": 3,
+				"value": 1,
+				"kind": "coin"
+			}
+		],
+		"respinsLeft": 3
+	},
+	"projectionist": {
+		"index": 6,
+		"type": "projectionist",
+		"reel": 0,
+		"row": 1,
+		"collected": [
+			{
+				"reel": 0,
+				"row": 3,
+				"value": 1
+			},
+			{
+				"reel": 1,
+				"row": 2,
+				"value": 3
+			},
+			{
+				"reel": 1,
+				"row": 3,
+				"value": 2
+			},
+			{
+				"reel": 2,
+				"row": 1,
+				"value": 5
+			},
+			{
+				"reel": 2,
+				"row": 2,
+				"value": 5
+			},
+			{
+				"reel": 2,
+				"row": 3,
+				"value": 1
+			}
+		],
+		"value": 17
+	},
+	"doubleFeature": {
+		"index": 10,
+		"type": "doubleFeature",
+		"reel": 1,
+		"row": 1,
+		"targets": [
+			{
+				"reel": 0,
+				"row": 1,
+				"from": 17,
+				"to": 34
+			},
+			{
+				"reel": 2,
+				"row": 1,
+				"from": 5,
+				"to": 10
 			}
 		]
+	},
+	"holdEnd": {
+		"index": 14,
+		"type": "holdEnd",
+		"coins": [
+			{
+				"reel": 0,
+				"row": 1,
+				"value": 34,
+				"kind": "projectionist"
+			},
+			{
+				"reel": 0,
+				"row": 3,
+				"value": 1,
+				"kind": "coin"
+			},
+			{
+				"reel": 1,
+				"row": 1,
+				"value": 3,
+				"kind": "doubleFeature"
+			},
+			{
+				"reel": 1,
+				"row": 2,
+				"value": 3,
+				"kind": "coin"
+			},
+			{
+				"reel": 1,
+				"row": 3,
+				"value": 2,
+				"kind": "coin"
+			},
+			{
+				"reel": 2,
+				"row": 1,
+				"value": 10,
+				"kind": "coin"
+			},
+			{
+				"reel": 2,
+				"row": 2,
+				"value": 5,
+				"kind": "coin"
+			},
+			{
+				"reel": 2,
+				"row": 3,
+				"value": 1,
+				"kind": "coin"
+			}
+		],
+		"coinTotal": 5900,
+		"fullHouse": 0,
+		"doubled": false,
+		"amount": 5900
 	},
 	"freeSpinTrigger": {
 		"index": 2,
@@ -142,15 +299,15 @@ export default {
 		"positions": [
 			{
 				"reel": 0,
-				"row": 3
-			},
-			{
-				"reel": 1,
 				"row": 1
 			},
 			{
+				"reel": 1,
+				"row": 2
+			},
+			{
 				"reel": 2,
-				"row": 3
+				"row": 1
 			}
 		]
 	},
@@ -161,24 +318,24 @@ export default {
 		"total": 10
 	},
 	"updateGlobalMult": {
-		"index": 5,
+		"index": 8,
 		"type": "updateGlobalMult",
 		"globalMult": 2
 	},
 	"freeSpinEnd": {
-		"index": 43,
+		"index": 38,
 		"type": "freeSpinEnd",
-		"amount": 1300,
+		"amount": 1200,
 		"winLevel": 4
 	},
 	"freeSpinRetrigger": {
-		"index": 23,
+		"index": 19,
 		"type": "freeSpinRetrigger",
 		"totalFs": 14,
 		"positions": [
 			{
 				"reel": 0,
-				"row": 2
+				"row": 3
 			},
 			{
 				"reel": 1,
@@ -186,22 +343,22 @@ export default {
 			},
 			{
 				"reel": 2,
-				"row": 3
+				"row": 2
 			}
 		]
 	},
 	"premiereUpgrade": {
-		"index": 24,
+		"index": 20,
 		"type": "premiereUpgrade",
-		"spinsLeft": 8,
-		"globalMult": 1
+		"spinsLeft": 10,
+		"globalMult": 3
 	},
 	"stickyWilds": {
-		"index": 27,
+		"index": 37,
 		"type": "stickyWilds",
 		"newWilds": [
 			{
-				"reel": 0,
+				"reel": 2,
 				"row": 3,
 				"multiplier": 2
 			}
@@ -209,7 +366,7 @@ export default {
 		"totalSticky": 1
 	},
 	"wincap": {
-		"index": 53,
+		"index": 31,
 		"type": "wincap",
 		"amount": 500000
 	}
