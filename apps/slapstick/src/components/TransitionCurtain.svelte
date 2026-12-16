@@ -10,7 +10,8 @@
 	};
 	// true while the main curtain is travelling or shut: stage furniture that
 	// stands in front of it (the max-win plaque) steps away meanwhile
-	export const curtainState = $state({ active: false, closed: false });
+	// covered: from the moment the cloth is shut until it is 60 % open again (round 7, T3a)
+	export const curtainState = $state({ active: false, closed: false, covered: false });
 </script>
 
 <script lang="ts">
@@ -37,6 +38,7 @@
 	 * Reduced motion: no cloth travel, the title card shows for a beat.
 	 */
 	import * as PIXI from 'pixi.js';
+	import cardMarqueeMeta from '../game/cardMarquee.json';
 	import { onMount } from 'svelte';
 	import { getContextApp, getContextParent } from 'pixi-svelte';
 	import { stateBet, stateI18nDerived } from 'state-shared';
@@ -236,7 +238,26 @@
 		'10 FREE SPINS': 'title_freespins10',
 		'THE END': 'title_theend',
 	};
-	cardInner.addChild(cardSprite, leader, scratches, txtBig, titleArt, txtSub);
+	// round 7 (T2: 1.6 s of hold with nothing moving): the marquee card's own painted
+	// bulbs (cards/card_lights + game/cardMarquee.json, additive patches cut from the
+	// art) run a chase while it hangs, and every card breathes 1.5 %
+	const bulbLayer = new PIXI.Container();
+	bulbLayer.eventMode = 'none';
+	bulbLayer.visible = false;
+	let bulbSprites: PIXI.Sprite[] = [];
+	const MARQ = (cardMarqueeMeta as any).items.marquee as { size: number[]; bulbs: { frame: number[]; at: number[] }[] };
+	const buildBulbs = () => {
+		if (bulbSprites.length) return true;
+		const atlas = app.stateApp.loadedAssets?.card_lights as PIXI.Texture | undefined;
+		if (!atlas) return false;
+		bulbSprites = MARQ.bulbs.map((b) => {
+			const sp = new PIXI.Sprite({ texture: new PIXI.Texture({ source: atlas.source, frame: new PIXI.Rectangle(b.frame[0], b.frame[1], b.frame[2], b.frame[3]) }), x: b.at[0] - MARQ.size[0] / 2, y: b.at[1] - MARQ.size[1] / 2, blendMode: 'add', alpha: 0 });
+			bulbLayer.addChild(sp);
+			return sp;
+		});
+		return true;
+	};
+	cardInner.addChild(cardSprite, bulbLayer, leader, scratches, txtBig, titleArt, txtSub);
 	let leaderT = -1; // 0..1 sweep of the current number, -1 = off
 	let flash = 0; // premiere: photographers' flashbulbs (white pops)
 	let reelSpin = 0; // silver reels: the card turns like a reel on its axle
@@ -264,6 +285,20 @@
 		const bw = fullCard ? (W < H ? W * 0.56 : cw) : marquee ? cw * 1.12 : cw;
 		cardSprite.width = bw;
 		cardSprite.height = tex && (fullCard || marquee) ? (bw * tex.height) / tex.width : ch;
+		const holdS = holdT0 >= 0 ? (performance.now() - holdT0) / 1000 : -1;
+		bulbLayer.visible = !!marquee && holdS >= 0 && !still && buildBulbs();
+		if (bulbLayer.visible) {
+			bulbLayer.scale.set(bw / MARQ.size[0]);
+			const n = bulbSprites.length;
+			for (let i = 0; i < n; i++) {
+				// two soft heads running round the frame, six bulbs a second
+				const u = (((i - holdS * 6) / n) * 2) % 1;
+				const d = Math.abs(((u + 1) % 1) - 0.5) * 2;
+				bulbSprites[i].alpha = Math.min(1, 0.25 + 0.9 * Math.pow(d, 5)) * Math.min(1, holdS / 0.2);
+			}
+		}
+		const breathe = holdS >= 0 && !still ? 1 + 0.015 * Math.sin(holdS * Math.PI * 2 * 0.9) : 1;
+		cardInner.scale.y = breathe;
 		flashLayer.width = W;
 		flashLayer.height = H;
 		// portrait: a touch left of centre, Pip stands right of it
@@ -335,7 +370,7 @@
 		// silver reels: the card turns on its axle (edge-on squash) as it lands
 		// round 3 (motion judge: the title read edge-on twice): one half turn that
 		// opens from the edge with an ease-out in 0.5 s, then the card stays flat
-		cardInner.scale.x = reelSpin > 0 ? 0.35 + 0.65 * (1 - (1 - reelSpin) ** 3) : 1;
+		cardInner.scale.x = (reelSpin > 0 ? 0.35 + 0.65 * (1 - (1 - reelSpin) ** 3) : 1) * cardInner.scale.y;
 	};
 
 	const sfx = (name: string) => context.eventEmitter.broadcast({ type: 'soundOnce', name } as any);
@@ -352,7 +387,9 @@
 			last = now;
 			// rod: eased travel
 			const u = Math.min(1, (now - rodStart) / rodDur);
-			rodT = rodFrom + (target - rodFrom) * easeInOut(u); // round 6 (N6): easeInOutCubic both ways (opening was cubicOut: a snap)
+			// round 7 (T3b: the 700 ms cubic close read as 0.4 s): sineInOut, the two halves travel for the whole move
+			rodT = rodFrom + (target - rodFrom) * (0.5 - 0.5 * Math.cos(Math.PI * u));
+			if (curtainState.covered && !curtainState.closed && rodT < 0.4) curtainState.covered = false;
 			// rows follow the rod: stiff at the top, soft and late at the hem.
 			// pass E: integrated in 4 ms sub-steps (semi-implicit). One 50 ms
 			// Euler step on the stiff top rows diverged at low frame rates (slow
@@ -456,8 +493,8 @@
 			await wait(150);
 		}
 		// round 4 (streamer: 2.5 s before the first spin): the opening call is ~1.3 s
-		moveRod(1, still ? 1 : brisk ? 300 : 700);
-		await wait(still ? 0 : brisk ? 320 : 720);
+		moveRod(1, still ? 1 : brisk ? 300 : 950); // round 7 (T3b): the first third of the travel is in the wings, 950 ms shows ~650 ms of cloth
+		await wait(still ? 0 : brisk ? 320 : 970);
 		// round 4: the scene only changes once every row of the cloth is shut
 		if (!still) {
 			const t0 = performance.now();
@@ -467,6 +504,7 @@
 		// round 1 (judge A: the WILD / SCATTER ribbons showed under the hem): the
 		// board is hidden while the cloth is fully closed
 		curtainState.closed = true;
+		curtainState.covered = true;
 		// 2. the scene changes behind the closed cloth
 		await call.onClosed?.();
 		// 3. the card drops in and swings to rest
@@ -499,7 +537,8 @@
 			}
 			// round 3 (motion judge: feature titles read for less than a second): 1.8 s
 			// round 3 (player judge: ceremony): a tap anywhere skips THE END
-			const holdMs = still ? 900 : brisk ? 140 : 1800;
+			const holdMs = still ? 900 : brisk ? 140 : 1200; // round 7 (T2): 1.2 s, with the bulbs, the breathing and a gesture from Pip
+			if (!still && !brisk) setTimeout(() => context.eventEmitter.broadcast({ type: 'pipCheer' } as any), 520);
 			// round 5 (P7d): every title card (feature entry and exit) leaves on one tap
 			if (title) {
 				await new Promise<void>((res) => {
@@ -543,6 +582,7 @@
 		cardY = -2.2;
 		curtainState.active = false;
 		curtainState.closed = false;
+		curtainState.covered = false;
 		hemFrozen = -1;
 		props.onfinish();
 	};

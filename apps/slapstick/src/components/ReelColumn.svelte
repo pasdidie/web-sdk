@@ -87,12 +87,14 @@
 			cancelAnimationFrame(dipFrame);
 			const start = performance.now();
 			const tick = (ts: number) => {
-				const u = (ts - start) / 110; // round 6 (N2): ~7 frames, reads as a wind-up
-				if (u >= 1) {
+				// round 7 (T8: the dip read as 2 to 3 px): up over 90 ms (cubicOut), then it
+				// falls back with the spin over 150 ms (easeInQuad)
+				const ms = ts - start;
+				if (ms >= 240) {
 					dip = 0;
 					return;
 				}
-				dip = Math.sin(Math.max(0, u) * Math.PI);
+				dip = ms < 90 ? 1 - (1 - Math.max(0, ms) / 90) ** 3 : 1 - ((ms - 90) / 150) ** 2;
 				dipFrame = requestAnimationFrame(tick);
 			};
 			dipFrame = requestAnimationFrame(tick);
@@ -109,13 +111,13 @@
 	// passes its rest line by ~2.5 % of a symbol and settles, ~180 ms in all)
 	const turboK = $derived(stateBet.isTurbo ? 0.55 : 1);
 	const squash = $derived(landT < 0 || landT * 26 > Math.PI ? 0 : cfg.landSquash * turboK * Math.exp(-landT * 6) * Math.sin(landT * 26));
-	const settle = $derived(landT < 0 || landT > 0.12 ? 0 : -SYMBOL_SIZE * 0.025 * turboK * Math.sin((landT / 0.12) * Math.PI) * (1 - landT / 0.12));
+	const settle = $derived(landT < 0 || landT > 0.2 ? 0 : -SYMBOL_SIZE * 0.03 * turboK * Math.sin((landT / 0.2) * Math.PI) * (1 - landT / 0.2));
 	const columnX = $derived(getSymbolX(props.reelIndex));
 </script>
 
 <Container
 	x={columnX}
-	y={BOARD_SIZES.height / 2 - dip * SYMBOL_SIZE * 0.09 + settle}
+	y={BOARD_SIZES.height / 2 - dip * SYMBOL_SIZE * 0.1 + settle}
 	pivot={{ x: columnX, y: BOARD_SIZES.height / 2 }}
 	scale={{ x: 1 + squash * 0.5, y: 1 - squash }}
 	{filters}

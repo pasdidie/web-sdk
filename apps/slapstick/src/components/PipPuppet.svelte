@@ -310,7 +310,7 @@
 	// Limbs are light and snappy, the body is heavier and slower. Damping
 	// kept high enough that a pose change reads as one gesture with a single
 	// soft overshoot, not a wobble (reviewers: "transitions not smooth").
-	const limb = { stiffness: 0.1, damping: 0.6 }; // round 6 (N4): ~140 ms to a new pose, one soft overshoot
+	const limb = { stiffness: 0.07, damping: 0.74 }; // round 7 (T10): ~190 ms, no 20 px single-frame jump // // round 6 (N4): ~140 ms to a new pose, one soft overshoot
 	const body = { stiffness: 0.07, damping: 0.6 };
 	const lean = new Spring(IDLE.lean, body);
 	const armCrank = new Spring(IDLE.armCrank, limb);

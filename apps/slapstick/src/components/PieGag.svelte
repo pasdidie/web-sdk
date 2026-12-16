@@ -48,7 +48,7 @@
 	// round 5b (A2): wind-up 150 ms, the arm snaps, the pie leaves the hand 80 ms into the snap
 	const RELEASE_DELAY_MS = 230; // math v6: 1 spin in 9, the win must show well under 1 s after the reels stop // Pip's wind-up (PipPuppet 'throwPie')
 	const STAGGER_MS = 110;
-	const FLIGHT_MS = 360;
+	const FLIGHT_MS = 260; // round 7 (T7)
 	const SPLAT_MS = 700;
 
 	const easeOutElastic = (t: number) =>

@@ -436,19 +436,29 @@
 				if (fullHouse) await new Promise((r) => setTimeout(r, 100));
 				const t0 = performance.now();
 				const STEP = 110 * speed();
-				flies = ordered.map((r, i) => ({ key: r.key, x0: cellX(r.reel), y0: cellY(r.row), t0: t0 + i * STEP, text: money(r.value), chip: true }));
+				// round 7 (T9): 480 ms curved flights, and the TOTAL counts up in step with
+				// each chip that lands on it (it used to read the final sum before they left)
+				const FLY = 480;
+				const finalTotal = total;
+				const sumV = ordered.reduce((a, r) => a + (r.value || 0), 0) || 1;
+				let cum = 0;
+				total = 0.0001;
+				flies = ordered.map((r, i) => ({ key: r.key, x0: cellX(r.reel), y0: cellY(r.row), t0: t0 + i * STEP, dur: FLY, text: money(r.value), chip: true }));
 				for (let i = 0; i < ordered.length; i++) {
 					const r = ordered[i];
 					r.pulse = 1;
 					setTimeout(() => (hideVal[r.key] = true), i * STEP);
 					setTimeout(() => {
 						r.pulse = 0;
+						cum += r.value || 0;
+						total = Math.max(0.0001, (finalTotal * cum) / sumV);
 						bump();
 						sfx('sfx_winlevel_small');
 						if (i % 3 === 1) context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
-					}, 350 + i * STEP);
+					}, FLY + i * STEP);
 				}
-				await wait(350 + ordered.length * STEP + 60);
+				await wait(FLY + ordered.length * STEP + 60);
+				total = finalTotal;
 				flies = [];
 			}
 			await countTo(total, coinTotal / 100, 300);
@@ -659,10 +669,10 @@
 				{@const fa = Math.min(1, ms / 90, ((f.dur ?? 350) - ms) / 120)}
 				{#if f.chip}
 					<!-- round 6 (N1): a small canister chip carries its value (was bare white text) -->
-					<Container x={f.x0 + (tx - f.x0) * e} y={f.y0 + (ty - f.y0) * e - Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.55} scale={1 - 0.3 * u} alpha={Math.max(0, fa)}>
+					<Container x={f.x0 + (tx - f.x0) * e} y={f.y0 + (ty - f.y0) * e - Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.9} scale={0.9 + 0.25 * Math.sin(u * Math.PI)} alpha={Math.max(0, fa)}>
 						<!-- round 6 art: the painted chip (160x119), its value drawn large across the lid and the plate -->
-						<Sprite key="chip_canister" anchor={0.5} width={SYMBOL_SIZE * 0.95} height={SYMBOL_SIZE * 0.95 * (119 / 160)} />
-						<Text anchor={0.5} y={SYMBOL_SIZE * 0.08} text={f.text.replace(/\.00(?=\D*$)/, '')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (f.text.length > 7 ? 0.26 : 0.34), fill: 0xffffff, stroke: { color: 0x000000, width: 7, join: 'round' } }} />
+						<Sprite key="chip_canister" anchor={0.5} width={SYMBOL_SIZE * 1.3} height={SYMBOL_SIZE * 1.3 * (119 / 160)} />
+						<Text anchor={0.5} y={SYMBOL_SIZE * 0.1} text={f.text.replace(/\.00(?=\D*$)/, '')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (f.text.length > 7 ? 0.34 : 0.44), fill: 0xffffff, stroke: { color: 0x000000, width: 7, join: 'round' } }} />
 					</Container>
 				{:else}
 					<Text anchor={0.5} alpha={Math.max(0, fa)} x={f.x0 + (tx - f.x0) * e} y={f.y0 + (ty - f.y0) * e - Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.6} scale={1 - 0.2 * u} text={f.text} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.5, fill: 0xffffff, stroke: { color: 0x000000, width: 9, join: 'round' } }} />

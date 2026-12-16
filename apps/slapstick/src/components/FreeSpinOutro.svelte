@@ -105,11 +105,17 @@
 		const id = setTimeout(() => oncomplete(), 700);
 		return () => clearTimeout(id);
 	});
-	// round 2 (player judge: a $8.50 feature took ~30 s with a total card to tap):
-	// a total under 20x the bet closes itself 1.5 s after the card has landed
+	// round 7 (T4): ONE rule for every end card (natural and bought Silver Reels,
+	// Matinee, Premiere): it holds 1.8 s plus 0.8 s per big-win tier its total reached,
+	// then leaves by itself; the prompt only shows when that hold is 2 s or more
+	const holdMs = $derived.by(() => {
+		const x = amount / 100;
+		const tiers = x >= 100 ? 4 : x >= 50 ? 3 : x >= 30 ? 2 : x >= 15 ? 1 : 0;
+		return 1800 + 800 * tiers;
+	});
 	$effect(() => {
-		if (!landed || !show || maxWin || amount / 100 >= 20) return;
-		const id = setTimeout(() => oncomplete(), 1500);
+		if (!landed || !show || maxWin) return;
+		const id = setTimeout(() => oncomplete(), holdMs);
 		return () => clearTimeout(id);
 	});
 
@@ -221,7 +227,7 @@
 		</Container>
 
 		{#if exit.current <= 0}
-		<PressToContinue plate autoMs={4000} showText={landed} at={{ x: fit.x, y: fit.captionY }} onpress={() => oncomplete()} />
+		<PressToContinue plate autoMs={maxWin ? 9000 : holdMs + 200} showText={landed && (maxWin || holdMs >= 2000)} at={{ x: fit.x, y: fit.captionY }} onpress={() => oncomplete()} />
 		{/if}
 	{/if}
 </FadeContainer>

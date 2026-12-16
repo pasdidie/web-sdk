@@ -24,7 +24,7 @@ import { stateApp } from './stateApp';
 // (game/houseCam.svelte.ts, game/stage.ts): in after the curtain opens on the
 // feature, back in before the curtain closes on its end
 const CAM_IN_MS = 900; // round 4: one 900 ms cubicInOut pull-back
-const CAM_OUT_MS = 1100;
+const CAM_OUT_MS = 700; // round 7 (T4): was 1100, awaited before the curtain
 // phones keep the stage view: no wait for a move nobody sees
 const houseCamTo = (target: 0 | 1, ms: number, ref?: 'basegame' | 'freegame') => {
 	if (ref) houseCam.ref = ref;
@@ -308,7 +308,10 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			await wait(ms);
 		};
 
-		if (stateBet.isTurbo && !bigNext) {
+		// round 7 (T6: about 4 s for a $2 win): a win under 5x the bet is ONE step of
+		// ~0.9 s, like turbo: every winning line lit at once with its plaque, then clear
+		const oneStep = !bigNext && (stateBet.isTurbo || spinTotal < 5 * BOOK_AMOUNT_MULTIPLIER);
+		if (oneStep) {
 			// round 6 (M3): turbo tells a win under the big-win threshold in ~0.5 s:
 			// every line lit at once with its plaque, the bar takes the total
 			const all = _.uniqBy(wins.flatMap((w) => w.positions), (p) => `${p.reel}-${p.row}`);
@@ -321,8 +324,9 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 				stateGame.winBanner = spinTotal;
 			}
 			eventEmitter.broadcast({ type: 'boardShow' });
+			if (!stateBet.isTurbo && !subBet) eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_small' });
 			playCells(all);
-			await wait(480);
+			await wait(stateBet.isTurbo ? 480 : 900);
 			for (const p of all) {
 				const sym = symAt(p);
 				sym.oncomplete = () => {};
@@ -407,6 +411,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_superfreespin' });
 		await barOut;
 		const premiere = stateGame.premiere;
+		// round 7 (T3b): the projectors keep pulsing while the cloth closes on them
+		if (!stateBet.isTurbo) void animateSymbols({ positions: bookEvent.positions });
 		let camIn: Promise<void> = Promise.resolve();
 		let hudShown: Promise<unknown> = Promise.resolve();
 		let hudDone = false;
@@ -579,13 +585,16 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 		eventEmitter.broadcast({ type: 'freeSpinCounterHide' });
 		stateUi.freeSpinCounterShow = false;
-		// the camera pushes back in on the stage before the curtain falls
-		await houseCamTo(0, CAM_OUT_MS);
+		// the camera pushes back in on the stage as the curtain falls
+		// round 7 (T4: 1 to 1.6 s of empty board with Pip waving after the card): the
+		// push-in is shorter and the cloth starts closing 300 ms into it
+		const camOutFs = houseCamTo(0, CAM_OUT_MS);
+		await new Promise((r) => setTimeout(r, 300));
 		// curtain call back to the base theatre: "THE END" on the card while the
-		// stage is reset behind the closed cloth
+		// stage is reset behind the closed cloth (a total under 5x: no card, a brisk curtain)
 		await eventEmitter.broadcastAsync({
 			type: 'transition',
-			title: 'THE END',
+			title: capped(bookEvent.amount) < 5 * BOOK_AMOUNT_MULTIPLIER ? undefined : 'THE END',
 			onClosed: () => {
 				stateGame.gameType = 'basegame';
 				setHouseStage(false);
@@ -733,10 +742,11 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			}
 			eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 			stateGame.holdActive = false;
-			await houseCamTo(0, CAM_OUT_MS);
+			const camOutHold = houseCamTo(0, CAM_OUT_MS);
+			await new Promise((r) => setTimeout(r, 300));
 			await eventEmitter.broadcastAsync({
 				type: 'transition',
-				title: 'THE END',
+				title: amount < 5 * BOOK_AMOUNT_MULTIPLIER ? undefined : 'THE END',
 				onClosed: async () => {
 					setHouseStage(false);
 					await eventEmitter.broadcastAsync({ type: 'holdHide', instant: true } as any);

@@ -12,6 +12,7 @@
 </script>
 
 <script lang="ts">
+	import { Tween } from 'svelte/motion';
 	import { waitForResolve } from 'utils-shared/wait';
 	import { BoardContext } from 'components-shared';
 
@@ -99,12 +100,20 @@
 		},
 	});
 
+	// round 7 (T3a: a stray symbol row showed at floor level as the cloth parted): the
+	// board stays hidden until the curtain is 60 % open, then comes in over 200 ms
+	const boardIn = new Tween(1, { duration: 200 });
+	$effect(() => {
+		if (curtainState.covered) boardIn.set(0, { duration: 0 });
+		else boardIn.target = 1;
+	});
+
 	context.stateGameDerived.enhancedBoard.readyToSpinEffect();
 </script>
 
 {#if show}
 	<!-- round 1: hidden while the curtain is fully closed (ribbons peeked under its hem) -->
-	<Container visible={!curtainState.closed}>
+	<Container visible={!curtainState.covered} alpha={boardIn.current}>
 	<BoardContext animate={false}>
 		<BoardContainer>
 			<BoardMask />

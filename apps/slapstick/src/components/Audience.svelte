@@ -104,6 +104,7 @@
 		ts?: number;
 		ghostTs?: number;
 		idleUntil?: number;
+		lift?: number;
 		nextAct?: number;
 		riseT0: number; // when he rose into a clap / cheer / boo
 		beat: number;
@@ -368,6 +369,7 @@
 	});
 
 	// ------------------------------------------------------------ reactions
+	let fadingIn = true;
 	let time = 0;
 	let lean = 0; // 0..1, everybody cranes toward the screen
 	let leanUntil = 0;
@@ -397,7 +399,7 @@
 	};
 	const laugh = () => {
 		for (const c of chars) c.shake = 1 + Math.random() * 0.4;
-		some(3, 'clap', 1.0);
+		some(5, 'clap', 1.2);
 	};
 	const groan = () => {
 		for (const c of chars) c.sink = 0;
@@ -542,7 +544,9 @@
 			// eased in and out with the scene (the curtain, the wide shot), never a pop
 			const wantA = props.visible && place.ok ? 1 : 0;
 			// round 4: out in ~260 ms, back in ~320 ms, with the curtain
-			root.alpha = wantA ? Math.min(1, root.alpha + dt / 0.32) : Math.max(0, root.alpha - dt / 0.26);
+			// round 7 (T3c: a translucent crowd floated over the stage as it left): out in 110 ms, in place
+			fadingIn = wantA;
+			root.alpha = wantA ? Math.min(1, root.alpha + dt / 0.3) : Math.max(0, root.alpha - dt / 0.11);
 			root.visible = root.alpha > 0.01;
 			if (root.visible) {
 				time += dt;
@@ -600,16 +604,16 @@
 				const c = chars[i];
 				if (c.nextAct === undefined) c.nextAct = time + Math.random() * 5;
 				if (time < c.nextAct || c.shown !== 'calm') continue;
-				c.nextAct = time + 4 + Math.random() * 2;
+				c.nextAct = time + 2.6 + Math.random() * 2.2;
 				const r = Math.random();
-				if (r < 0.34) {
+				if (r < 0.45) {
 					// round 6 art: his own idle painting (head turned, hat tipped, glasses lowered)
 					c.idleUntil = time + 1.1 + Math.random() * 0.9;
-				} else if (r < 0.5) {
+				} else if (r < 0.6) {
 					c.actRot = (Math.random() < 0.5 ? -1 : 1) * 0.13;
 					c.actDx = 0;
 					c.actUntil = time + 0.9 + Math.random() * 0.8;
-				} else if (r < 0.7) {
+				} else if (r < 0.78) {
 					// hat tip: a nod forward and back
 					c.actRot = (c.x < p.boardX ? 1 : -1) * 0.08;
 					c.actDx = 0;
@@ -643,10 +647,15 @@
 				continue;
 			}
 			const h = H_REF * c.s;
-			let rotT = time < c.actUntil ? c.actRot : 0;
-			let dx = time < c.actUntil ? c.actDx * h : 0;
+			// round 7 (T1: the idle row read as a still photograph): whoever has a bit of
+			// business sits up a quarter of a head for it (eased ~400 ms), so the event is
+			// seen over the hat line; everybody sways a pixel or two
+			const acting = time < c.actUntil || time < (c.idleUntil ?? 0);
+			c.lift = (c.lift ?? 0) + ((acting && c.shown === 'calm' ? 1 : 0) - (c.lift ?? 0)) * Math.min(1, dt * 6);
+			let rotT = time < c.actUntil ? c.actRot * 1.4 : 0;
+			let dx = (time < c.actUntil ? c.actDx * h : 0) + Math.sin(time * 0.9 + c.phase * 2.1) * 0.014 * h;
 			let dyT = Math.sin(time * c.speed * 2 + c.phase) * 0.035 * h; // round 6 (N3): breathing 0.035 h
-			let dyNow = 0; // timed moves (lean, slump), added after the smoothing
+			let dyNow = -0.13 * h * (c.lift ?? 0) - 0.1 * h * Math.min(1, c.shake); // timed moves (lean, slump), added after the smoothing
 			let rotNow = 0;
 			let sx = 1;
 			let sy = 1;
@@ -694,9 +703,10 @@
 			}
 			if (c.shake > 0.01) {
 				// laughter / a boo: the shoulders shake
-				rotT += Math.sin(time * 30 + c.phase) * 0.09 * Math.min(1, c.shake);
-				dyT -= Math.abs(Math.sin(time * 15 + c.phase)) * 0.085 * h * Math.min(1, c.shake);
-				c.shake = Math.max(0, c.shake - dt * 0.95);
+				// round 7 (T1: the laugh was a light bob): they sit up and rock with it
+				rotT += Math.sin(time * 22 + c.phase) * 0.14 * Math.min(1, c.shake);
+				dyT -= Math.abs(Math.sin(time * 11 + c.phase)) * 0.16 * h * Math.min(1, c.shake);
+				c.shake = Math.max(0, c.shake - dt * 0.8);
 			}
 			if (c.sink >= 0) {
 				// the groan: 350 ms down (cubicOut), held 0.9 s, 600 ms back (sineInOut)
@@ -731,16 +741,15 @@
 						c.ghost.texture = c.sprite.texture;
 						c.ghost.anchor.copyFrom(c.sprite.anchor);
 						c.ghost.tint = c.sprite.tint;
-						c.ghost.visible = true;
-						c.fadeT0 = time;
-						c.fadeDur = 0.1;
-						c.ghostTs = c.ts ?? 1;
+						// round 7 (T10: he faded in as a ghost over the heads): solid from the
+						// first frame, he comes up from behind the row
+						c.ghost.visible = false;
 						c.ts = 1;
 						c.sprite.texture = t;
 						c.sprite.anchor.set(K.ax / t.width, K.ay / t.height);
 					}
-					const ur = Math.min(1, (since - LEAN) / 0.22);
-					dyNow += (1 - easeOutBack(ur)) * 0.34 * h;
+					const ur = Math.min(1, (since - LEAN) / 0.25);
+					dyNow += (1 - easeOutBack(ur)) * 0.8 * h;
 					// he rocks back with the tomato, then snaps forward with the throw
 					rotT = out ? 0.1 * (1 - easeOut(Math.min(1, (since - WIND) / 0.2))) - 0.04 : -0.07 * easeOut(Math.min(1, (since - LEAN) / (WIND - LEAN)));
 				}
@@ -794,7 +803,7 @@
 				const u = Math.min(1, (time - c.riseT0) / 0.22);
 				dyNow -= (c.shown === 'clap' ? 0.1 : 0.15) * h * easeOutBack(u);
 			}
-			c.sprite.position.set(c.x + dx, c.y + c.dy + dyNow + (1 - root.alpha) ** 2 * 28);
+			c.sprite.position.set(c.x + dx, c.y + c.dy + dyNow + (fadingIn ? (1 - root.alpha) ** 2 * 28 : 0));
 			c.sprite.rotation = c.rot + rotNow;
 			c.sprite.scale.set(c.s * sx * (c.ts ?? 1), c.s * sy * (c.ts ?? 1));
 			if (c.ghost.visible) {
