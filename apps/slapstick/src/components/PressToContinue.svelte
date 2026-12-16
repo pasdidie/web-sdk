@@ -30,21 +30,19 @@
 	const props: Props = $props();
 	const context = getContext();
 
-	// judge round 9 (390x844: the caption ran edge to edge across the grid):
-	// on tall screens it is folded on two lines and hangs on the free stage
-	// floor beside Pip (stateBigWin.pipFeet), off the reels
-	const portraitAt = $derived.by(() => {
-		if (props.centre || context.stateLayoutDerived.layoutType() !== 'portrait') return null;
-		const f = stateBigWin.pipFeet;
-		if (!(f.height > 0) || !Number.isFinite(f.y)) return null;
-		const main = context.stateLayoutDerived.mainLayout();
-		const left = main.width / 2 - context.stateLayoutDerived.canvasSizes().width / 2 / main.scale;
-		const right = f.x - f.height * 0.3;
-		if (right - left < 300) return null;
-		// judge round 11 (his arm and cane crossed it): Pip keeps that arm low on
-		// tall screens (PipPuppet fitPose), the caption stays left of his body
-		return { x: left + 24, y: f.y - f.height * 0.62 };
+	// round 5 (P7b: a card ignored a tap on a slow phone): a "press anywhere"
+	// card never traps the player, it lets itself out after 9 s
+	const AUTO_DISMISS_MS = 9000;
+	$effect(() => {
+		if (!props.plate || !(props.showText ?? true) || props.text) return;
+		const id = setTimeout(() => props.onpress(), AUTO_DISMISS_MS);
+		return () => clearTimeout(id);
 	});
+
+	const tall = $derived(context.stateLayoutDerived.layoutType() === 'portrait');
+	// the visible width on a phone, less Pip's column on the right
+	const tallRoom = $derived((context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale) * 0.64);
+	const tallX = $derived(context.stateLayoutDerived.mainLayout().width / 2 - (context.stateLayoutDerived.canvasSizes().width / context.stateLayoutDerived.mainLayout().scale) * 0.15);
 
 	// ~17.5 units per letter at size 40 (PRESS ANYWHERE TO CONTINUE = 26 letters)
 	const fitSize = $derived(Math.round(40 * Math.max(0.55, Math.min(1, (props.maxWidth ?? 1e9) / 700))));
@@ -62,34 +60,27 @@
 	});
 </script>
 
-{#if (props.showText ?? true) && props.at && portraitAt}
-<MainContainer>
-	<Text
-		anchor={{ x: 0, y: 0 }}
-		x={portraitAt.x}
-		y={portraitAt.y}
-		alpha={pulse}
-		text={`${stateI18nDerived.translate('PRESS ANYWHERE')}\n${stateI18nDerived.translate('TO CONTINUE')}`}
-		style={silverText(40, { align: 'center', lineHeight: 50, stroke: { color: 0x000000, width: 7, join: 'round' }, dropShadow: { color: 0x000000, alpha: 0.95, blur: 10, distance: 0, angle: 0 } })}
-	/>
-</MainContainer>
-{:else if (props.showText ?? true) && props.at}
+{#if (props.showText ?? true) && props.at}
 <!-- pass I (judge round 5: the caption sat on the card's moulding): under the card -->
 <MainContainer>
 	{@const label = stateI18nDerived.translate(props.text ?? 'PRESS ANYWHERE TO CONTINUE')}
 	<!-- round 4: on a plate the words always fit inside it, with a margin -->
-	{@const size = props.plate ? Math.min(fitSize, 30, (props.maxWidth ?? 1e9) / (label.length * 0.62 + 3.2)) : fitSize}
-	{@const pw = Math.min(props.maxWidth ?? 1e9, label.length * size * 0.62 + size * 3)}
-	<Container x={props.at.x} y={props.at.y + (props.plate ? 6 : 0)}>
-		{#if props.plate}
+	<!-- round 5 (P1b): on a phone too it is one line on its plate, right under the
+	     card and left of Pip's hat (it used to hang in two lines over the crowd) -->
+	{@const onPlate = props.plate || tall}
+	{@const maxW = tall && !props.centre ? Math.min(props.maxWidth ?? 1e9, tallRoom) : (props.maxWidth ?? 1e9)}
+	{@const size = onPlate ? Math.min(fitSize, 30, maxW / (label.length * 0.62 + 3.2)) : fitSize}
+	{@const pw = Math.min(maxW, label.length * size * 0.62 + size * 3)}
+	<Container x={tall && !props.centre ? tallX : props.at.x} y={props.at.y + (onPlate ? 6 : 0) - (tall && !props.centre ? 70 : 0)}>
+		{#if onPlate}
 			<Sprite key="plaque_long" anchor={{ x: 0.5, y: 0 }} width={pw} height={size * 2.1} />
 		{/if}
 		<Text
-			anchor={{ x: 0.5, y: props.plate ? 0.5 : 0 }}
-			y={props.plate ? size * 1.05 : 0}
-			alpha={props.plate ? 0.75 + pulse * 0.25 : pulse}
+			anchor={{ x: 0.5, y: onPlate ? 0.5 : 0 }}
+			y={onPlate ? size * 1.05 : 0}
+			alpha={onPlate ? 0.75 + pulse * 0.25 : pulse}
 			text={label}
-			style={silverText(size, props.plate ? {} : { stroke: { color: 0x000000, width: 7, join: 'round' }, dropShadow: { color: 0x000000, alpha: 0.95, blur: 10, distance: 0, angle: 0 } })}
+			style={silverText(size, onPlate ? {} : { stroke: { color: 0x000000, width: 7, join: 'round' }, dropShadow: { color: 0x000000, alpha: 0.95, blur: 10, distance: 0, angle: 0 } })}
 		/>
 	</Container>
 </MainContainer>

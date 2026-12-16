@@ -44,7 +44,7 @@
 	let pies = $state<Pie[]>([]);
 	let nextId = 0;
 
-	const RELEASE_DELAY_MS = 220; // math v6: 1 spin in 9, the win must show well under 1 s after the reels stop // Pip's wind-up (PipPuppet 'throwPie')
+	const RELEASE_DELAY_MS = 150; // math v6: 1 spin in 9, the win must show well under 1 s after the reels stop // Pip's wind-up (PipPuppet 'throwPie')
 	const STAGGER_MS = 110;
 	const FLIGHT_MS = 360;
 	const SPLAT_MS = 700;
@@ -74,7 +74,8 @@
 			const turbo = stateBet.isTurbo ? 0.4 : 1;
 			const from = { x: props.pipX + props.pipHeight * 0.12, y: props.pipY - props.pipHeight * 0.78 };
 			const to = cellPoint(p);
-			const apex = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 260 };
+			// round 5 (P3, judge: "flies with little arc"): a high lob, apex well above both ends
+			const apex = { x: from.x + (to.x - from.x) * 0.42, y: Math.min(from.y, to.y) - 420 };
 			const pie: Pie = $state({
 				id: nextId++,
 				...from,
@@ -101,7 +102,7 @@
 					pie.x = u * u * from.x + 2 * u * t * apex.x + t * t * to.x;
 					pie.y = u * u * from.y + 2 * u * t * apex.y + t * t * to.y;
 					pie.rotation = t * Math.PI * 2.2;
-					pie.scale = (0.45 + t * 0.75) * to.scale;
+					pie.scale = (0.4 + t * t * 0.85) * to.scale;
 					requestAnimationFrame(tick);
 					return;
 				}

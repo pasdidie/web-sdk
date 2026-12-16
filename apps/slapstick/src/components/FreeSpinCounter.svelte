@@ -127,18 +127,19 @@
 <MainContainer>
 	<Container {x} y={y - drop * TH * 3} rotation={swing} scale={sideScale} visible={shown} {alpha}>
 		<Container scale={{ x: 1, y: flipScale }}>
-			<Sprite key="plaque_long" anchor={0.5} width={TW} height={TH} />
+			<!-- round 5 (P5): black enamel plate, large display figures -->
+			<Sprite key="enamel_plate_dark" anchor={0.5} width={TW * 0.86} height={TH * 1.24} />
 			<Text
 				anchor={0.5}
-				y={-TH * 0.17}
+				y={-TH * 0.24}
 				text={t_('FREE SPINS')}
-				style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.22, fill: 0xd8d2c4, letterSpacing: 3 }}
+				style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.27, fill: 0xd6d6d6, letterSpacing: 3 }}
 			/>
-			<Container y={TH * 0.13} scale={pop}>
+			<Container y={TH * 0.17} scale={pop}>
 				<Text
 					anchor={0.5}
 					text={`${shownCount} / ${stateUi.freeSpinCounterTotal}`}
-					style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.36, fill: 0xffffff, letterSpacing: 2 }}
+					style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.48, fill: 0xffffff, letterSpacing: 2 }}
 				/>
 			</Container>
 		</Container>

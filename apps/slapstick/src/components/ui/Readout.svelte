@@ -85,7 +85,7 @@
 	const valueStyle = $derived({
 		fontFamily: 'Limelight, serif',
 		fontSize: props.valueSize,
-		fill: anteLit ? 0xffe7a3 : 0xffffff,
+		fill: 0xffffff,
 		stroke: { color: 0x0b0a08, width: Math.max(2, props.valueSize * 0.08) },
 	});
 </script>

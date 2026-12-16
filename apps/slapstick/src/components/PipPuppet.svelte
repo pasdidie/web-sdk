@@ -296,7 +296,7 @@
 	};
 	// math v6: the pie is 1 spin in 9, so the wind-up is short (PieGag releases
 	// at the same time) and three throws take turns: overarm, sidearm, a lob
-	const THROW_RELEASE_MS = 220;
+	const THROW_RELEASE_MS = 150;
 	let throwIx = -1;
 	const THROWS: { wind: Partial<Pose>; follow: Partial<Pose> }[] = [
 		{ wind: {}, follow: {} },

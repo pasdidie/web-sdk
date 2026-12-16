@@ -97,6 +97,14 @@
 	let feature = $state<'freeSpins' | 'silverReels'>('freeSpins');
 	// judge round 11 ("PRESS ANYWHERE" showed before the card): the caption waits for it to settle
 	let landed = $state(false);
+	let earlyTap = false;
+	// round 5 (P7b): a tap that came while the card was still arriving counts:
+	// the total is shown for a beat, then the card leaves
+	$effect(() => {
+		if (!landed || !show || !earlyTap) return;
+		const id = setTimeout(() => oncomplete(), 700);
+		return () => clearTimeout(id);
+	});
 	// round 2 (player judge: a $8.50 feature took ~30 s with a total card to tap):
 	// a total under 20x the bet closes itself 1.5 s after the card has landed
 	$effect(() => {
@@ -109,6 +117,10 @@
 		freeSpinOutroShow: () => {
 			exit.set(0, { duration: 0 });
 			landed = false;
+			earlyTap = false;
+			oncomplete = () => {
+				earlyTap = true;
+			};
 			stateBigWin.outroUp = true;
 			show = true;
 		},
@@ -148,7 +160,10 @@
 			// Pip): a round below its price ends politely, no shower
 			showering = !belowCost;
 			const stopShower = setTimeout(() => (showering = false), 1600);
-			await waitForResolve((resolve) => (oncomplete = resolve));
+			await waitForResolve((resolve) => {
+				oncomplete = resolve;
+			});
+			earlyTap = false;
 			clearTimeout(stopShower);
 			showering = false;
 		},

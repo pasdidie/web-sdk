@@ -9,7 +9,9 @@ export const REEL_PADDING = 0.53;
 // Horizontal distance between reel centres. Wider than a cell: the projection
 // screen opening is ~1.6:1, so square 3x3 cells left two empty bands on its
 // sides; spreading the reels fills it and gives each reel its own column.
-export const REEL_PITCH = SYMBOL_SIZE * 1.5;
+// round 5 (P4, judges: symbols small in wide cells, dead black bands): cells
+// closer to the symbols' own shape (was 1.5), the board fills its frame
+export const REEL_PITCH = SYMBOL_SIZE * 1.4;
 
 // initial board (3 reels x 3 rows, padded top and bottom)
 export const INITIAL_BOARD: RawSymbol[][] = [
@@ -111,15 +113,19 @@ const explosion = {
 // Exported trimmed + re-padded to a square with a 4% margin (export_to_web.py
 // SQUARE_FIT), so every symbol fills its cell the same way, like the big studios'.
 const SYMBOL_ART_RATIOS = { width: 1.04, height: 1.04 };
-const h1Static = { type: 'sprite', assetKey: 'sym_H1', sizeRatios: SYMBOL_ART_RATIOS };
-const h2Static = { type: 'sprite', assetKey: 'sym_H2', sizeRatios: SYMBOL_ART_RATIOS };
-const h3Static = { type: 'sprite', assetKey: 'sym_H3', sizeRatios: SYMBOL_ART_RATIOS };
+// round 5 (P4): each painting is drawn so its figure (measured alpha box of the
+// 512 px square) takes ~95 % of the cell's height or ~90 % of its width
+const fill = (r: number) => ({ width: r, height: r });
+const h1Static = { type: 'sprite', assetKey: 'sym_H1', sizeRatios: fill(1.155) };
+const h2Static = { type: 'sprite', assetKey: 'sym_H2', sizeRatios: fill(1.32) };
+const h3Static = { type: 'sprite', assetKey: 'sym_H3', sizeRatios: fill(1.245) };
 
-const l1Static = { type: 'sprite', assetKey: 'sym_L1', sizeRatios: SYMBOL_ART_RATIOS };
-const l2Static = { type: 'sprite', assetKey: 'sym_L2', sizeRatios: SYMBOL_ART_RATIOS };
-const l3Static = { type: 'sprite', assetKey: 'sym_L3', sizeRatios: SYMBOL_ART_RATIOS };
+const l1Static = { type: 'sprite', assetKey: 'sym_L1', sizeRatios: fill(1.055) };
+const l2Static = { type: 'sprite', assetKey: 'sym_L2', sizeRatios: fill(1.055) };
+const l3Static = { type: 'sprite', assetKey: 'sym_L3', sizeRatios: fill(1.3) };
 // math v4: the film canister (its value plate is drawn on top in Symbol.svelte)
-const cStatic = { type: 'sprite', assetKey: 'sym_C', sizeRatios: SYMBOL_ART_RATIOS };
+export const C_ART_RATIO = 1.28;
+const cStatic = { type: 'sprite', assetKey: 'sym_C', sizeRatios: fill(C_ART_RATIO) };
 
 // The upstream example's ratios (width 1.35, height ~2.6 for S) were tuned
 // for its own Spine rigs' canvas/pivot and made our square Gemini art render
@@ -127,8 +133,8 @@ const cStatic = { type: 'sprite', assetKey: 'sym_C', sizeRatios: SYMBOL_ART_RATI
 // single square canvas per symbol, like H/L, just slightly larger to still
 // read as "special".
 // Specials break the cell a little (provider convention) to read as special.
-const wSizeRatios = { width: 1.16, height: 1.16 };
-const sSizeRatios = { width: 1.16, height: 1.16 };
+const wSizeRatios = { width: 1.27, height: 1.27 };
+const sSizeRatios = { width: 1.27, height: 1.27 };
 
 export const SYMBOL_INFO_MAP = {
 	H1: {
@@ -140,7 +146,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: h1Static,
 		static: h1Static,
-		spin: { type: 'sprite', assetKey: 'sym_H1_blur', sizeRatios: SYMBOL_ART_RATIOS },
+		spin: { type: 'sprite', assetKey: 'sym_H1_blur', sizeRatios: h1Static.sizeRatios },
 		land: h1Static,
 	},
 	H2: {
@@ -152,7 +158,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: h2Static,
 		static: h2Static,
-		spin: { type: 'sprite', assetKey: 'sym_H2_blur', sizeRatios: SYMBOL_ART_RATIOS },
+		spin: { type: 'sprite', assetKey: 'sym_H2_blur', sizeRatios: h2Static.sizeRatios },
 		land: h2Static,
 	},
 	H3: {
@@ -164,7 +170,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: h3Static,
 		static: h3Static,
-		spin: { type: 'sprite', assetKey: 'sym_H3_blur', sizeRatios: SYMBOL_ART_RATIOS },
+		spin: { type: 'sprite', assetKey: 'sym_H3_blur', sizeRatios: h3Static.sizeRatios },
 		land: h3Static,
 	},
 	L1: {
@@ -176,7 +182,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: l1Static,
 		static: l1Static,
-		spin: { type: 'sprite', assetKey: 'sym_L1_blur', sizeRatios: SYMBOL_ART_RATIOS },
+		spin: { type: 'sprite', assetKey: 'sym_L1_blur', sizeRatios: l1Static.sizeRatios },
 		land: l1Static,
 	},
 	L2: {
@@ -188,7 +194,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: l2Static,
 		static: l2Static,
-		spin: { type: 'sprite', assetKey: 'sym_L2_blur', sizeRatios: SYMBOL_ART_RATIOS },
+		spin: { type: 'sprite', assetKey: 'sym_L2_blur', sizeRatios: l2Static.sizeRatios },
 		land: l2Static,
 	},
 	L3: {
@@ -200,7 +206,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: l3Static,
 		static: l3Static,
-		spin: { type: 'sprite', assetKey: 'sym_L3_blur', sizeRatios: SYMBOL_ART_RATIOS },
+		spin: { type: 'sprite', assetKey: 'sym_L3_blur', sizeRatios: l3Static.sizeRatios },
 		land: l3Static,
 	},
 	C: {

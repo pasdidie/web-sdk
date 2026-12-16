@@ -167,13 +167,14 @@
 	     the big-win card counts the whole win; only the Wild multiplier chip stays -->
 	<Container x={plaqueX} y={plaqueY} scale={plaquePop} visible={plaquePop > 0.01 && (!data.quiet || !!mult)}>
 		{#if !data.quiet}
-			<MarqueeBulbs item="ticket" width={PLAQUE_W} mode="gala" seed={0.7} />
+			<!-- round 5 (P5): the amount on the black enamel plate, in a large display size -->
+			<Sprite key="enamel_plate_dark" anchor={0.5} width={PLAQUE_W} height={PLAQUE_W * 0.42} />
 			<ResponsiveText
 				anchor={0.5}
 				y={1}
 				maxWidth={PLAQUE_W * 0.74}
 				text={bookEventAmountToCurrencyString(Math.round(count.current))}
-				style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.28, fill: 0xffffff, letterSpacing: 2 }}
+				style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.4, fill: 0xffffff, letterSpacing: 2 }}
 			/>
 		{/if}
 		{#if mult}
@@ -188,8 +189,8 @@
 
 {#if banner > 0}
 	<Container x={center.x + bannerX} y={center.y} alpha={Math.min(1, bannerAge / 160)}>
-		<MarqueeBulbs item="ticket" width={BANNER_W} mode="gala" seed={0.2} />
-		<Text anchor={0.5} y={-BANNER_W * 0.075} text={t('LINE WINS')} style={silverText(SYMBOL_SIZE * 0.12)} />
-		<Text anchor={0.5} y={BANNER_W * 0.035} text={bookEventAmountToCurrencyString(Math.round(bannerCount.current))} style={silverText(SYMBOL_SIZE * 0.26)} />
+		<Sprite key="enamel_plate_dark" anchor={0.5} width={BANNER_W} height={BANNER_W * 0.46} />
+		<Text anchor={0.5} y={-BANNER_W * 0.105} text={t('LINE WINS')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.2, fill: 0xd6d6d6, letterSpacing: 4 }} />
+		<Text anchor={0.5} y={BANNER_W * 0.06} text={bookEventAmountToCurrencyString(Math.round(bannerCount.current))} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.46, fill: 0xffffff, letterSpacing: 2 }} />
 	</Container>
 {/if}

@@ -150,7 +150,10 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			houseCam.t = 0;
 			setHouseStage(false, 0);
 		}
-		eventEmitter.broadcast({ type: 'pipMood', mood: 'crank' });
+		// round 5 (P3): on a pie spin he is already eyeing the screen while the reels
+		// land (the anticipation of the throw), so the pie leaves his hand at the stop
+		const pieNext = bookEvents.some((e) => e.type === 'pieGag');
+		eventEmitter.broadcast({ type: 'pipMood', mood: pieNext ? 'anticipation' : 'crank' });
 		// 2026-12-12 (user: base rhythm too fast): at normal speed the reels roll
 		// at least MIN_SPIN_MS from the press before they may start landing
 		const startedAt = stateGame.spinStartedAt;
@@ -173,6 +176,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			revealEvent,
 			paddingBoard: config.paddingReels[bookEvent.gameType],
 		});
+		performance.mark('sl:stop');
 		// 3 canisters landed but no Silver Reels: a near-miss beat (they glow,
 		// Pip leans in) so the player learns what the 4th would have done
 		const canisters = bookEvent.board.flatMap((col, reel) =>
@@ -213,11 +217,14 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 	winInfo: async (bookEvent: BookEventOfType<'winInfo'>, { bookEvents }: BookEventContext) => {
 		syncCap(bookEvents);
 		// 2026-12-12: a short beat after the last reel lands before the win shows (normal speed)
-		if (!stateBet.isTurbo) await new Promise((r) => setTimeout(r, WIN_BEAT_MS));
+		// round 5 (P3): after a pie the splat IS the beat: the win shows at once
+		performance.mark('sl:win');
+		const afterPie = bookEvents.some((e) => e.type === 'pieGag' && (e as any).index === (bookEvent as any).index - 1);
+		if (!stateBet.isTurbo && !afterPie) await new Promise((r) => setTimeout(r, WIN_BEAT_MS));
 		// round 2 (player judge: a full celebration for a spin that pays less than
 		// the bet): a sub-1x spin is a quiet one: no sting, no Pip celebration,
 		// one short look at the lines (~0.8 s), no line-by-line cycling
-		const subBet = bookEvent.totalWin < BOOK_AMOUNT_MULTIPLIER;
+		const subBet = bookEvent.totalWin <= BOOK_AMOUNT_MULTIPLIER; // round 5 (P5): a win of the bet or less skips the per-line cycle
 		if (!subBet) eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_small' });
 		eventEmitter.broadcast({ type: 'pipMood', mood: subBet ? 'idle' : 'winSmall' });
 		stateGame.winSpotlight = true;
@@ -782,6 +789,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		await eventEmitter.broadcastAsync({ type: 'encoreAdd', wilds: stateBet.isTurbo ? [] : shown, value });
 	},
 	pieGag: async (bookEvent: BookEventOfType<'pieGag'>) => {
+		performance.mark('sl:pie');
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'throwPie' });
 		await eventEmitter.broadcastAsync({ type: 'pieGagPlay', positions: bookEvent.positions });
 	},

@@ -487,7 +487,8 @@
 			// round 3 (motion judge: feature titles read for less than a second): 1.8 s
 			// round 3 (player judge: ceremony): a tap anywhere skips THE END
 			const holdMs = still ? 900 : brisk ? 140 : 1800;
-			if (title === 'THE END') {
+			// round 5 (P7d): every title card (feature entry and exit) leaves on one tap
+			if (title) {
 				await new Promise<void>((res) => {
 					let done = false;
 					const finish = () => {
@@ -496,7 +497,11 @@
 						window.removeEventListener('pointerdown', finish);
 						res();
 					};
-					setTimeout(() => window.addEventListener('pointerdown', finish), 150);
+					const onKey = (e: KeyboardEvent) => e.code === 'Space' && finish();
+					setTimeout(() => {
+						window.addEventListener('pointerdown', finish);
+						window.addEventListener('keydown', onKey, { once: true });
+					}, 150);
 					setTimeout(finish, holdMs);
 				});
 			} else await wait(holdMs);

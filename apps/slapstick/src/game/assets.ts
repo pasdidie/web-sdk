@@ -137,6 +137,7 @@ export default {
 	reel_strip: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/reel_strip.webp', import.meta.url).href },
 	// round 4 art: enamel plates (canister values) and badge (sticky-wild multipliers), assets/processed/r4
 	enamel_plate_dark: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/enamel_plate_dark.webp', import.meta.url).href },
+	enamel_plate: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/enamel_plate.webp', import.meta.url).href },
 	enamel_badge: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/enamel_badge.webp', import.meta.url).href },
 	intertitle_frame: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/intertitle_frame.webp', import.meta.url).href },
 	// round 2 art: tiered card family, lettered tier words, plaque family, DC switch, blank hanging sign

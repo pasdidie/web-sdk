@@ -72,7 +72,7 @@
 		return () => cancelAnimationFrame(frame);
 	});
 	const breathe = $derived(lit && !still ? 1 + 0.025 * Math.sin(t * 2.6) : 1);
-	const ink = { fontFamily: 'Limelight, serif', fill: 0x17130e, stroke: { color: 0xfff8e6, width: 1 } };
+	const ink = { fontFamily: 'Limelight, serif', fill: 0x141414, stroke: { color: 0xf4f4f4, width: 1 } };
 
 	const onpress = () => {
 		eventEmitter.broadcast({ type: 'soundPressGeneral' });
@@ -118,7 +118,7 @@
 					y={17}
 					alpha={disabled ? 0.55 : 0.9}
 					text={stateI18nDerived.translate('DOUBLE CHANCE ON')}
-					style={lit ? { ...ink, fontSize: 19, fill: 0x3a3226, letterSpacing: 1 } : { align: 'center', ...metalTextStyle(18, { fontWeight: '600' }), fill: 0xe8e2d2, letterSpacing: 1 }}
+					style={lit ? { ...ink, fontSize: 19, fill: 0x333333, letterSpacing: 1 } : { align: 'center', ...metalTextStyle(18, { fontWeight: '600' }), fill: 0xe8e2d2, letterSpacing: 1 }}
 					maxWidth={W * 0.84}
 				/>
 			{:else}

@@ -240,7 +240,9 @@
 			await new Promise<void>((resolve) => {
 				const t0 = performance.now();
 				const tick = (ts: number) => {
-					const u = Math.min(1, (ts - t0) / totalMs);
+					// round 5 (P7b): a frame's timestamp can be older than t0 (slow phones):
+					// a negative u indexed TIERS[-1], the count died and the card stayed up
+					const u = Math.max(0, Math.min(1, (ts - t0) / totalMs));
 					let vx: number;
 					if (grandFinale && x > fx * 1.25) {
 						// round 3 (motion judge: the last $1,000 was a blur of digits): log climb
@@ -507,7 +509,8 @@
 		const H = (W * 1920) / 1080;
 		const x = mainL.width / 2;
 		const y = mainL.height / 2 + (0.535 - 0.5) * H;
-		return { on: portrait && finMax, x, y, W, H, width: (0.4 * W * 0.74) / (0.62 * 1.35), captionY: y + 0.155 * H, textDy: -0.085 * H };
+		return { on: portrait && finMax, x, y, W, H, // round 5 (P1c): larger lettering in the upper half, Pip dances under it (Game.svelte pipPlacement)
+		width: (0.4 * W * 0.8) / (0.62 * 1.35), captionY: y + 0.155 * H, textDy: -0.16 * H };
 	});
 	// the finale plate's width: covers the visible canvas around the card panel
 	const gfW = $derived.by(() => {
@@ -617,7 +620,7 @@
 		{#if exit.current <= 0 && exit.target <= 0}
 			<!-- judge round 9: the caption waits for the card to land (the bar is still
 			     stepping aside during the first 0.4 s, it faded in over it) -->
-			<PressToContinue plate centre={pfin.on} text={bigDone ? undefined : 'TAP TO SKIP'} maxWidth={pfin.on ? pfin.W * 0.46 : finCaptionW} showText={landed && cardSettled && (!finale || bigDone)} at={pfin.on ? { x: pfin.x, y: pfin.captionY } : { x: captionX + finShift, y: finMax && !portrait ? cardAt.y + cardAt.width * 0.4 : cardAt.captionY }} onpress={() => (bigDone ? close() : skip())} />
+			<PressToContinue plate centre={pfin.on} text={bigDone ? undefined : 'TAP TO SKIP'} maxWidth={pfin.on ? pfin.W * 0.4 : finCaptionW} showText={landed && cardSettled && (!finale || bigDone)} at={pfin.on ? { x: pfin.x, y: pfin.captionY } : { x: captionX + finShift, y: finMax && !portrait ? cardAt.y + cardAt.width * 0.4 : cardAt.captionY }} onpress={() => (bigDone ? close() : skip())} />
 		{/if}
 		{#if flash.current > 0.01}
 			<!-- round 1 (judge B: the finale opened on a white flash over a ghost of the

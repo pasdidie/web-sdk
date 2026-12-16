@@ -157,14 +157,24 @@
 			const toMainY = (cy: number) => main.height / 2 + (cy - canvas.height / 2) / main.scale;
 			const visibleLeft = main.width / 2 - canvas.width / 2 / main.scale;
 			const visibleW = canvas.width / main.scale;
+			if (stateBigWin.finaleUp) {
+				// round 5 (P1c): THE GRAND FINALE panel (Win.svelte pfin: 1080x1920
+				// painting covering the canvas): he dances inside it, under the amount
+				const H = ((1.02 * Math.max(visibleW, ((canvas.height / main.scale) * 1080) / 1920)) * 1920) / 1080;
+				return { x: main.width / 2, y: main.height / 2 + 0.175 * H, height: 0.235 * H, showCamera: false };
+			}
 			const frameBottom = board.y + FRAME_GEOM.visibleH * 0.5 * board.scale;
 			const deskTop = toMainY(canvas.height - canvas.width * 0.44);
 			// feet on the floor just above the desk (the painted auditorium floor
 			// runs under it), head under the frame
-			const y = deskTop - 6 / main.scale;
+			// round 5 (P1a): boots clear of the bar's rim
+			const y = deskTop - 20 / main.scale;
 			// pass H2: the rig's hat top sits ~6 % under its nominal height, so
 			// the whole gap is used (hat brim up to the frame's lower moulding)
-			const height = Math.max(0, (y - frameBottom) * 1.05);
+			// round 5 (P1a): a little under the frame, his hat no longer under the cards' captions
+			// round 5 (P1d): in Silver Reels the RESPINS / TOTAL plaques hang under the
+			// frame: he stands a head shorter, under them
+			const height = Math.max(0, (y - frameBottom) * (context.stateGame.holdActive ? 0.8 : 0.94));
 			const u = height / 1000;
 			// the WIN ticket stands on the left of the floor: Pip takes the empty
 			// right half (his body reaches ~0.3 of his height to screen-right; the
@@ -389,14 +399,17 @@
 		pipLastCamT = camT;
 		if (jump && (inCall || camStill)) {
 			const cur = untrack(() => pipShown) ?? raw;
-			pipTween = { from: { x: cur.x, y: cur.y, height: cur.height }, t0: performance.now() };
-			pipShown = { ...raw, ...pipTween.from };
+			// round 5: one walk at a time (a second jump during a walk left two loops
+			// running, the first one cleared the tween under the other)
+			const tw = { from: { x: cur.x, y: cur.y, height: cur.height }, t0: performance.now() };
+			pipTween = tw;
+			pipShown = { ...raw, ...tw.from };
 			const step = () => {
-				if (!pipTween) return;
-				const u = Math.min(1, (performance.now() - pipTween.t0) / walkMs);
+				if (pipTween !== tw) return;
+				const u = Math.min(1, (performance.now() - tw.t0) / walkMs);
 				const e = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
 				const now = untrack(() => pipPlacement);
-				const f = pipTween.from;
+				const f = tw.from;
 				pipShown = { ...now, x: f.x + (now.x - f.x) * e, y: f.y + (now.y - f.y) * e, height: f.height + (now.height - f.height) * e };
 				if (u < 1) requestAnimationFrame(step);
 				else {
@@ -492,7 +505,7 @@
 		<!-- above the hanging marquee sign too (his hat reaches it), not over the open menu -->
 		<!-- pass H2 (judge round 4, 920x433: his umbrella covered BALANCE): in the
 		     compact landscape layout the control columns stay above him -->
-		<Container visible={!(stateBigWin.finaleUp && context.stateLayoutDerived.layoutType() === 'portrait')} zIndex={stateBigWin.active || stateBigWin.cardUp ? 40 : stateUi.menuOpen || context.stateGame.gameType === 'freegame' || context.stateLayoutDerived.layoutType() === 'landscape' ? 0 : 1}>
+		<Container zIndex={stateBigWin.active || stateBigWin.cardUp ? 40 : stateUi.menuOpen || context.stateGame.gameType === 'freegame' || context.stateLayoutDerived.layoutType() === 'landscape' ? 0 : 1}>
 		<MainContainer>
 			<!-- grounded on the painted stage: contact shadows behind the actors,
 			     and their tones matched to the painting (StageShadow, actorTone) -->

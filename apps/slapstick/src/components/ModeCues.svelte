@@ -53,6 +53,7 @@
 	// ------------------------------------------------------------ the intertitle
 	let toast = $state<{ title: string; sub: string; at: number } | null>(null);
 	let lastTurbo: boolean | undefined;
+	let turboBorrowed = false;
 	let lastKey: string | undefined;
 	const show = (title: string, sub: string) => {
 		if (!quietStage) return;
@@ -69,7 +70,13 @@
 	$effect(() => {
 		const on = stateBet.isTurbo;
 		untrack(() => {
-			if (lastTurbo !== undefined && on !== lastTurbo && !stateBet.isSpaceHold && !stateBigWin.skipTurbo) show(on ? tr('TURBO ON') : tr('TURBO OFF'), on ? tr('FAST SPINS') : tr('NORMAL SPEED'));
+			// round 5 (P7a): holding Space borrows turbo and gives it back on release
+			// (EnableSpaceHold); neither edge is a toggle the player made
+			const borrowed = stateBet.isSpaceHold || stateBigWin.skipTurbo;
+			if (on && borrowed) turboBorrowed = true;
+			const quiet = borrowed || (!on && turboBorrowed);
+			if (!on) turboBorrowed = false;
+			if (lastTurbo !== undefined && on !== lastTurbo && !quiet) show(on ? tr('TURBO ON') : tr('TURBO OFF'), on ? tr('FAST SPINS') : tr('NORMAL SPEED'));
 			lastTurbo = on;
 		});
 	});

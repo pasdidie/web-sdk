@@ -132,11 +132,12 @@ export const stateGame = $state({
 // frame_screen.png (1200x896): transparent margin 77 px (x) / 74 px (y), the
 // opening starts 190 px in on every side.
 export const FRAME_TEX = { width: 1200, height: 896, slice: 190, marginX: 77, marginY: 74 };
-export const FRAME_BORDER_SCALE = 0.55;
+export const FRAME_BORDER_SCALE = 0.48; // round 5: a slimmer moulding, the room goes to the board
 const OLD_TEX_SCALE = (BOARD_SIZES.height * 1.08) / 0.575 / FRAME_TEX.height; // board units per texture px (old uniform frame)
 export const FRAME_GEOM = (() => {
 	const openH = BOARD_SIZES.height * 1.04;
-	const openW = BOARD_SIZES.height * 1.08 * (1200 / 896) * (0.684 / 0.575) * (1.04 / 1.08);
+	// round 5 (P1a/P4): the opening hugs the three film strips, no dark side bands
+	const openW = BOARD_SIZES.width * 1.03;
 	const k = OLD_TEX_SCALE * FRAME_BORDER_SCALE; // texture px -> board units for the borders
 	const borderX = (FRAME_TEX.slice - FRAME_TEX.marginX) * k;
 	const borderY = (FRAME_TEX.slice - FRAME_TEX.marginY) * k;

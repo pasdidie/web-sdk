@@ -42,7 +42,7 @@
 	import { curtainState } from './TransitionCurtain.svelte';
 	import { getContext } from '../game/context';
 	import { shakeCamera } from '../game/camera.svelte';
-	import { SYMBOL_SIZE, REEL_PITCH } from '../game/constants';
+	import { SYMBOL_SIZE, REEL_PITCH, C_ART_RATIO } from '../game/constants';
 	import { getSymbolX } from '../game/utils';
 	import { prefersReducedMotion } from '../game/animationConfig';
 	import { getHaloTexture } from '../game/lightTextures';
@@ -504,6 +504,7 @@
 	);
 
 	// the respins / total tickets (ui5_ticket.png 691x237, the free spins counter's art)
+	const vt0 = (r: { value: number }) => r.value > 0;
 	const TKW = SYMBOL_SIZE * 3.2;
 	const TKH = TKW * (416 / 1217); // plaque_long (round 2 plaque family)
 	const frameTopY = $derived((top + bottom) / 2 - FRAME_GEOM.visibleH * 0.5);
@@ -513,7 +514,7 @@
 	const respinsBelow = $derived(frameTopY - visTopY < TKH * 0.95);
 	// round 3 (390x844: TOTAL ran off the right edge, Pip stood on it): on a
 	// phone the two plaques are smaller and closer, both inside the board's width
-	const PK = $derived(portrait ? 0.56 : 1);
+	const PK = $derived(portrait ? 0.74 : 1); // round 5 (P1d): bigger plaques on a phone (labels ~18 px at 390)
 	// landscape: the pair sits a little right of centre, clear of Pip and his tripod
 	const PX = $derived(portrait ? 0 : TKW * 0.22);
 	// round 4: in the wide house the pair covered the front row of the crowd:
@@ -584,20 +585,20 @@
 				<!-- math v6: the Projectionist is the projector itself (the Scatter's
 				     painting); the Double Feature keeps the x2 tin -->
 				{#if r.kind === 'projectionist'}
-					<Sprite key="sym_S_body" anchor={0.5} y={-SYMBOL_SIZE * 0.08} width={SYMBOL_SIZE * 0.92} height={SYMBOL_SIZE * 0.92} />
+					<Sprite key="sym_S_body" anchor={0.5} y={vt0(r) ? -SYMBOL_SIZE * 0.1 : 0} width={SYMBOL_SIZE * (vt0(r) ? 1.02 : 1.2)} height={SYMBOL_SIZE * (vt0(r) ? 1.02 : 1.2)} />
 				{:else}
-					<Sprite key={r.kind === 'doubleFeature' ? 'sym_C_x2' : 'sym_C'} anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.04} />
-					<Sprite key={r.kind === 'doubleFeature' ? 'sym_C_x2_plate' : 'sym_C_plate'} anchor={0.5} width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} />
+					<Sprite key={r.kind === 'doubleFeature' ? 'sym_C_x2' : 'sym_C'} anchor={0.5} width={SYMBOL_SIZE * C_ART_RATIO} height={SYMBOL_SIZE * C_ART_RATIO} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.04} />
+					<Sprite key={r.kind === 'doubleFeature' ? 'sym_C_x2_plate' : 'sym_C_plate'} anchor={0.5} width={SYMBOL_SIZE * C_ART_RATIO} height={SYMBOL_SIZE * C_ART_RATIO} />
 				{/if}
 				<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.3} height={SYMBOL_SIZE * 1.3} alpha={r.flash.current * 0.9} blendMode="add" />
 				{@const vt = r.value > 0 ? money(r.value).replace(/\.00(?=\D*$)/, '') : ''}
 				{@const lab = kindLabel(r.kind)}
-				<Sprite key="enamel_plate_dark" anchor={0.5} y={SYMBOL_SIZE * 0.225} width={SYMBOL_SIZE * 0.64} height={SYMBOL_SIZE * 0.64 * (220 / 400)} />
-				<Text anchor={0.5} y={SYMBOL_SIZE * 0.225} text={vt} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (vt.length > 5 ? 0.15 : vt.length > 3 ? 0.19 : 0.23), fill: 0xffffff, letterSpacing: 0.5 }} />
+				<Sprite key="enamel_plate_dark" visible={!!vt} anchor={0.5} y={SYMBOL_SIZE * 0.275} width={SYMBOL_SIZE * 0.9} height={SYMBOL_SIZE * 0.9 * (220 / 400) * 0.8} />
+				<Text anchor={0.5} y={SYMBOL_SIZE * 0.275} text={vt} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (vt.length > 6 ? 0.19 : vt.length > 4 ? 0.225 : 0.28), fill: 0xffffff, letterSpacing: 0.5 }} />
 				{#if lab}
 					<!-- the fixed prize's name on its own enamel plate, over the tin's lid -->
-					<Sprite key="enamel_plate_dark" anchor={0.5} y={-SYMBOL_SIZE * 0.3} width={SYMBOL_SIZE * 0.6} height={SYMBOL_SIZE * 0.6 * (220 / 400) * 0.72} />
-					<Text anchor={0.5} y={-SYMBOL_SIZE * 0.3} text={lab} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (lab.length > 4 ? 0.125 : 0.14), fill: 0xffffff, letterSpacing: 1.5 }} />
+					<Sprite key="enamel_plate" anchor={0.5} y={-SYMBOL_SIZE * 0.34} width={SYMBOL_SIZE * 0.84} height={SYMBOL_SIZE * 0.84 * (220 / 400) * 0.66} />
+					<Text anchor={0.5} y={-SYMBOL_SIZE * 0.34} text={lab} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (lab.length > 4 ? 0.165 : 0.185), fill: 0x0c0c0c, letterSpacing: 1.5 }} />
 				{/if}
 				</Container>
 		{/each}

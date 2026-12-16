@@ -132,13 +132,13 @@
 </script>
 
 {#if open || confirming}
-	<div class="overlay" style="z-index: {confirming ? zIndex.dialog : zIndex.modal}" transition:fade={{ duration: 180 }}>
+	<div class="overlay" style="z-index: {confirming ? zIndex.dialog : zIndex.modal}" transition:fade={{ duration: 150 }}>
 		<button class="scrim" aria-label="close" onclick={confirming ? back : close}></button>
 
 		{#if open}
 			<OnHotkey hotkey="Escape" onpress={close} />
 			<div class="fit" use:fitToViewport>
-			<section class="panel" style="--frame: url({panelArt.frame}); --btn: url({panelArt.button}); --btn2: url({panelArt.btnSecondary}); --btn1: url({panelArt.btnPrimary}); --round: url({panelArt.btnRound}); --roundp: url({panelArt.btnRoundPressed}); --n: {Math.max(1, buys.length)}" in:scale={{ start: 0.94, duration: 260, easing: cubicOut }}>
+			<section class="panel" style="--frame: url({panelArt.frame}); --btn: url({panelArt.button}); --btn2: url({panelArt.btnSecondary}); --btn1: url({panelArt.btnPrimary}); --round: url({panelArt.btnRound}); --roundp: url({panelArt.btnRoundPressed}); --n: {Math.max(1, buys.length)}" in:scale={{ start: 0.95, duration: 200, easing: cubicOut }}>
 				<button class="x" aria-label="close" onclick={close}>×</button>
 
 				<header>
@@ -246,9 +246,8 @@
 		inset: 0;
 		border: 0;
 		padding: 0;
-		background: radial-gradient(ellipse at 50% 40%, rgba(40, 38, 34, 0.55), rgba(0, 0, 0, 0.9) 75%);
-		backdrop-filter: blur(8px) grayscale(1);
-		-webkit-backdrop-filter: blur(8px) grayscale(1);
+		/* round 5 (P2): an opaque dim, no backdrop-filter over the live canvas */
+		background: radial-gradient(ellipse at 50% 40%, rgba(16, 15, 14, 0.8), rgba(0, 0, 0, 0.92) 75%);
 		cursor: default;
 	}
 	button {

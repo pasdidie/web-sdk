@@ -29,8 +29,8 @@ type Stage = {
 };
 
 export const STAGES: Record<'basegame' | 'freegame', Stage> = {
-	basegame: { screen: { x0: 388, y0: 168, x1: 990, y1: 550 }, floorY: 611, pipX: 152, cameraX: 260, frameBox: { x0: 356, y0: 138, x1: 1022, y1: 568 } },
-	freegame: { screen: { x0: 357, y0: 248, x1: 1020, y1: 628 }, floorY: 692, pipX: 118, cameraX: 226, frameBox: { x0: 352, y0: 236, x1: 1026, y1: 660 } },
+	basegame: { screen: { x0: 388, y0: 168, x1: 990, y1: 550 }, floorY: 611, pipX: 182, cameraX: 278, frameBox: { x0: 356, y0: 138, x1: 1022, y1: 568 } },
+	freegame: { screen: { x0: 357, y0: 248, x1: 1020, y1: 628 }, floorY: 692, pipX: 146, cameraX: 243, frameBox: { x0: 352, y0: 236, x1: 1026, y1: 660 } },
 };
 
 /** background-art px -> main-layout coordinates (landscape / desktop) */

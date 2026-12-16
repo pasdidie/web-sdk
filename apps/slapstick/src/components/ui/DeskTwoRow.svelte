@@ -55,7 +55,8 @@
 	     Pip's leg): left of the centre, Pip stands on the right of the floor -->
 	<!-- round 4 (art lead, streamer: a WIN box floating over the empty floor):
 	     docked on the desk rim, over the spin button -->
-	<Readout kind="win" x={X(540)} y={H - 545 * props.K} width={330 * props.K} labelSize={36 * props.K} valueSize={52 * props.K} />
+	<!-- round 5 (P1a): stage left again, Pip owns the right half of the floor (his boots and umbrella crossed it at the centre) -->
+	<Readout kind="win" x={X(262)} y={H - 545 * props.K} width={400 * props.K} labelSize={38 * props.K} valueSize={58 * props.K} />
 
 	<!-- row A: menu · autoplay · SPIN · turbo · sound -->
 	<Container x={X(110)} y={yA} scale={BTN}>
@@ -86,15 +87,16 @@
 	<!-- round 1 (judge C: BUY BONUS clipped at the left edge) -->
 	<!-- round 2 (player judge: a ~24 px tall BUY BONUS at 390): the sign is
 	     ~120 units tall (>= 44 px on a 390 phone), the balance narrows for it -->
-	<Container x={X(172)} y={yB + 48 * props.K} scale={1.3 * props.K}>
+	<!-- round 5 (P1a): the brightest, biggest piece of the row -->
+	<Container x={X(182)} y={yB + 48 * props.K} scale={1.5 * props.K}>
 		<BuyBonusSign anchor={0.5} />
 	</Container>
-	<Readout kind="balance" x={X(470)} y={yB + 48 * props.K} width={260 * props.K} labelSize={40 * props.K} valueSize={50 * props.K} />
-	<FsHide x={X(648)} y={yB + 48 * props.K} scale={BTN * 0.85}>
+	<Readout kind="balance" x={X(516)} y={yB + 48 * props.K} width={270 * props.K} labelSize={40 * props.K} valueSize={50 * props.K} />
+	<FsHide x={X(722)} y={yB + 48 * props.K} scale={BTN * 0.8}>
 		{@render props.ui.buttonDecrease({ anchor: 0.5 })}
 	</FsHide>
-	<Readout kind="bet" x={X(808)} y={yB + 48 * props.K} width={230 * props.K} labelSize={40 * props.K} valueSize={54 * props.K} />
-	<FsHide x={X(968)} y={yB + 48 * props.K} scale={BTN * 0.85}>
+	<Readout kind="bet" x={X(858)} y={yB + 48 * props.K} width={196 * props.K} labelSize={40 * props.K} valueSize={54 * props.K} />
+	<FsHide x={X(994)} y={yB + 48 * props.K} scale={BTN * 0.8}>
 		{@render props.ui.buttonIncrease({ anchor: 0.5 })}
 	</FsHide>
 </MainContainer>

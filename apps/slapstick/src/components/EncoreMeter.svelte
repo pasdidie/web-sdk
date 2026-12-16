@@ -188,20 +188,21 @@
 <MainContainer>
 	<Container {x} y={y - drop * TH * 3} rotation={swing + stepKick * 0.3} scale={sideScale * levelScale * (1 + stepKick) * (1 + (punch - 1) * 0.55)} visible={shown} {alpha}>
 		<!-- always mounted (pixi-svelte appends a late mount on top of the figure) -->
-		<Container visible={level === 0}><Sprite key="plaque_medium" anchor={0.5} width={TW} height={TH} /></Container>
-		<Container visible={level > 0}><MarqueeBulbs item="ticket" width={TW} mode={level > 0 ? 'gala' : 'off'} seed={0.5} /></Container>
+		<!-- round 5 (P5): one black enamel plate at every level (the lit ticket's bulbs ran under the larger lettering) -->
+		<Sprite key="enamel_plate_dark" anchor={0.5} width={TW} height={TH * 1.12} />
+		
 		<BaseSprite texture={halo} anchor={0.5} width={TW * 1.3} height={TH * 2.2} alpha={inkFlash * 0.7} blendMode="add" />
 		<Text
 			anchor={0.5}
-			y={-TH * 0.17}
+			y={-TH * 0.2}
 			text={t_('ENCORE')}
-			style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.22, fill: 0xd8d2c4, letterSpacing: 3 }}
+			style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.25, fill: 0xd6d6d6, letterSpacing: 3 }}
 		/>
 		<Container y={TH * 0.13} scale={punch}>
 			<Text
 				anchor={0.5}
 				text={`×${shownValue}`}
-				style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.44, fill: 0xffffff, letterSpacing: 2 }}
+				style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.5, fill: 0xffffff, letterSpacing: 2 }}
 			/>
 		</Container>
 	</Container>

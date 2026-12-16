@@ -10,7 +10,7 @@
 	import { getContext } from '../game/context';
 	import { Container, Sprite, Text } from 'pixi-svelte';
 	import { stateI18nDerived } from 'state-shared';
-	import { SYMBOL_SIZE } from '../game/constants';
+	import { SYMBOL_SIZE, C_ART_RATIO } from '../game/constants';
 	import { stateBet } from 'state-shared';
 	import { numberToCurrencyString } from 'utils-shared/amount';
 
@@ -82,20 +82,20 @@
 	     centre at y ~0.715 of the art, on the tin's side wall): the value is set
 	     on it in the game face -->
 	<Container x={props.x} y={props.y}>
-		<Sprite anchor={0.5} key="sym_C_plate" width={SYMBOL_SIZE * 1.04} height={SYMBOL_SIZE * 1.04} />
+		<Sprite anchor={0.5} key="sym_C_plate" width={SYMBOL_SIZE * C_ART_RATIO} height={SYMBOL_SIZE * C_ART_RATIO} />
 		{#if prizeText}
 			<!-- round 4 art (judges: grey on grey values): the value on a black enamel plate -->
-			<Sprite anchor={0.5} key="enamel_plate_dark" y={SYMBOL_SIZE * 0.225} width={SYMBOL_SIZE * 0.64} height={SYMBOL_SIZE * 0.64 * (220 / 400)} />
+			<Sprite anchor={0.5} key="enamel_plate_dark" y={SYMBOL_SIZE * 0.275} width={SYMBOL_SIZE * 0.9} height={SYMBOL_SIZE * 0.9 * (220 / 400) * 0.8} />
 			<Text
 				anchor={0.5}
-				y={SYMBOL_SIZE * 0.225}
+				y={SYMBOL_SIZE * 0.275}
 				text={prizeText}
-				style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (prizeText.length > 5 ? 0.15 : prizeText.length > 3 ? 0.19 : 0.23), fill: 0xffffff, letterSpacing: 0.5 }}
+				style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (prizeText.length > 6 ? 0.19 : prizeText.length > 4 ? 0.225 : 0.28), fill: 0xffffff, letterSpacing: 0.5 }}
 			/>
 			{#if prizeLabel}
 				<!-- math v6: a canister showing a fixed prize is a MINI / MAJOR -->
-				<Sprite anchor={0.5} key="enamel_plate_dark" y={-SYMBOL_SIZE * 0.3} width={SYMBOL_SIZE * 0.6} height={SYMBOL_SIZE * 0.6 * (220 / 400) * 0.72} />
-				<Text anchor={0.5} y={-SYMBOL_SIZE * 0.3} text={prizeLabel} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (prizeLabel.length > 4 ? 0.125 : 0.14), fill: 0xffffff, letterSpacing: 1.5 }} />
+				<Sprite anchor={0.5} key="enamel_plate" y={-SYMBOL_SIZE * 0.34} width={SYMBOL_SIZE * 0.84} height={SYMBOL_SIZE * 0.84 * (220 / 400) * 0.66} />
+				<Text anchor={0.5} y={-SYMBOL_SIZE * 0.34} text={prizeLabel} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (prizeLabel.length > 4 ? 0.165 : 0.185), fill: 0x0c0c0c, letterSpacing: 1.5 }} />
 			{/if}
 		{/if}
 	</Container>
