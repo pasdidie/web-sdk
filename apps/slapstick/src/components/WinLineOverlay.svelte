@@ -90,7 +90,8 @@
 			if (count.target < amount * 0.4) count.set(amount * 0.4, { duration: 0 });
 			count.set(amount, { duration: reduced ? 0 : 350 });
 		}
-		else count.set(0, { duration: 0 });
+		// pass 7b: the plaque pops in before the light reaches the end: it already shows that share, never $0.00
+		else count.set(amount * 0.4, { duration: 0 });
 	});
 
 	// --------------------------------------------------------- cell frames

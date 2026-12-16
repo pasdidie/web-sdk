@@ -61,11 +61,11 @@
 	const visRight = $derived(main.width / 2 + context.stateLayoutDerived.canvasSizes().width / 2 / main.scale);
 	const side = $derived(!portrait && !roomAbove);
 	const sideScale = $derived(side ? Math.min(1, ((visRight - frameRight) * 0.8) / FS_TW) : 1);
-	const x = $derived(portrait ? board.x - SYMBOL_SIZE * 0.45 : side ? frameRight + (visRight - frameRight) * 0.48 : board.x + FS_TW * 0.5 + TW * 0.56);
+	const x = $derived(portrait ? (main.width / 2 - context.stateLayoutDerived.canvasSizes().width / 2 / main.scale) + 16 / main.scale + FS_TW + TW * 0.5 : side ? frameRight + (visRight - frameRight) * 0.48 : board.x + FS_TW * 0.5 + TW * 0.56);
 	const FS_TH = $derived(FS_TW * (416 / 1217));
 	// same row as the FREE SPINS plaque: above the frame, or on the stage under it
 	const roomAbove = $derived(frameTop - visTop >= FS_TH * 0.95);
-	const y = $derived(portrait ? frameBottom + FS_TH * 1.1 + TH * 0.6 : roomAbove ? frameTop - FS_TH * 0.4 : board.y + TH * sideScale * 0.72);
+	const y = $derived(portrait ? frameBottom + SYMBOL_SIZE * 0.98 * board.scale + FS_TH * 0.5 : roomAbove ? frameTop - FS_TH * 0.4 : board.y + TH * sideScale * 0.72);
 
 	// board cell centre -> main coordinates
 	const cellMain = (reel: number, row: number) => ({
@@ -197,7 +197,7 @@
 			anchor={0.5}
 			y={-TH * 0.2}
 			text={t_('ENCORE')}
-			style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.25, fill: 0xd6d6d6, letterSpacing: 3 }}
+			style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.32, fill: 0xe2e2e2, letterSpacing: 2 }}
 		/>
 		<Container y={TH * 0.13} scale={punch}>
 			<Text

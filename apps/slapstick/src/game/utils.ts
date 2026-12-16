@@ -1,5 +1,8 @@
 import _ from 'lodash';
-import { stateBet } from 'state-shared';
+import { stateBet, stateBetDerived, stateUrlDerived } from 'state-shared';
+import { stateXstateDerived } from './stateXstate';
+import { stateGame } from './stateGame.svelte';
+import { winCut } from './winCut';
 import { createPlayBookUtils } from 'utils-book';
 import { createGetEmptyPaddedBoard } from 'utils-slots';
 
@@ -14,8 +17,23 @@ export const { getEmptyBoard } = createGetEmptyPaddedBoard({ reelsDimensions: BO
 export const { playBookEvent, playBookEvents } = createPlayBookUtils({ bookEventHandlerMap });
 export const playBet = async (bet: Bet) => {
 	stateBet.winBookEventAmount = 0;
+	winCut.fn = null;
+	winCut.queued = false;
+	winCut.cut = false;
 	await playBookEvents(bet.state);
+	winCut.fn = null;
 	eventEmitter.broadcast({ type: 'stopButtonEnable' });
+	// round 7 (T6): the press that cut the win show starts the next spin once the round is closed
+	if (winCut.queued) {
+		winCut.queued = false;
+		const t0 = performance.now();
+		const go = () => {
+			if (stateXstateDerived.isIdle()) {
+				if (stateGame.gameType === 'basegame' && stateBetDerived.isBetCostAvailable() && !stateUrlDerived.replay()) eventEmitter.broadcast({ type: 'bet' } as any);
+			} else if (performance.now() - t0 < 1500) setTimeout(go, 30);
+		};
+		setTimeout(go, 30);
+	}
 };
 
 // resume bet

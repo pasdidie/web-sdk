@@ -60,7 +60,8 @@
 	<!-- round 6 (M7): WIN joins BALANCE and BET on row B (one plate size, one
 	     baseline); its place on the desk rim goes to the whole BUY BONUS sign,
 	     inside the safe area -->
-	<Container x={X(228)} y={H - 540 * props.K} scale={1.5 * props.K}>
+	<!-- round 7b (T11): a bigger plate, whole inside the screen (its left bulbs were cut) -->
+	<Container x={X(262)} y={H - 548 * props.K} scale={1.72 * props.K}>
 		<BuyBonusSign anchor={0.5} />
 	</Container>
 

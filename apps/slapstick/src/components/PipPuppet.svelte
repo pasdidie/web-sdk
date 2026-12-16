@@ -313,6 +313,7 @@
 	const limb = { stiffness: 0.07, damping: 0.74 }; // round 7 (T10): ~190 ms, no 20 px single-frame jump // // round 6 (N4): ~140 ms to a new pose, one soft overshoot
 	const body = { stiffness: 0.07, damping: 0.6 };
 	const lean = new Spring(IDLE.lean, body);
+	let leanShown = $state(IDLE.lean);
 	const armCrank = new Spring(IDLE.armCrank, limb);
 	const armUmbrella = new Spring(IDLE.armUmbrella, limb);
 	const elbowCrank = new Spring(IDLE.elbowCrank, limb);
@@ -884,6 +885,14 @@
 			const dt = Math.min((now - last) / 1000, 0.05);
 			last = now;
 			if (!still) time += dt;
+			// round 7b (T10: the body still snapped between poses in one frame on the pie
+			// throw and the card exits): the lean is slew-limited, 0.022 rad a 60 Hz frame
+			// (about 5 px at the hat), so any pose change blends over 150 to 250 ms
+			{
+				const maxStep = 0.022 * dt * 60;
+				const d = lean.current - leanShown;
+				leanShown = still ? lean.current : leanShown + Math.max(-maxStep, Math.min(maxStep, d));
+			}
 			crankSpeed = approach(crankSpeed, mood === 'crank' ? 12 : 0, 7, dt);
 			crankAngle += dt * crankSpeed;
 			wBig = approach(wBig, mood === 'winBig' ? 1 : 0, 6, dt);
@@ -1050,7 +1059,7 @@
 	// airborne: feet leave the floor with the body, splay out on big hops
 	const air = $derived(Math.max(0, Math.min(1, -bob / 12)));
 	// whole-body rotation (pose lean + sway + a little of the pointer look)
-	const bodyRot = $derived(lean.current + sway + look * 0.3 * (1 - wSleep) + weight.current * 0.012 + tremble + sleepBreath * 0.012);
+	const bodyRot = $derived(leanShown + sway + look * 0.3 * (1 - wSleep) + weight.current * 0.012 + tremble + sleepBreath * 0.012);
 	// asleep: the chin drops onto the chest and lifts a little on each breath
 	const headTilt = $derived((Math.sin(time * 0.9) * 0.08 + Math.sin(crankAngle) * 0.06 * wCrank) * (1 - wSleep) + 0.12 * wShrug + look * (1 - wSleep) + wSleep * (0.2 + sleepBreath * 0.05) - tremble * 1.5);
 	const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));

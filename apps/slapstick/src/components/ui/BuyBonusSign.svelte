@@ -109,8 +109,8 @@
 			{#if showFs}
 				<!-- pass I: the count itself hangs over the screen (FreeSpinCounter); the
 				     sign only says which show is playing, no duplicate count -->
-				<Text anchor={0.5} y={-12} text={stateI18nDerived.translate(hold ? 'SILVER REELS' : 'FREE SPINS')} style={{ align: 'center', ...metalTextStyle(hold ? 21 : 24, { fontWeight: '700' }), letterSpacing: 3 }} />
-				<Text anchor={0.5} y={17} text={stateI18nDerived.translate('NOW SHOWING')} style={{ align: 'center', ...metalTextStyle(15, { fontWeight: '600' }), letterSpacing: 2 }} />
+				<Text anchor={0.5} y={-15} text={stateI18nDerived.translate(hold ? 'SILVER REELS' : 'FREE SPINS')} style={{ align: 'center', ...metalTextStyle(hold ? 21 : 24, { fontWeight: '700' }), letterSpacing: 3 }} />
+				<Text anchor={0.5} y={18} text={stateI18nDerived.translate('NOW SHOWING')} style={{ align: 'center', ...metalTextStyle(22, { fontWeight: '600' }), letterSpacing: 1 }} />
 			{:else if active}
 				<!-- judge round 2: "DISABLE" did not say what it turns off -->
 				<SharpText

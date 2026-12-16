@@ -16,6 +16,7 @@ import config from './config';
 import { BOOK_AMOUNT_MULTIPLIER } from 'constants-shared/bet';
 import { MIN_SPIN_MS, WIN_BEAT_MS } from './constants';
 import { pickLossGag, noteWin } from './lossGags';
+import { winCut } from './winCut';
 import { houseCam, houseCamTo as camMove, houseReveal, setHouseStage } from './houseCam.svelte';
 import { houseWideAvailable } from './stage';
 import { stateApp } from './stateApp';
@@ -253,7 +254,43 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const bigNext =
 			capNext || ((winLevelMap[nextSetWin?.winLevel as WinLevel]?.type ?? '') === 'big' && !belowCost(bookEvents) && !inlineInFeature(nextSetWin));
 		const wins = bookEvent.wins;
-		const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+		// round 7 (T6): a press (spin button, Space, anywhere) cuts the win show short:
+		// the wait ends at once and the next spin can start
+		let cut = false;
+		let endWait: null | (() => void) = null;
+		winCut.fn = () => {
+			cut = true;
+			winCut.cut = true;
+			if (stateGame.gameType === 'basegame' && !stateGame.holdActive) winCut.queued = true;
+			endWait?.();
+		};
+		const wait = (ms: number) =>
+			cut
+				? Promise.resolve()
+				: new Promise<void>((r) => {
+						const done = () => {
+							endWait = null;
+							window.removeEventListener('pointerdown', onTap);
+							window.removeEventListener('keydown', onKey);
+							clearTimeout(id);
+							r();
+						};
+						const onTap = () => {
+							cut = true;
+							winCut.cut = true;
+							done();
+						};
+						const onKey = (e: KeyboardEvent) => e.code === 'Space' && onTap();
+						const id = setTimeout(done, ms);
+						endWait = done;
+						// (not the press that started this spin)
+						setTimeout(() => {
+							if (!cut) {
+								window.addEventListener('pointerdown', onTap);
+								window.addEventListener('keydown', onKey);
+							}
+						}, 120);
+					});
 
 		// pass D (judge: "with several lines the film strips all cross over the
 		// symbols, you can't see who won; the bar says WIN $0.00 the whole
@@ -452,13 +489,14 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 				// shot holds, so the hold reads as a beat and not as a stall
 				if (!stateBet.isTurbo) void animateSymbols({ positions: bookEvent.positions });
 				camIn = new Promise<void>((r) => setTimeout(r, beat)).then(() => houseCamIn('freegame'));
-				setTimeout(showHud, beat + (stateBet.isTurbo ? 250 : 450));
+				// round 7 (T5): the bar no longer comes in during the move: it slides up as
+				// the camera lands, the crowd fades in with it, the first spin waits for both
 			},
 		});
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 		await camIn;
 		showHud();
-		await hudShown;
+		await Promise.all([hudShown, new Promise((r) => setTimeout(r, stateBet.isTurbo ? 0 : 320))]);
 		await eventEmitter.broadcastAsync({ type: 'drawerButtonShow' });
 		eventEmitter.broadcast({ type: 'drawerFold' });
 	},
@@ -589,12 +627,12 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// round 7 (T4: 1 to 1.6 s of empty board with Pip waving after the card): the
 		// push-in is shorter and the cloth starts closing 300 ms into it
 		const camOutFs = houseCamTo(0, CAM_OUT_MS);
-		await new Promise((r) => setTimeout(r, 300));
 		// curtain call back to the base theatre: "THE END" on the card while the
 		// stage is reset behind the closed cloth (a total under 5x: no card, a brisk curtain)
 		await eventEmitter.broadcastAsync({
 			type: 'transition',
-			title: capped(bookEvent.amount) < 5 * BOOK_AMOUNT_MULTIPLIER ? undefined : 'THE END',
+			title: 'THE END',
+			fade: capped(bookEvent.amount) < 5 * BOOK_AMOUNT_MULTIPLIER,
 			onClosed: () => {
 				stateGame.gameType = 'basegame';
 				setHouseStage(false);
@@ -676,7 +714,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// round 6 (M3): a win under 5x the bet has no count-up ceremony: its plaque
 		// came with the highlight and the bar already reads it. Turbo: the same
 		// for every win under the big-win threshold.
-		if (!isBig && !stateGame.holdActive && (amount < 5 * BOOK_AMOUNT_MULTIPLIER || stateBet.isTurbo)) {
+		if (!isBig && !stateGame.holdActive && (amount < 5 * BOOK_AMOUNT_MULTIPLIER || stateBet.isTurbo || winCut.cut)) {
 			stateBigWin.from = 0;
 			stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, Math.min(capped(Infinity), bankedBefore + amount));
 			return;
@@ -743,10 +781,10 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 			stateGame.holdActive = false;
 			const camOutHold = houseCamTo(0, CAM_OUT_MS);
-			await new Promise((r) => setTimeout(r, 300));
 			await eventEmitter.broadcastAsync({
 				type: 'transition',
-				title: amount < 5 * BOOK_AMOUNT_MULTIPLIER ? undefined : 'THE END',
+				title: 'THE END',
+				fade: amount < 5 * BOOK_AMOUNT_MULTIPLIER,
 				onClosed: async () => {
 					setHouseStage(false);
 					await eventEmitter.broadcastAsync({ type: 'holdHide', instant: true } as any);
@@ -759,7 +797,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// game, so the bar shows the spin amount again (not the bonus price)
 		// and autoplay is available. The SDK only did this on the next press.
 		// Not in a replay: the replay keeps showing the real cost (guideline 174).
-		if (!stateUrlDerived.replay() && stateBetDerived.activeBetMode()?.type === 'buy') stateBet.activeBetModeKey = 'BASE';
+		if (!stateUrlDerived.replay() && stateBetDerived.activeBetMode()?.type === 'buy') stateBet.activeBetModeKey = stateGame.modeAfterBuy || 'BASE';
 	},
 	// v2: base game pie gag. Pip winds up and throws; PieGag.svelte flies one
 	// pie per cell, splats it and swaps the cell to a Wild on impact.
@@ -877,7 +915,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			type: 'canisterCollect',
 			scatters: bookEvent.scatters,
 			coins: bookEvent.coins,
-			fast: stateBet.isTurbo,
+			fast: stateBet.isTurbo || winCut.cut, // round 7b (T6): a cut show collects in the fast form
 		});
 		// the haul is on the bar; the win that follows (lines + haul) counts on from the lines
 		const before = roundTotalBefore(bookEvents, (bookEvent as any).index);

@@ -11,6 +11,7 @@
 	 *    BUY BONUS sign light up too (Readout / BuyBonusSign), Pip reacts
 	 *    (PipPuppet), and a second projector beam joins the first (Game.svelte).
 	 */
+	import { winCut } from '../game/winCut';
 	import { onMount, untrack } from 'svelte';
 	import { Container, Sprite, Text } from 'pixi-svelte';
 	import { MainContainer } from 'components-layout';
@@ -63,6 +64,7 @@
 	};
 	context.eventEmitter.subscribeOnMount({
 		stopButtonClick: () => {
+			winCut.fn?.();
 			if (!lastTurbo) stateBigWin.skipTurbo = true;
 		},
 		stopButtonEnable: () => (stateBigWin.skipTurbo = false),

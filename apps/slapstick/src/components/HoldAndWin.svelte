@@ -29,7 +29,7 @@
 	 */
 	import { onMount } from 'svelte';
 	import { Tween } from 'svelte/motion';
-	import { backOut, cubicOut } from 'svelte/easing';
+	import { backOut, cubicOut, quadIn } from 'svelte/easing';
 	import { BaseSprite, Container, Rectangle, Sprite, Text } from 'pixi-svelte';
 	import { FRAME_GEOM } from '../game/stateGame.svelte';
 	import { stateBet } from 'state-shared';
@@ -76,7 +76,7 @@
 	// FULL HOUSE collect: the reel values fly to the TOTAL ticket
 	type Fly = { key: string; x0: number; y0: number; tx?: number; ty?: number; t0: number; dur?: number; text: string; chip?: boolean };
 	// round 6 (N1): a source's value is hidden while its chip is in the air
-	let hideVal = $state<Record<string, boolean>>({});
+	let hideVal = $state<Record<string, number>>({});
 	// math v6: the Double Feature's light runs along its row
 	let sweep = $state<{ row: number; t0: number; from: number } | null>(null);
 	const SWEEP_MS = 520;
@@ -210,9 +210,11 @@
 				key: `${c.reel}-${c.row}`,
 				// round 1 (judge B: coins appeared between frames): each reel drops in
 				// from above its slot (backOut 280 ms) with a squash and a flash
-				slam: new Tween(still ? 1 : 1.15, { duration: 220, easing: backOut }),
-				flash: new Tween(still ? 0 : 1, { duration: 480 }),
-				drop: new Tween(still ? 0 : -0.6, { duration: 280, easing: backOut }),
+				// round 7 (T9: they still popped): a 150 ms fall from a full cell above
+				// (quadIn), then the squash and the flash on impact
+				slam: new Tween(1, { duration: 200, easing: backOut }),
+				flash: new Tween(0, { duration: 480 }),
+				drop: new Tween(still ? 0 : -1, { duration: 150, easing: quadIn }),
 				pulse: 0,
 			};
 			reels.push(reel);
@@ -220,9 +222,13 @@
 			// TOTAL $8.00 beside reels worth 16 while the collect was counting)
 			total = sumReels();
 			syncBar();
-			reel.slam.set(1);
-			reel.flash.set(0);
-			reel.drop.set(0);
+			void reel.drop.set(0).then(() => {
+				if (still) return;
+				reel.slam.set(1.24, { duration: 0 });
+				reel.slam.set(1);
+				reel.flash.set(1, { duration: 0 });
+				reel.flash.set(0);
+			});
 			if (reels.length === 9) fullBoard();
 			const special = SPECIAL.has(c.kind);
 			sfx(c.kind === 'major' ? 'sfx_winlevel_nice' : special ? 'sfx_multiplier_landing' : `sfx_scatter_stop_${Math.min(3, 1 + (k++ % 3))}`);
@@ -385,7 +391,7 @@
 				collected.forEach((c, i) => {
 					const src = find(c.reel, c.row);
 					if (src) src.pulse = 1;
-					setTimeout(() => src && (hideVal[src.key] = true), i * STEP);
+					setTimeout(() => src && (hideVal[src.key] = performance.now()), i * STEP);
 					setTimeout(() => {
 						if (src) src.pulse = 0;
 						p.value = Math.min(value, p.value + c.value);
@@ -447,7 +453,7 @@
 				for (let i = 0; i < ordered.length; i++) {
 					const r = ordered[i];
 					r.pulse = 1;
-					setTimeout(() => (hideVal[r.key] = true), i * STEP);
+					setTimeout(() => (hideVal[r.key] = performance.now()), i * STEP);
 					setTimeout(() => {
 						r.pulse = 0;
 						cum += r.value || 0;
@@ -614,7 +620,7 @@
 			{@const y = cellY(r.row)}
 			<!-- judge round 13: the reels step back under a FULL HOUSE / DOUBLED! card
 			     (their value strips peeked round its edges) -->
-			<Container {x} y={y + r.drop.current * SYMBOL_SIZE} scale={{ x: r.slam.current * (1 + r.pulse * 0.12), y: (2 - r.slam.current) * (1 + r.pulse * 0.12) }} alpha={(banner || ended) && !stateBigWin.cardUp ? (portrait ? 0.08 : 0.28) : lastDim ? 0.6 : 1}>
+			<Container {x} y={y + r.drop.current * SYMBOL_SIZE + (r.slam.current - 1) * SYMBOL_SIZE * 0.5} scale={{ x: r.slam.current * (1 + r.pulse * 0.12), y: (2 - r.slam.current) * (1 + r.pulse * 0.12) }} alpha={Math.min(1, (1 + r.drop.current) * 2.5) * ((banner || ended) && !stateBigWin.cardUp ? (portrait ? 0.08 : 0.28) : lastDim ? 0.6 : 1)}>
 				{#if r.kind === 'doubleFeature' || r.kind === 'projectionist' || r.kind === 'major'}
 					<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 1.5} alpha={0.55 + 0.25 * Math.sin(time * 5)} blendMode="add" />
 				{/if}
@@ -632,10 +638,12 @@
 					<Sprite key={r.kind === 'doubleFeature' ? 'sym_C_x2_plate' : 'sym_C_plate'} anchor={0.5} width={SYMBOL_SIZE * C_ART_RATIO} height={SYMBOL_SIZE * C_ART_RATIO} />
 				{/if}
 				<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.3} height={SYMBOL_SIZE * 1.3} alpha={r.flash.current * 0.9} blendMode="add" />
-				{@const vt = r.value > 0 && !hideVal[r.key] ? money(r.value).replace(/\.00(?=\D*$)/, '') : ''}
+				<!-- round 7 (T9): the source value fades out (140 ms) as its chip leaves, it does not vanish -->
+				{@const ha = hideVal[r.key] ? Math.max(0, 1 - (nowMs - Number(hideVal[r.key])) / 140) : 1}
+				{@const vt = r.value > 0 && ha > 0 ? money(r.value).replace(/\.00(?=\D*$)/, '') : ''}
 				{@const lab = kindLabel(r.kind)}
-				<Sprite key="enamel_plate_dark" visible={!!vt} anchor={0.5} y={SYMBOL_SIZE * 0.275} width={SYMBOL_SIZE * 0.9} height={SYMBOL_SIZE * 0.9 * (220 / 400) * 0.8} />
-				<Text anchor={0.5} y={SYMBOL_SIZE * 0.275} text={vt} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (vt.length > 6 ? 0.19 : vt.length > 4 ? 0.225 : 0.28), fill: 0xffffff, letterSpacing: 0.5 }} />
+				<Sprite key="enamel_plate_dark" visible={!!vt} alpha={ha} anchor={0.5} y={SYMBOL_SIZE * 0.275} width={SYMBOL_SIZE * 0.9} height={SYMBOL_SIZE * 0.9 * (220 / 400) * 0.8} />
+				<Text anchor={0.5} alpha={ha} y={SYMBOL_SIZE * 0.275} text={vt} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (vt.length > 6 ? 0.19 : vt.length > 4 ? 0.225 : 0.28), fill: 0xffffff, letterSpacing: 0.5 }} />
 				{#if lab}
 					<!-- the fixed prize's name on its own enamel plate, over the tin's lid -->
 					<Sprite key="enamel_plate" anchor={0.5} y={-SYMBOL_SIZE * 0.34} width={SYMBOL_SIZE * 0.84} height={SYMBOL_SIZE * 0.84 * (220 / 400) * 0.66} />

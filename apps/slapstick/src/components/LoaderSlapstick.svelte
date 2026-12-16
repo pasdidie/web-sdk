@@ -32,9 +32,11 @@
 			if (!prefersReducedMotion()) {
 				for (const n of [3, 2, 1]) {
 					count = n;
-					await waitForTimeout(STEP_MS);
 					// round 1 (judge C: 11 s to the first spin): the leader only
 					// runs while the assets are still loading
+					// round 7b (T12): it is cut within 100 ms of the load (after 450 ms at least)
+					const s0 = performance.now();
+					while (performance.now() - s0 < STEP_MS && !(stateApp.loaded && performance.now() - t0 > 450)) await waitForTimeout(50);
 					if (stateApp.loaded) break;
 				}
 			} else {
@@ -43,14 +45,15 @@
 			}
 		} while (!stateApp.loaded && performance.now() - t0 < 30000); // cap: never hide an auth/RGS error modal forever
 		count = null;
-		await waitForTimeout(700);
+		await waitForTimeout(350);
 		loading = false;
+		performance.mark('sl:leader');
 		props.oncomplete?.();
 	});
 </script>
 
 {#if loading}
-	<div class="wrap" transition:fade={{ duration: 500 }}>
+	<div class="wrap" transition:fade={{ duration: 300 }}>
 		{#if count !== null}
 			{#key count}
 				<div class="leader">
@@ -63,7 +66,7 @@
 				</div>
 			{/key}
 		{:else}
-			<div class="title" in:fade={{ duration: 400 }}>
+			<div class="title" in:fade={{ duration: 200 }}>
 				<img src={logoSrc} alt="SLAPSTICK" draggable="false" />
 			</div>
 		{/if}

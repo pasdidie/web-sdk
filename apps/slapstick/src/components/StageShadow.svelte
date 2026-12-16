@@ -21,7 +21,9 @@
 	import cam from '../game/camera3.json';
 	import { PIP_CAMERA } from '../game/stage';
 
-	type Props = { x: number; y: number; height: number; showCamera?: boolean };
+	// backing (round 7b, T11): on a phone he stands in front of the lit apron and read pale:
+	// a soft shade on the set behind him, the height of the figure
+	type Props = { x: number; y: number; height: number; showCamera?: boolean; backing?: boolean };
 	const props: Props = $props();
 
 	const tex = getShadowTexture();
@@ -58,6 +60,10 @@
 </script>
 
 <Container x={props.x} y={props.y} scale={scale}>
+	{#if props.backing}
+		<BaseSprite texture={tex} anchor={0.5} x={-10} y={-470} width={620} height={1180} alpha={0.62} />
+		<BaseSprite texture={tex} anchor={0.5} x={-10} y={-420} width={400} height={900} alpha={0.45} />
+	{/if}
 	{#if props.showCamera ?? true}
 		<!-- tripod: soft pool + a dense dot under every foot -->
 		<BaseSprite texture={tex} anchor={0.5} x={tripodMid} y={FORWARD} width={tripodSpan * 1.35} height={40} alpha={0.38} />

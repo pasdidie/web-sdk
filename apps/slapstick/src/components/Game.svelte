@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { cubicOut } from 'svelte/easing';
 	import { untrack } from 'svelte';
 	import { FRAME_GEOM } from '../game/stateGame.svelte';
 	import { onMount } from 'svelte';
@@ -115,8 +116,9 @@
 		// pass E (judge: the bar vanished in one frame before a curtain call and
 		// left a black block on phones): eased fade; on phones it stays up
 		// round 4 (#3): the bar steps down 28 px as it fades (260 ms) and comes back up with the curtain
-		uiFadeMs: 260,
+		uiFadeMs: 250,
 		uiSlidePx: 28,
+		uiSlideInEasing: cubicOut, // round 7 (T5)
 		uiHideKeep: ['portrait'],
 		buttonArt: MarqueeButtonArt,
 		spinArt: MarqueeSpinArt,
@@ -165,14 +167,14 @@
 				// round 5 (P1c): THE GRAND FINALE panel (Win.svelte pfin: 1080x1920
 				// painting covering the canvas): he dances inside it, under the amount
 				const H = ((1.02 * Math.max(visibleW, ((canvas.height / main.scale) * 1080) / 1920)) * 1920) / 1080;
-				return { x: main.width / 2, y: main.height / 2 + 0.215 * H, height: 0.29 * H, showCamera: false }; // round 6 (M7): Pip ~1.25x (the room under MAX WIN), he fills the panel's black
+				return { x: main.width / 2, y: main.height / 2 + 0.213 * H, height: 0.302 * H, showCamera: false }; // round 7b (T11): a touch bigger, still under MAX WIN // round 6 (M7): Pip ~1.25x (the room under MAX WIN), he fills the panel's black
 			}
 			const frameBottom = board.y + FRAME_GEOM.visibleH * 0.5 * board.scale;
 			const deskTop = toMainY(canvas.height - canvas.width * 0.44);
 			// feet on the floor just above the desk (the painted auditorium floor
 			// runs under it), head under the frame
 			// round 5 (P1a): boots clear of the bar's rim
-			const y = deskTop - 40 / main.scale; // round 6 (M7): 20 px higher, off the crowd's hats
+			const y = deskTop - 78 / main.scale; // round 6 (M7): 20 px higher, off the crowd's hats; round 7b (T11): the stage line 38 px higher still, his boots clear of the hats and the BUY BONUS sign
 			// pass H2: the rig's hat top sits ~6 % under its nominal height, so
 			// the whole gap is used (hat brim up to the frame's lower moulding)
 			// round 5 (P1a): a little under the frame, his hat no longer under the cards' captions
@@ -370,6 +372,7 @@
 	let introCall = $state<(CurtainCallOptions & { id: number }) | null>(null);
 	const openTheShow = () => {
 		if (introCall) return;
+		performance.mark('sl:press');
 		introCall = {
 			id: 1,
 			title: 'SLAPSTICK',
@@ -520,7 +523,7 @@
 		<MainContainer>
 			<!-- grounded on the painted stage: contact shadows behind the actors,
 			     and their tones matched to the painting (StageShadow, actorTone) -->
-			<StageShadow {...pipDraw} />
+			<StageShadow {...pipDraw} backing={context.stateLayoutDerived.layoutType() === 'portrait' && !stateBigWin.finaleUp} />
 			<!-- actorTone is baked into the textures (tools/assets/bake_actor_tone.py, perf) -->
 			<PipPuppet {...pipDraw} />
 			<PieGag pipX={pipPlacement.x} pipY={pipPlacement.y} pipHeight={pipPlacement.height} />
@@ -614,7 +617,7 @@
 
 	<!-- the opening curtain (loading screen -> stage), above everything but the film grain -->
 	<Container zIndex={90}>
-		<TransitionCurtain call={introCall} onfinish={() => (introCall = null)} onTop />
+		<TransitionCurtain call={introCall} onfinish={() => (performance.mark('sl:open'), (introCall = null))} onTop />
 	</Container>
 
 	<Container zIndex={100}>

@@ -120,6 +120,7 @@
 	y={BOARD_SIZES.height / 2 - dip * SYMBOL_SIZE * 0.1 + settle}
 	pivot={{ x: columnX, y: BOARD_SIZES.height / 2 }}
 	scale={{ x: 1 + squash * 0.5, y: 1 - squash }}
+	alpha={1 - 0.3 * Math.min(1, speed / 4.4)}
 	{filters}
 >
 	{@render props.children()}

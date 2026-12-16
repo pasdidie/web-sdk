@@ -52,11 +52,13 @@
 	const visRight = $derived(main.width / 2 + context.stateLayoutDerived.canvasSizes().width / 2 / main.scale);
 	const side = $derived(!portrait && !roomAbove);
 	const sideScale = $derived(side ? Math.min(1, ((visRight - frameRight) * 0.8) / TW) : 1);
-	const x = $derived(portrait ? board.x - SYMBOL_SIZE * 0.55 : side ? frameRight + (visRight - frameRight) * 0.48 : board.x);
+	// round 7b (T11: the win plaque landed on the two counters under the frame): on a phone they
+	// stand side by side one row lower, the strip under the frame is the win plaque's
+	const x = $derived(portrait ? (main.width / 2 - context.stateLayoutDerived.canvasSizes().width / 2 / main.scale) + 10 / main.scale + TW * 0.5 : side ? frameRight + (visRight - frameRight) * 0.48 : board.x);
 	// round 2 (art director: the plaque cropped the frame's top rail): it hangs above the frame
 	// no room above the frame (the wide house): the plaque stands on the stage under it
 	const roomAbove = $derived(frameTop - visTop >= TH * 0.95);
-	const y = $derived(portrait ? frameBottom + TH * 0.55 : side ? board.y - TH * sideScale * 0.75 : frameTop - TH * 0.4);
+	const y = $derived(portrait ? frameBottom + SYMBOL_SIZE * 0.98 * board.scale + TH * 0.5 : side ? board.y - TH * sideScale * 0.75 : frameTop - TH * 0.4);
 
 	let t = $state(0);
 	let shownAt = $state(-1);
@@ -131,9 +133,9 @@
 			<Sprite key="enamel_plate_dark" anchor={0.5} width={TW * 0.86} height={TH * 1.24} />
 			<Text
 				anchor={0.5}
-				y={-TH * 0.24}
+				y={-TH * 0.26}
 				text={t_('FREE SPINS')}
-				style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.27, fill: 0xd6d6d6, letterSpacing: 3 }}
+				style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.29, fill: 0xe2e2e2, letterSpacing: 2 }}
 			/>
 			<Container y={TH * 0.17} scale={pop}>
 				<Text

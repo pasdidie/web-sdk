@@ -81,7 +81,7 @@ const bonusTiers: BonusTier[] = [
 // round, Double Chance on): the applied multiplier next to the cost it
 // produces, e.g. "BET 55×" over $55.00 (guideline: replay UI shows the bet
 // cost and the applied multiplier).
-const costLabel = (cost: number) => `${social ? 'SPIN' : 'BET'} ${cost}×`;
+const costLabel = (cost: number) => `${social ? 'SPIN' : 'BET'} x${cost}`;
 
 export const betModeMeta: BetModeMeta = {
 	base: {

@@ -21,9 +21,10 @@
 	let oncomplete = $state(() => {});
 	// opt-in slide (uiSkin.uiSlidePx): 0 when the skin does not ask for it
 	const slidePx = getUiSkin().uiSlidePx ?? 0;
+	const slideIn = getUiSkin().uiSlideInEasing;
 	const slide = new Tween(0, { duration: getUiSkin().uiFadeMs ?? 300, easing: cubicInOut });
 	$effect(() => {
-		if (slidePx) slide.target = show ? 0 : slidePx;
+		if (slidePx) void slide.set(show ? 0 : slidePx, show && slideIn ? { easing: slideIn } : undefined);
 	});
 
 	context.eventEmitter.subscribeOnMount({

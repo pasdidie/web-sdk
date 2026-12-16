@@ -40,6 +40,8 @@ type UiSkin = {
 	uiFadeMs?: number;
 	// opt-in: the bar also slides down by this many px (standard layout units) while it fades out, and back up as it returns
 	uiSlidePx?: number;
+	// opt-in: easing of the slide back up on uiShow (default: cubicInOut, as on the way out)
+	uiSlideInEasing?: (t: number) => number;
 	uiHideKeep?: ('desktop' | 'portrait' | 'landscape' | 'tablet')[];
 	// UiLabel (stacked): text size multipliers and offsets for a game whose
 	// readout windows want bigger, readable values (opt-in; default 1 / 1)

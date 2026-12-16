@@ -370,6 +370,7 @@
 
 	// ------------------------------------------------------------ reactions
 	let fadingIn = true;
+	let sink = 0;
 	let time = 0;
 	let lean = 0; // 0..1, everybody cranes toward the screen
 	let leanUntil = 0;
@@ -398,8 +399,8 @@
 		pool.forEach((c, i) => pose(c, p, i * 0.07, hold + Math.random() * 0.3));
 	};
 	const laugh = () => {
-		for (const c of chars) c.shake = 1 + Math.random() * 0.4;
-		some(5, 'clap', 1.2);
+		for (const c of chars) c.shake = 1.2 + Math.random() * 0.4;
+		some(5, 'clap', 1.4);
 	};
 	const groan = () => {
 		for (const c of chars) c.sink = 0;
@@ -546,7 +547,15 @@
 			// round 4: out in ~260 ms, back in ~320 ms, with the curtain
 			// round 7 (T3c: a translucent crowd floated over the stage as it left): out in 110 ms, in place
 			fadingIn = wantA;
-			root.alpha = wantA ? Math.min(1, root.alpha + dt / 0.3) : Math.max(0, root.alpha - dt / 0.11);
+			// round 7b (T3c: the 110 ms fade still left a translucent crowd over the stage): they
+			// leave opaque, sinking out of the bottom of the shot (200 ms easeIn), never see-through
+			if (wantA) {
+				sink = 0;
+				root.alpha = Math.min(1, root.alpha + dt / 0.3);
+			} else if (root.alpha > 0.01 && !still) {
+				sink = Math.min(1, sink + dt / 0.2);
+				if (sink >= 1) root.alpha = 0;
+			} else root.alpha = 0;
 			root.visible = root.alpha > 0.01;
 			if (root.visible) {
 				time += dt;
@@ -655,7 +664,7 @@
 			let rotT = time < c.actUntil ? c.actRot * 1.4 : 0;
 			let dx = (time < c.actUntil ? c.actDx * h : 0) + Math.sin(time * 0.9 + c.phase * 2.1) * 0.014 * h;
 			let dyT = Math.sin(time * c.speed * 2 + c.phase) * 0.035 * h; // round 6 (N3): breathing 0.035 h
-			let dyNow = -0.13 * h * (c.lift ?? 0) - 0.1 * h * Math.min(1, c.shake); // timed moves (lean, slump), added after the smoothing
+			let dyNow = -0.13 * h * (c.lift ?? 0) - 0.16 * h * Math.min(1, c.shake); // timed moves (lean, slump), added after the smoothing
 			let rotNow = 0;
 			let sx = 1;
 			let sy = 1;
@@ -704,8 +713,10 @@
 			if (c.shake > 0.01) {
 				// laughter / a boo: the shoulders shake
 				// round 7 (T1: the laugh was a light bob): they sit up and rock with it
-				rotT += Math.sin(time * 22 + c.phase) * 0.14 * Math.min(1, c.shake);
-				dyT -= Math.abs(Math.sin(time * 11 + c.phase)) * 0.16 * h * Math.min(1, c.shake);
+				// round 7b (T1: the laugh read as a light bob): a bigger, slower rock (about 2 Hz)
+				// and a deeper heave, the head thrown back on each peal
+				rotT += (Math.sin(time * 13 + c.phase) * 0.2 - 0.06) * Math.min(1, c.shake);
+				dyT -= Math.abs(Math.sin(time * 6.5 + c.phase)) * 0.26 * h * Math.min(1, c.shake);
 				c.shake = Math.max(0, c.shake - dt * 0.8);
 			}
 			if (c.sink >= 0) {
@@ -744,6 +755,7 @@
 						// round 7 (T10: he faded in as a ghost over the heads): solid from the
 						// first frame, he comes up from behind the row
 						c.ghost.visible = false;
+						c.sprite.alpha = 1; // round 7b: an idle cross-fade in progress left him at its partial alpha
 						c.ts = 1;
 						c.sprite.texture = t;
 						c.sprite.anchor.set(K.ax / t.width, K.ay / t.height);
@@ -803,7 +815,7 @@
 				const u = Math.min(1, (time - c.riseT0) / 0.22);
 				dyNow -= (c.shown === 'clap' ? 0.1 : 0.15) * h * easeOutBack(u);
 			}
-			c.sprite.position.set(c.x + dx, c.y + c.dy + dyNow + (fadingIn ? (1 - root.alpha) ** 2 * 28 : 0));
+			c.sprite.position.set(c.x + dx, c.y + c.dy + dyNow + (fadingIn ? (1 - root.alpha) ** 2 * 28 : sink * sink * h * 1.4));
 			c.sprite.rotation = c.rot + rotNow;
 			c.sprite.scale.set(c.s * sx * (c.ts ?? 1), c.s * sy * (c.ts ?? 1));
 			if (c.ghost.visible) {
@@ -817,6 +829,12 @@
 					c.ghost.rotation = c.sprite.rotation;
 					c.ghost.scale.set(c.s * sx * (c.ghostTs ?? 1), c.s * sy * (c.ghostTs ?? 1));
 				}
+			}
+			// round 7b (T10: a reaction cross-fade started on the same frame still showed him
+			// see-through): the boy is solid for the whole throw, never cross-faded
+			if (c.k === THROWER && throwT0 >= 0 && (kidW ? c.sprite.texture === kidW || c.sprite.texture === kidT : false)) {
+				c.ghost.visible = false;
+				c.sprite.alpha = 1;
 			}
 		}
 		if (import.meta.env.DEV) (globalThis as any).__aud = { lean, cheerLevel, cheering, visible: root.visible, room: p.room, tomatoes: tomatoes.length };

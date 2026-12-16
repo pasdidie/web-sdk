@@ -7,6 +7,8 @@
 		// round 3b: called as the cloth starts to open (the camera move of the
 		// new scene starts with it: one continuous gesture, no wait after)
 		onOpening?: () => void;
+		// round 7 (T4): no cloth and no card, a short dip to black while the scene changes (a feature total under 5x)
+		fade?: boolean;
 	};
 	// true while the main curtain is travelling or shut: stage furniture that
 	// stands in front of it (the max-win plaque) steps away meanwhile
@@ -103,6 +105,7 @@
 	let rodDur = 1;
 
 	const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+	let swayT0 = -1; // round 7 (T3b): when the two halves met, for the settle sway
 	const moveRod = (to: number, ms: number) => {
 		rodFrom = rodT;
 		target = to;
@@ -133,12 +136,25 @@
 		const hem = boots - frameFoot > H * 0.12 ? frameFoot + H * 0.01 : boots;
 		return Math.max(H * 0.38, Math.min(H, hem));
 	};
-	const hemY = () => (hemFrozen > 0 ? hemFrozen : measureHem());
+	// round 7b (T3a/T4: the camera moves while the cloth is shut; the last free spin's
+	// bottom row, then an empty black strip of its frame, showed under a hem frozen at
+	// the start): the hem never stops above the board's live frame foot
+	const liveFoot = () => {
+		const H = canvas.height;
+		const main = context.stateLayoutDerived.mainLayout();
+		const board = context.stateGameDerived.boardLayout();
+		const f = (board.y + (FRAME_GEOM.visibleH / 2) * board.scale * 1.02 - main.height / 2) * main.scale + H / 2 + H * 0.012;
+		return Number.isFinite(f) ? Math.min(H, f) : -1;
+	};
+	const hemY = () => (hemFrozen > 0 ? (props.onTop ? hemFrozen : Math.max(hemFrozen, liveFoot())) : measureHem());
 
 	const layout = () => {
 		const W = canvas.width;
 		const H = hemY();
 		const halfW = W / 2 + 8; // overlap at the seam
+		// the cloth settles: one damped sway of the lower folds as the halves meet (~100 ms half period)
+		const swayS = swayT0 > 0 && !still ? (performance.now() - swayT0) / 1000 : -1;
+		const swayX = swayS >= 0 && swayS < 0.6 ? Math.sin((swayS / 0.2) * Math.PI * 2) * Math.exp(-swayS / 0.13) * W * 0.007 : 0;
 		for (const half of halves) {
 			const tex = app.stateApp.loadedAssets?.[`curtain_main_${half.side}`] as PIXI.Texture | undefined;
 			const info = TEX[half.side];
@@ -174,6 +190,7 @@
 						else ratio += Math.max(0.16, Math.min(1, (x - w0) / (halfW / (C - 1)))) / R;
 						const y = d * H - moving * u * u * d * d * H * 0.11;
 						if (half.side === 'R') x = W - x;
+						x += swayX * d * d * u;
 						const v = r * 2 + k;
 						s.pos[v * 2] = x;
 						s.pos[v * 2 + 1] = y;
@@ -194,7 +211,10 @@
 				s.mesh.tint = (g << 16) | (g << 8) | g;
 			}
 		}
-		const anyVisible = rowV.some((v) => v > 0.005) || target > 0;
+		dipLayer.width = canvas.width;
+		dipLayer.height = canvas.height;
+		dipLayer.alpha = dipA;
+		const anyVisible = rowV.some((v) => v > 0.005) || target > 0 || dipA > 0;
 		root.visible = anyVisible;
 	};
 
@@ -267,6 +287,12 @@
 	flashLayer.alpha = 0;
 	flashLayer.eventMode = 'none';
 	root.addChild(flashLayer);
+	const dipLayer = new PIXI.Sprite(PIXI.Texture.WHITE);
+	dipLayer.tint = 0x000000;
+	dipLayer.alpha = 0;
+	dipLayer.eventMode = 'none';
+	root.addChild(dipLayer);
+	let dipA = 0;
 	let styleKey = '';
 	const layoutCard = () => {
 		const W = canvas.width;
@@ -278,11 +304,11 @@
 		const LA = app.stateApp.loadedAssets as Record<string, PIXI.Texture | undefined> | undefined;
 		// round 6 art: THE END is a whole engraved card (landscape / portrait painting);
 		// the 10 FREE SPINS entry hangs on the big wins' bulb-frame marquee card
-		const fullCard = letterKey === 'title_theend' ? LA?.[W < H ? 'card_theend_portrait' : 'card_theend_landscape'] : undefined;
+		const fullCard = letterKey === 'title_theend' ? LA?.card_theend_landscape : undefined;
 		const marquee = letterKey === 'title_freespins10' ? LA?.card_marquee : undefined;
 		const tex = fullCard ?? marquee ?? LA?.intertitle_frame;
 		if (tex && cardSprite.texture !== tex) cardSprite.texture = tex;
-		const bw = fullCard ? (W < H ? W * 0.56 : cw) : marquee ? cw * 1.12 : cw;
+		const bw = fullCard ? (W < H ? W * 0.8 : cw) : marquee ? cw * 1.12 : cw;
 		cardSprite.width = bw;
 		cardSprite.height = tex && (fullCard || marquee) ? (bw * tex.height) / tex.width : ch;
 		const holdS = holdT0 >= 0 ? (performance.now() - holdT0) / 1000 : -1;
@@ -303,7 +329,8 @@
 		flashLayer.height = H;
 		// portrait: a touch left of centre, Pip stands right of it
 		// judge round 13 (390: his hat still bit THE END's right corner): further left
-		card.x = W * (W < H ? 0.4 : 0.5);
+		// round 7b (T11: THE END ran off the left edge): the wide one-line THE END card is centred, it hangs above Pip's hat
+		card.x = W * (W < H && !fullCard ? 0.4 : 0.5);
 		// judge round 9 (portrait: the card covered Pip's head, then its subtitle
 		// slid up under the clock as it was hauled away): higher on tall screens,
 		// and it fades while it travels on its ropes above the rest position
@@ -319,7 +346,9 @@
 		if (key !== styleKey) {
 			styleKey = key;
 			txtBig.style = silverText(big) as any;
-			txtSub.style = silverText(Math.min(ch * 0.085, (cw * 0.8) / Math.max(10, line2.length) * 1.45)) as any;
+			// round 7b (T11: 6 px subtitles on a phone): never under 12 px, a long line wraps in two
+			const subSize = Math.max(12, Math.min(ch * 0.085, ((cw * 0.8) / Math.max(10, line2.length)) * 1.45));
+			txtSub.style = silverText(subSize, { wordWrap: true, wordWrapWidth: cw * 0.8, lineHeight: Math.round(subSize * 1.25) }) as any;
 		}
 		if (txtBig.text !== line1) txtBig.text = line1;
 		if (txtSub.text !== line2) txtSub.text = line2;
@@ -343,7 +372,7 @@
 			titleArt.visible = false;
 			txtBig.visible = !fullCard;
 		}
-		txtSub.y = ch * 0.17;
+		txtSub.y = ch * (txtSub.height > ch * 0.13 ? 0.2 : 0.17);
 		txtSub.visible = !digit && !!line2 && !fullCard;
 		// the leader: crosshair, two rings and a sweeping hand that wipes the
 		// field darker behind the digit, one turn per number
@@ -388,7 +417,10 @@
 			// rod: eased travel
 			const u = Math.min(1, (now - rodStart) / rodDur);
 			// round 7 (T3b: the 700 ms cubic close read as 0.4 s): sineInOut, the two halves travel for the whole move
-			rodT = rodFrom + (target - rodFrom) * (0.5 - 0.5 * Math.cos(Math.PI * u));
+			// round 7b: the close is easeInOutCubic (650 ms), the opening stays sine
+			rodT = rodFrom + (target - rodFrom) * (target > rodFrom ? easeInOut(u) : 0.5 - 0.5 * Math.cos(Math.PI * u));
+			if (target === 1 && u >= 1 && swayT0 < 0) swayT0 = now;
+			if (target === 0) swayT0 = -1;
 			if (curtainState.covered && !curtainState.closed && rodT < 0.4) curtainState.covered = false;
 			// rows follow the rod: stiff at the top, soft and late at the hem.
 			// pass E: integrated in 4 ms sub-steps (semi-implicit). One 50 ms
@@ -473,6 +505,28 @@
 	const play = async (call: CurtainCallOptions & { id: number }) => {
 		const title = call.title ?? '';
 		letterKey = '';
+		if (call.fade) {
+			const dip = async (to: number, ms: number) => {
+				const from = dipA;
+				const t0 = performance.now();
+				while (!still) {
+					const u = Math.min(1, (performance.now() - t0) / ms);
+					dipA = from + (to - from) * (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2);
+					if (u >= 1) break;
+					await new Promise((r) => requestAnimationFrame(r));
+				}
+				dipA = to;
+			};
+			curtainState.active = true;
+			await dip(1, 180);
+			await call.onClosed?.();
+			call.onOpening?.();
+			await new Promise((r) => setTimeout(r, 60));
+			curtainState.active = false;
+			await dip(0, 260);
+			props.onfinish();
+			return;
+		}
 		// pass E (judge: "~5 s where nothing moves, the same for every feature"):
 		// ~2.8 s (3.8 s with the leader), Pip hauls the rope, a touch per feature
 		const isPremiere = /PREMIERE/i.test(title);
@@ -487,14 +541,25 @@
 		hemFrozen = measureHem();
 		// round 5b (A7: a ghost of the win / beam layers under the closing cloth):
 		// the win layers are cleared and the HUD fades 150 ms before the rod moves
+		// round 7b (T3b/T4): no beat before the move any more (the board stood empty after an
+		// end card): the layers clear as the rod starts, the cloth covers them within ~250 ms
 		if (!still && !brisk) {
 			context.stateGame.winSpotlight = false;
 			context.stateGame.winAllLines = [];
-			await wait(150);
 		}
 		// round 4 (streamer: 2.5 s before the first spin): the opening call is ~1.3 s
-		moveRod(1, still ? 1 : brisk ? 300 : 950); // round 7 (T3b): the first third of the travel is in the wings, 950 ms shows ~650 ms of cloth
-		await wait(still ? 0 : brisk ? 320 : 970);
+		// round 7b (T3b): 650 ms easeInOutCubic, the two halves meet, then a 100 ms settle sway
+		// the ease starts where the cloth's leading edge reaches the screen (the slow first
+		// fifth of the curve used to run in the wings), so the whole 700 ms is seen
+		if (!still && !brisk && rodT < 0.06 && Math.max(...rowV) < 0.06) {
+			rodT = 0.06;
+			for (let r = 0; r < R; r++) {
+				rowV[r] = 0.06;
+				rowVel[r] = 0;
+			}
+		}
+		moveRod(1, still ? 1 : brisk ? 300 : 700);
+		await wait(still ? 0 : brisk ? 320 : 720);
 		// round 4: the scene only changes once every row of the cloth is shut
 		if (!still) {
 			const t0 = performance.now();
@@ -506,7 +571,38 @@
 		curtainState.closed = true;
 		curtainState.covered = true;
 		// 2. the scene changes behind the closed cloth
+		// pass 7b: the hem starts down before the scene changes behind it (the new
+		// scene's lower frame showed for two frames under the old hem line)
+		if (!props.onTop && hemFrozen > 0 && !still) {
+			const from = hemFrozen;
+			const to = Math.min(canvas.height, from + canvas.height * 0.075);
+			const t0 = performance.now();
+			while (performance.now() - t0 < 120) {
+				hemFrozen = from + (to - from) * Math.min(1, (performance.now() - t0) / 120);
+				await new Promise((r) => requestAnimationFrame(r));
+			}
+			hemFrozen = to;
+		}
 		await call.onClosed?.();
+		// round 7 (T3a: a dark strip of the new scene's lower frame showed under the hem
+		// while the card hung): the hem comes down to the new frame's foot (180 ms)
+		if (!props.onTop && hemFrozen > 0) {
+			const Hc = canvas.height;
+			const main = context.stateLayoutDerived.mainLayout();
+			const board = context.stateGameDerived.boardLayout();
+			const foot = (board.y + (FRAME_GEOM.visibleH / 2) * board.scale * 1.02 - main.height / 2) * main.scale + Hc / 2 + Hc * 0.012;
+			const from = hemFrozen;
+			const to = Math.min(Hc, Math.max(from, foot));
+			if (to > from + 1) {
+				const t0 = performance.now();
+				const step = () => {
+					const u = Math.min(1, (performance.now() - t0) / 180);
+					if (hemFrozen > 0) hemFrozen = from + (to - from) * (1 - (1 - u) ** 3);
+					if (u < 1 && hemFrozen > 0) requestAnimationFrame(step);
+				};
+				requestAnimationFrame(step);
+			}
+		}
 		// 3. the card drops in and swings to rest
 		exitT0 = -1;
 		cardAlpha = 1;

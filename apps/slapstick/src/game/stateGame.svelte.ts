@@ -114,6 +114,8 @@ export const stateGame = $state({
 	stickyWilds: [] as StickyWild[],
 	// true during a Premiere (sticky Wilds) free spin round
 	premiere: false,
+	// round 7b (T13): the mode to go back to after a bought round (Double Chance stays on until switched off)
+	modeAfterBuy: 'BASE',
 	// math v5: a Matinee upgraded to the Premiere keeps its ENCORE meter
 	premiereUpgraded: false,
 	// the spins a retrigger added just before an upgrade (one curtain call for both)

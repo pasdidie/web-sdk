@@ -30,6 +30,7 @@
 	import { stateBonus } from 'components-ui-html/src/stateBonus.svelte';
 
 	import { eventEmitter } from '../game/eventEmitter';
+	import { stateGame } from '../game/stateGame.svelte';
 	import { bonusArt, panelArt } from '../game/menuArt';
 
 	stateBonus.replaced = true;
@@ -82,6 +83,8 @@
 	const confirm = () => {
 		const m = selected;
 		if (!m) return;
+		// round 7b (T13): a buy made with Double Chance on comes back to Double Chance
+		if (m.type === 'buy') stateGame.modeAfterBuy = anteOn ? stateBet.activeBetModeKey : 'BASE';
 		stateBet.activeBetModeKey = stateBonus.selectedBetModeKey;
 		if (m.type === 'buy') eventEmitter.broadcast({ type: 'bet' } as any);
 		if (m.type === 'activate') {
@@ -698,9 +701,14 @@
 			font-size: 27px;
 			line-height: 1.1;
 		}
+		/* round 7b (T11): 44 px touch targets on a phone after the panel's fit scale */
+		.buy,
+		.ghost {
+			height: 52px;
+			font-size: 17px;
+		}
 		.buy {
-			height: 40px;
-			font-size: 16px;
+			margin-top: 2px;
 		}
 		.art {
 			width: 34%;

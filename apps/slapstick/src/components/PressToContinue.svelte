@@ -95,7 +95,7 @@
 		y={context.stateLayoutDerived.mainLayout().height - 40}
 		alpha={pulse}
 		text={stateI18nDerived.translate('PRESS ANYWHERE TO CONTINUE')}
-		style={silverText(44, { stroke: { color: 0x000000, width: 7, join: 'round' }, dropShadow: { color: 0x000000, alpha: 0.95, blur: 10, distance: 0, angle: 0 } })}
+		style={silverText(tall ? 40 : 30, { letterSpacing: 4, stroke: { color: 0x000000, width: 4, join: 'round' }, dropShadow: { color: 0x000000, alpha: 0.95, blur: 8, distance: 0, angle: 0 } })}
 	/>
 </MainContainer>
 {/if}

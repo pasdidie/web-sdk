@@ -159,7 +159,6 @@ export default {
 	title_fullhouse: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/title_fullhouse.webp', import.meta.url).href },
 	// round 6 art: THE END as full engraved cards, and the Silver Reels flight chip
 	card_theend_landscape: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/card_theend_landscape.webp', import.meta.url).href },
-	card_theend_portrait: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/card_theend_portrait.webp', import.meta.url).href },
 	chip_canister: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/hold/chip_canister_160.webp', import.meta.url).href },
 	// r3 painted button kit + paytable cartouche (blank, labels in code)
 	btn_primary: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/r3/btn_primary.webp', import.meta.url).href },
