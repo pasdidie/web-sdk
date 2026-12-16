@@ -23,7 +23,7 @@
 	// round 1 (judge C: "nothing on the base screen says what can be won"):
 	// the hanging billing card turns over every few seconds to the next line
 	// round 6 (M9: the sign's lines read 8-9 px at 920): fewer, shorter lines,
-	// every one at 11 px or more on a 920 px canvas
+	// every one at 11 px or more on a 920 px canvas; round 8 (P6): the top line 12 px
 	const BILLS: [string, string, number][] = [
 		['WIN UP TO', maxWin, 0.105],
 		['3 PROJECTORS', '10 FREE SPINS', 0.066],
@@ -60,7 +60,7 @@
 <Container x={props.x} y={props.y - SH * 0.65} rotation={swing}>
 	<Sprite key="sign_blank" anchor={{ x: 0.5, y: 0 }} width={SW} height={SH} />
 	<Container y={SH * 0.65}>
-		<Text anchor={0.5} y={-SH * 0.115} alpha={fade} text={t(BILLS[ix][0])} style={silverText(SW * 0.058)} />
+		<Text anchor={0.5} y={-SH * 0.115} alpha={fade} text={t(BILLS[ix][0])} style={silverText(SW * 0.066)} />
 		<Text anchor={0.5} y={SH * 0.1} alpha={fade} text={BILLS[ix][0] === 'WIN UP TO' ? BILLS[ix][1] : t(BILLS[ix][1])} style={silverText(SW * BILLS[ix][2])} />
 	</Container>
 </Container>

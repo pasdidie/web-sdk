@@ -22,6 +22,8 @@
 		framed?: boolean;
 		/** judge round 11: called once the card has settled (the caption waits for it) */
 		onlanded?: () => void;
+		/** round 8 (P2): extra sway (radians) added once the card hangs */
+		sway?: number;
 	};
 
 	const props: Props = $props();
@@ -107,7 +109,7 @@
 		scale={props.fit ? props.fit.width / (PANEL_SIZES.width * 0.9) : 1}
 		pivot={anchorToPivot({ anchor: 0.5, sizes: BACKGROUND_SIZES })}
 	>
-		<Container x={PANEL_SIZES.width * 0.5} y={PANEL_SIZES.height * (0.4 + drop * 1.6) - PANEL_SIZES.height * 0.5} rotation={swing}>
+		<Container x={PANEL_SIZES.width * 0.5} y={PANEL_SIZES.height * (0.4 + drop * 1.6) - PANEL_SIZES.height * 0.5} rotation={swing + (props.sway ?? 0)}>
 			<Container y={PANEL_SIZES.height * 0.5}>
 			<Sprite
 				anchor={0.5}

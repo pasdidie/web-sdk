@@ -33,7 +33,7 @@
 	const props: Props = $props();
 	const context = getContext();
 
-	let loadingType = $state<'start' | 'transition'>('start');
+	let loadingType = $state<'start' | 'transition' | 'leaving'>('start');
 	let heroBobY = $state(0);
 	let heroScale = $state(1);
 
@@ -98,10 +98,14 @@
 			{/if}
 		</MainContainer>
 	{/if}
+	<!-- round 8 (P6: the first tap played a poster then a curtain call before the first
+	     spin): the first tap goes straight to the spinnable board, the poster fades 200 ms -->
 	<PressToContinue
 		onpress={() => {
-			if (props.onpress) props.onpress();
-			else loadingType = 'transition';
+			if (loadingType !== 'start') return;
+			performance.mark('sl:press');
+			loadingType = 'leaving';
+			setTimeout(() => (performance.mark('sl:open'), props.onloaded()), 200);
 		}}
 	/>
 </FadeContainer>

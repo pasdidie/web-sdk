@@ -34,7 +34,7 @@
 	const CARD_H = $derived(CARD_W * (768 / 1376)); // intertitle_frame.png
 	const ICON = $derived(props.vertical ? CARD_W * 0.34 : 170);
 	const GAP = $derived(props.vertical ? 30 : 36);
-	const BODY = $derived(props.vertical ? Math.min(CARD_W * 0.072, 12.6 / mainScale) : 24);
+	const BODY = $derived(props.vertical ? Math.min(CARD_W * 0.095, 15 / mainScale) : 24);
 	const HEAD = $derived(props.vertical ? BODY * 1.3 : 34);
 
 	const modes = config.betModes as any;
@@ -47,14 +47,26 @@
 		{ key: '', title: t('WIN UP TO'), body: `${config.betModes.base.max_win.toLocaleString('en-US')}×` },
 	];
 
+	// round 8 (P6: the phone poster read as a wall of text): on a phone, three short blocks
+	const shown = $derived(
+		props.vertical
+			? [
+					{ key: 'sym_S_body', title: `${FREE_SPINS_AWARDED} ${t('FREE SPINS')}`, body: `${t('Every Wild adds')}\n${t('+1 ENCORE')}` },
+					...(modes.reels ? [{ key: 'hold_reel', title: t('SILVER REELS'), body: `${t('4 canisters')}\n${t('3 respins')}` }] : []),
+					{ key: '', title: t('WIN UP TO'), body: `${config.betModes.base.max_win.toLocaleString('en-US')}×` },
+				]
+			: cards,
+	);
 	const cols = $derived(props.vertical ? 2 : 3);
-	const rows = $derived(Math.ceil(cards.length / cols));
+	const rows = $derived(Math.ceil(shown.length / cols));
 	const stepX = $derived(CARD_W + GAP);
 	const stepY = $derived(CARD_H + ICON * 0.62 + GAP);
 	const pos = (i: number) => {
 		const c = i % cols;
 		const r = Math.floor(i / cols);
-		return { x: (c - (cols - 1) / 2) * stepX, y: (r - (rows - 1) / 2) * stepY + ICON * 0.2 };
+		// a last row with fewer cards is centred
+		const inRow = Math.min(cols, shown.length - r * cols);
+		return { x: (c - (inRow - 1) / 2) * stepX, y: (r - (rows - 1) / 2) * stepY + ICON * 0.2 };
 	};
 	const fit = $derived(props.vertical ? 1 : 0.66);
 
@@ -75,7 +87,7 @@
 </script>
 
 <Container x={props.x} y={props.y - (props.vertical ? 0 : 18)} scale={fit}>
-	{#each cards as card, i (card.title)}
+	{#each shown as card, i (card.title)}
 		{@const p = pos(i)}
 		<PopIn x={p.x} y={p.y} delayMs={80 + i * 90}>
 			<!-- swings from a point above the card (its ropes) -->

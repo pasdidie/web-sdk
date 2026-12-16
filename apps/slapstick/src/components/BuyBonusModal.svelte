@@ -141,7 +141,7 @@
 		{#if open}
 			<OnHotkey hotkey="Escape" onpress={close} />
 			<div class="fit" use:fitToViewport>
-			<section class="panel" style="--frame: url({panelArt.frame}); --btn: url({panelArt.button}); --btn2: url({panelArt.btnSecondary}); --btn1: url({panelArt.btnPrimary}); --round: url({panelArt.btnRound}); --roundp: url({panelArt.btnRoundPressed}); --n: {Math.max(1, buys.length)}" in:scale={{ start: 0.97, duration: 160, opacity: 1, easing: cubicOut }}>
+			<section class="panel" style="--frame: url({panelArt.frame}); --btn: url({panelArt.button}); --btn2: url({panelArt.btnSecondary}); --btn1: url({panelArt.btnPrimary}); --round: url({panelArt.btnRound}); --roundp: url({panelArt.btnRoundPressed}); --chip: url({panelArt.chip}); --n: {Math.max(1, buys.length)}" in:scale={{ start: 0.97, duration: 160, opacity: 1, easing: cubicOut }}>
 				<button class="x" aria-label="close" onclick={close}>×</button>
 
 				<header>
@@ -374,12 +374,16 @@
 	.tile:hover:not(.locked) .art img {
 		transform: scale(1.04);
 	}
+	/* round 8 (P5: flat grey boxes): the price multiple on the painted ticket stub */
 	.mult {
 		position: absolute;
-		left: 0;
-		bottom: 0;
-		padding: 4px 12px 3px;
-		background: #eeeeee;
+		left: 4px;
+		bottom: 4px;
+		min-width: 64px;
+		padding: 5px 12px 4px 18px;
+		background: var(--chip) center / 100% 100% no-repeat;
+		filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+		text-align: center;
 		color: #0b0b0a;
 		font-family: 'Limelight', serif;
 		font-size: 18px;
@@ -396,8 +400,8 @@
 		background: #0b0b0a;
 		color: #fdfdfd;
 		font-family: 'Limelight', serif;
-		font-size: 11px;
-		letter-spacing: 0.14em;
+		font-size: 13px; /* round 8 (P6): >= 12 px on screen */
+		letter-spacing: 0.12em;
 		box-shadow: 0 0 0 1px #cacaca;
 	}
 	.body {
@@ -701,10 +705,11 @@
 			font-size: 27px;
 			line-height: 1.1;
 		}
-		/* round 7b (T11): 44 px touch targets on a phone after the panel's fit scale */
+		/* round 7b (T11): 44 px touch targets on a phone after the panel's fit scale;
+		   round 8 (P5): 48 px on screen at 390 (52 px read 47 after the fit scale) */
 		.buy,
 		.ghost {
-			height: 52px;
+			height: 54px;
 			font-size: 17px;
 		}
 		.buy {

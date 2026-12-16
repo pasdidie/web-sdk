@@ -13,7 +13,7 @@
 	// true while the main curtain is travelling or shut: stage furniture that
 	// stands in front of it (the max-win plaque) steps away meanwhile
 	// covered: from the moment the cloth is shut until it is 60 % open again (round 7, T3a)
-	export const curtainState = $state({ active: false, closed: false, covered: false });
+	export const curtainState = $state({ active: false, closed: false, covered: false, /** round 8 (P3): the closing cloth is past 55 %, the board fades out */ closing: false, /** round 8 (P3): the board's own alpha (Board.svelte), the crowd waits for 1 */ boardA: 1 });
 </script>
 
 <script lang="ts">
@@ -317,10 +317,10 @@
 			bulbLayer.scale.set(bw / MARQ.size[0]);
 			const n = bulbSprites.length;
 			for (let i = 0; i < n; i++) {
-				// two soft heads running round the frame, six bulbs a second
-				const u = (((i - holdS * 6) / n) * 2) % 1;
-				const d = Math.abs(((u + 1) % 1) - 0.5) * 2;
-				bulbSprites[i].alpha = Math.min(1, 0.25 + 0.9 * Math.pow(d, 5)) * Math.min(1, holdS / 0.2);
+				// round 8 (P8: the entry card was the WHAT LUCK! card again): the feature's
+				// billing flashes like a theatre front, odd and even bulbs in turn (3 a second)
+				const on = (i + Math.floor(holdS * 6)) % 2 === 0;
+				bulbSprites[i].alpha = (on ? 1 : 0.18) * Math.min(1, holdS / 0.2);
 			}
 		}
 		const breathe = holdS >= 0 && !still ? 1 + 0.015 * Math.sin(holdS * Math.PI * 2 * 0.9) : 1;
@@ -421,7 +421,11 @@
 			rodT = rodFrom + (target - rodFrom) * (target > rodFrom ? easeInOut(u) : 0.5 - 0.5 * Math.cos(Math.PI * u));
 			if (target === 1 && u >= 1 && swayT0 < 0) swayT0 = now;
 			if (target === 0) swayT0 = -1;
-			if (curtainState.covered && !curtainState.closed && rodT < 0.4) curtainState.covered = false;
+			// round 8 (P3: one symbol column showed in the gap as the cloth parted): the rows lag
+			// the rod (soft hem), so the board waits for the most-closed ROW to be 55 % open
+			if (curtainState.covered && !curtainState.closed && rodT < 0.4 && Math.max(...rowV) < 0.45) curtainState.covered = false;
+			// round 8 (P3: the closing board slice): past 55 % closed the board fades out (120 ms)
+			if (target === 1 && curtainState.active && !curtainState.closing && Math.min(...rowV) > 0.55) curtainState.closing = true;
 			// rows follow the rod: stiff at the top, soft and late at the hem.
 			// pass E: integrated in 4 ms sub-steps (semi-implicit). One 50 ms
 			// Euler step on the stiff top rows diverged at low frame rates (slow
@@ -538,6 +542,9 @@
 		context.eventEmitter.broadcast({ type: 'pipRope' } as any);
 		sfx('sfx_slide_down');
 		curtainState.active = true;
+		curtainState.closing = false;
+		// round 8 (P3): the crowd leaves first (80 ms), then the cloth moves
+		if (!still && !brisk) await wait(90);
 		hemFrozen = measureHem();
 		// round 5b (A7: a ghost of the win / beam layers under the closing cloth):
 		// the win layers are cleared and the HUD fades 150 ms before the rod moves
@@ -634,7 +641,10 @@
 			// round 3 (motion judge: feature titles read for less than a second): 1.8 s
 			// round 3 (player judge: ceremony): a tap anywhere skips THE END
 			const holdMs = still ? 900 : brisk ? 140 : 1200; // round 7 (T2): 1.2 s, with the bulbs, the breathing and a gesture from Pip
-			if (!still && !brisk) setTimeout(() => context.eventEmitter.broadcast({ type: 'pipCheer' } as any), 520);
+			// round 8 (P2): on a feature entry card Pip presents it (points at the card, then
+			// sweeps to the board), on THE END he cheers
+			if (!still && !brisk && title !== 'THE END') setTimeout(() => context.eventEmitter.broadcast({ type: 'pipGesture', kind: 'present' } as any), 120);
+			else if (!still && !brisk) setTimeout(() => context.eventEmitter.broadcast({ type: 'pipCheer' } as any), 520);
 			// round 5 (P7d): every title card (feature entry and exit) leaves on one tap
 			if (title) {
 				await new Promise<void>((res) => {
@@ -679,6 +689,7 @@
 		curtainState.active = false;
 		curtainState.closed = false;
 		curtainState.covered = false;
+		curtainState.closing = false;
 		hemFrozen = -1;
 		props.onfinish();
 	};

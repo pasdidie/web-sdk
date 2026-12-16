@@ -92,6 +92,35 @@
 		return { width: w, x: board.x, y, captionY: y + w * EXT.down + 8 };
 	});
 	const exit = new Tween(0, { duration: 200 });
+	// round 8 (P2: a dead hold): once the card hangs it sways +-1.5 degrees on a
+	// 2.4 s sine and the total counts up (easeOutCubic, 1.2 s)
+	let shown = $state(0);
+	let sway = $state(0);
+	$effect(() => {
+		if (!show || prefersReducedMotion()) {
+			sway = 0;
+			return;
+		}
+		const t0 = performance.now();
+		let id = requestAnimationFrame(function f(ts) {
+			const tt = Math.max(0, ts - t0) / 1000;
+			// fades in over the first 0.6 s so it takes over from the landing swing
+			sway = Math.min(1, tt / 0.6) * 0.0262 * Math.sin((tt / 2.4) * Math.PI * 2);
+			id = requestAnimationFrame(f);
+		});
+		return () => cancelAnimationFrame(id);
+	});
+	const countUp = (to: number) => {
+		if (prefersReducedMotion()) return void (shown = to);
+		const t0 = performance.now();
+		shown = 0;
+		requestAnimationFrame(function f(ts) {
+			const u = Math.min(1, Math.max(0, ts - t0) / 1200);
+			shown = to * (1 - (1 - u) ** 3);
+			if (u < 1 && amount === to) requestAnimationFrame(f);
+			else shown = amount;
+		});
+	};
 	// pass I: a bought round that does not pay back its price is not celebrated
 	let belowCost = $state(false);
 	let feature = $state<'freeSpins' | 'silverReels'>('freeSpins');
@@ -144,6 +173,11 @@
 			belowCost = !!(emitterEvent as any).belowCost;
 			feature = emitterEvent.feature ?? 'freeSpins';
 			tierTitle = '';
+			countUp(emitterEvent.amount);
+			// round 8 (P2): the house applauds (an ovation from 15x), Pip performs
+			const big15 = emitterEvent.amount >= 15 * 100 && !belowCost;
+			context.eventEmitter.broadcast({ type: 'audienceReact', kind: big15 ? 'ovation' : 'applause' } as any);
+			if (!prefersReducedMotion()) setTimeout(() => context.eventEmitter.broadcast({ type: big15 ? 'pipGesture' : 'pipCheer', kind: 'hatToss' } as any), 600);
 			const alias = emitterEvent.winLevelData?.alias as string;
 			if (!maxWin && emitterEvent.winLevelData?.type === 'big' && TIER_MUSIC[alias] && !belowCost) {
 				const variant = stateBigWin.variant++;
@@ -196,7 +230,7 @@
 			<MainContainer><PortraitBoardShade alpha={0.8 * (1 - exit.current)} /></MainContainer>
 		{/if}
 		<Container y={-exit.current * context.stateLayoutDerived.canvasSizes().height} alpha={1 - exit.current * 0.5}>
-		<FreeSpinAnimation framed fit={{ x: fit.x, y: fit.y, width: fit.width }} onlanded={() => (landed = true)}>
+		<FreeSpinAnimation framed {sway} fit={{ x: fit.x, y: fit.y, width: fit.width }} onlanded={() => (landed = true)}>
 			{#snippet children({ sizes })}
 				<Text
 					anchor={{ x: 0.5, y: 1 }}
@@ -211,7 +245,7 @@
 					<ResponsiveText
 						anchor={0.5}
 						style={silverText(sizes.width * 0.1)}
-						text={bookEventAmountToCurrencyString(amount)}
+						text={bookEventAmountToCurrencyString(Math.round(shown))}
 						maxWidth={sizes.width}
 					/>
 				</NumberPopSprite>
@@ -219,7 +253,7 @@
 				<Text
 					anchor={{ x: 0.5, y: 0 }}
 					y={sizes.width * 0.122}
-					text={tierTitle ? (feature === 'silverReels' ? t('SILVER REELS TOTAL') : t('FREE SPINS TOTAL')) : t('TOTAL WIN')}
+					text={t('TOTAL WIN')}
 					style={silverText(sizes.width * 0.045)}
 				/>
 			{/snippet}

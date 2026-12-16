@@ -105,7 +105,11 @@
 	const boardIn = new Tween(1, { duration: 200 });
 	$effect(() => {
 		if (curtainState.covered) boardIn.set(0, { duration: 0 });
+		else if (curtainState.closing) boardIn.set(0, { duration: 120 });
 		else boardIn.target = 1;
+	});
+	$effect(() => {
+		curtainState.boardA = boardIn.current;
 	});
 
 	context.stateGameDerived.enhancedBoard.readyToSpinEffect();

@@ -145,7 +145,8 @@
 	// LINE WINS total counts up (eased, a rising tick at the start, a ding at the end)
 	const bannerCount = new Tween(0, { duration: 350, easing: cubicOut });
 	$effect(() => {
-		if (banner > 0) {
+		if (banner > 0 && context.stateGame.winBannerQuiet) bannerCount.set(banner, { duration: 0 });
+		else if (banner > 0) {
 			if (plaques) context.eventEmitter.broadcast({ type: 'soundOnce', name: 'tumble_win_1' });
 			bannerCount.set(0, { duration: 0 });
 			bannerCount.set(banner, { duration: reduced ? 0 : 350 }).then(() => {
@@ -211,8 +212,8 @@
 {#if banner > 0}
 	<Container x={center.x + bannerX} y={center.y} alpha={Math.min(1, bannerAge / 160)}>
 		<MarqueeBulbs item="ticket" width={BANNER_W} mode="gala" seed={0.6} />
-		<Text anchor={0.5} y={-BANNER_W * 0.1} text={t('LINE WINS')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.17, fill: 0xd6d6d6, letterSpacing: 4 }} />
-		<Text anchor={0.5} y={BANNER_W * 0.045} text={bookEventAmountToCurrencyString(Math.round(bannerCount.current))} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.4, fill: 0xffffff, letterSpacing: 2 }} />
+		<Text visible={!context.stateGame.winBannerQuiet} anchor={0.5} y={-BANNER_W * 0.1} text={t('LINE WINS')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.17, fill: 0xd6d6d6, letterSpacing: 4 }} />
+		<Text anchor={0.5} y={context.stateGame.winBannerQuiet ? 2 : BANNER_W * 0.045} text={bookEventAmountToCurrencyString(Math.round(bannerCount.current))} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.4, fill: 0xffffff, letterSpacing: 2 }} />
 	</Container>
 {/if}
 

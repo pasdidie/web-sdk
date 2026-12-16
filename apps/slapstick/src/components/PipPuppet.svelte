@@ -18,6 +18,7 @@
 		| { type: 'pipMood'; mood: PipMood }
 		// a quick cheer on top of whatever he is doing (a new silver reel locks)
 		| { type: 'pipCheer' }
+		| { type: 'pipGesture'; kind: 'present' | 'hatToss' }
 		// pass E: curtain call: he reaches up and hauls the curtain line down
 		| { type: 'pipRope' }
 		| { type: 'pipRethrow' }
@@ -436,6 +437,49 @@
 			setMood(next);
 		},
 		pipCheer: () => cheer(),
+		// round 8 (P2): timed gestures. 'present' (feature entry card): two keyframes,
+		// point up at the card (0.2 s) then a flourish to the board (0.7 s), easeInOut;
+		// 'hatToss' (GRAND FINALE hold): the hat flies up and lands back
+		pipGesture: (e: any) => {
+			if (still) return;
+			lastActivity = time;
+			if (e?.kind === 'hatToss') {
+				hatLift.set(tall ? 150 : 260).then(() => hatLift.set(0)).catch(() => {});
+				hop(tall ? 30 : 60);
+				cheer();
+				return;
+			}
+			if (e?.kind === 'present') {
+				const ease = (u: number) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2);
+				const keyTo = (to: Partial<Pose>, ms: number) =>
+					new Promise<void>((res) => {
+						const sp: [Spring<number>, number][] = [];
+						if (to.armCrank !== undefined) sp.push([armCrank, to.armCrank]);
+						if (to.elbowCrank !== undefined) sp.push([elbowCrank, to.elbowCrank]);
+						if (to.lean !== undefined) sp.push([lean, to.lean]);
+						if (to.hatTilt !== undefined) sp.push([hatTilt, to.hatTilt]);
+						if (to.armUmbrella !== undefined) sp.push([armUmbrella, to.armUmbrella]);
+						const from = sp.map(([s]) => s.current);
+						if (to.head) setHead(to.head);
+						const t0 = performance.now();
+						const f = () => {
+							const u = Math.min(1, (performance.now() - t0) / ms);
+							const k = ease(u);
+							sp.forEach(([s, v], i) => s.set(from[i] + (v - from[i]) * k, { instant: true }));
+							if (u < 1) requestAnimationFrame(f);
+							else res();
+						};
+						requestAnimationFrame(f);
+					});
+				clearTimeout(revertTimer);
+				poseToken++;
+				void keyTo({ head: 'sly', armCrank: tall ? 2.6 : 2.75, elbowCrank: 0.12, lean: 0.05, hatTilt: 0.12 }, 200)
+					.then(() => keyTo({ head: 'ecstatic', armCrank: 1.5, elbowCrank: 0.3, lean: -0.14, hatTilt: -0.25, armUmbrella: -0.9 }, 700))
+					.then(() => {
+						revertTimer = setTimeout(() => setMood(mood === 'freeSpins' || mood === 'idle' ? 'idle' : mood), 350);
+					});
+			}
+		},
 		pipRope: () => rope(),
 		// round 5b (A2): the arm re-cocks for the second and third pie, then snaps again
 		pipRethrow: () => {

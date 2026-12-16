@@ -147,6 +147,13 @@
 	const signW = $derived(cardW * 0.78);
 	const signH = $derived(signW / (1432 / 523));
 	const finale = $derived(tierNow >= 4 ? 0.02 * Math.sin(t * 9) : 0);
+	// round 8 (P8): the light sweep (0..1 every 2.2 s, from the tier's arrival), -1 = off
+	const sweepU = $derived.by(() => {
+		const st = since(2);
+		if (st < 0.35) return -1;
+		const ph = ((st - 0.35) % 2.2) / 0.8;
+		return ph <= 1 ? ph : -1;
+	});
 	// marquee card (1685x1035): its black panel spans x 14..86 %, y 20..88 %
 	const marqW = $derived(cardW / 0.72);
 	const marqH = $derived(marqW * (1035 / 1685));
@@ -224,8 +231,14 @@
 			/>
 			<!-- round 4 (#2): the card's own painted bulbs run a slow chase while it holds -->
 			<Container y={-0.04 * marqH} visible={since(1) >= 0.3 && !finaleOn}>
-				<MarqueeBulbs set="card" item="marquee" base={false} width={marqW} mode={since(1) >= 0.3 && !finaleOn ? 'idle' : 'off'} seed={0.2} />
+				<MarqueeBulbs set="card" item="marquee" base={false} width={marqW} mode={since(1) >= 0.3 && !finaleOn ? (tierNow >= 3 ? 'spin' : tierNow === 2 ? 'gala' : 'idle') : 'off'} seed={0.2} />
 			</Container>
+			<!-- round 8 (P8: one black plate for every tier): BRAVO! bare intertitle, WHAT LUCK!
+			     a slow chase, MARVELLOUS! every bulb lit in a wave and a light sweep across the
+			     card, SENSATIONAL! three heads running round, the sweep and the lit SLAPSTICK crest -->
+			{#if tierNow >= 2 && !finaleOn && sweepU >= 0}
+				<BaseSprite texture={halo} anchor={0.5} x={(sweepU - 0.5) * cardW * 1.1} width={cardW * 0.22} height={cardH * 1.05} alpha={0.28 * Math.sin(sweepU * Math.PI)} blendMode="add" />
+			{/if}
 			{@render props.children()}
 		</Container>
 	</Container>
@@ -235,7 +248,7 @@
 		y={-cardH * 0.5 - signH * 0.62 - Math.max(0, signDrop) * cardH * 0.22}
 		alpha={since(3) < 0 ? 0 : Math.min(1, since(3) / 0.12)}
 		rotation={since(3) < 0 ? 0 : 0.03 * Math.exp(-since(3) * 2) * Math.sin(since(3) * 6)}
-		visible={false}
+		visible={since(3) >= 0 && !finaleOn && !props.wide}
 	>
 		<Sprite anchor={0.5} key="marquee_sign" width={signW} height={signH} />
 	</Container>

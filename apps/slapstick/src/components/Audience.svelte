@@ -150,6 +150,19 @@
 	for (const c of chars.filter((c) => c.near)) root.addChild(c.ghost, c.sprite);
 	for (const c of chars) c.ghost.visible = false;
 	const byK = new Map(chars.map((c) => [c.k, c]));
+	// round 8 (P3: the tomato boy still showed a translucent ghost for ~0.3 s): he is
+	// his own sprite, alpha 1 from his first frame, clipped under the row's seat line
+	// by a mask while he rises (no cross-fade, no ghost, no shared seat sprite)
+	const kidSprite = new PIXI.Sprite(PIXI.Texture.EMPTY);
+	const kidMask = new PIXI.Graphics();
+	kidSprite.visible = false;
+	kidSprite.mask = kidMask;
+	{
+		const seat = byK.get(5);
+		if (seat) root.addChildAt(kidSprite, root.getChildIndex(seat.sprite) + 1);
+		else root.addChild(kidSprite);
+		root.addChild(kidMask);
+	}
 
 	// tomatoes: over the audience, aimed at the board glass. On phones the
 	// hidden house still throws one from the wings (judge round 12)
@@ -345,6 +358,19 @@
 				c.x = xa + ((xb - xa) * i) / (row.length - 1);
 				c.y = p.deskTop + H_REF * (closer ? 0.26 : 0.2) * sP;
 			});
+			// round 8 (P5: Pip's boots on the hats): the heads stay under the forestage lip
+			// in front of his feet (PortraitApron); the row sinks behind the desk for it
+			const feet = stateBigWin.pipFeet;
+			if (Number.isFinite(feet.y) && feet.height > 0) {
+				const lip = feet.y + 0.165 * ((p.deskRight - p.left) * 280) / 830; // PortraitApron: the lip sits 0.165 of the strip under his soles
+				let top = Infinity;
+				for (const c of row) {
+					const r = frameTex(c.k, 'calm');
+					if (r) top = Math.min(top, c.y - r.f.ay * c.s);
+				}
+				const shift = Number.isFinite(top) ? Math.max(0, Math.min(lip - top, p.room * 0.55)) : 0;
+				for (const c of row) c.y += shift;
+			}
 			return;
 		}
 		for (const c of chars) c.sprite.visible = true;
@@ -520,8 +546,6 @@
 			const booer = byK.get(BOOER)!;
 			pose(booer, 'boo', 0, 1.3);
 			booer.shake = 1.2;
-			const boy = byK.get(THROWER)!;
-			pose(boy, 'boo', 0.08, WIND + 0.7);
 			throwT0 = time + 0.08;
 			thrown = false;
 		},
@@ -536,6 +560,7 @@
 
 	onMount(() => {
 		if (import.meta.env.DEV) (globalThis as any).__fxEmit = (e: any) => context.eventEmitter.broadcast(e);
+		if (import.meta.env.DEV && !props.mode) (globalThis as any).__pixiApp = app.stateApp.pixiApplication;
 		let frame = 0;
 		let last = performance.now();
 		const tick = (now: number) => {
@@ -553,7 +578,9 @@
 				sink = 0;
 				root.alpha = Math.min(1, root.alpha + dt / 0.3);
 			} else if (root.alpha > 0.01 && !still) {
-				sink = Math.min(1, sink + dt / 0.2);
+				// round 8 (P3): out fully in 80 ms (a short sink with the fade) before the cloth moves
+				sink = Math.min(1, sink + dt / 0.08);
+				root.alpha = Math.max(0, 1 - sink);
 				if (sink >= 1) root.alpha = 0;
 			} else root.alpha = 0;
 			root.visible = root.alpha > 0.01;
@@ -748,22 +775,28 @@
 					rotT = 0.09 * (since / LEAN);
 					dyNow += 0.03 * h * (since / LEAN);
 				} else {
-					if (c.sprite.texture !== t) {
-						c.ghost.texture = c.sprite.texture;
-						c.ghost.anchor.copyFrom(c.sprite.anchor);
-						c.ghost.tint = c.sprite.tint;
-						// round 7 (T10: he faded in as a ghost over the heads): solid from the
-						// first frame, he comes up from behind the row
-						c.ghost.visible = false;
-						c.sprite.alpha = 1; // round 7b: an idle cross-fade in progress left him at its partial alpha
-						c.ts = 1;
-						c.sprite.texture = t;
-						c.sprite.anchor.set(K.ax / t.width, K.ay / t.height);
+					// round 8 (P3): the seat's painting steps out, the boy's own sprite (alpha 1)
+					// rises 280 ms backOut from behind the seat line; he sinks back 250 ms at the end
+					c.sprite.visible = false;
+					c.ghost.visible = false;
+					kidSprite.visible = true;
+					kidSprite.alpha = 1;
+					kidSprite.tint = c.sprite.tint;
+					if (kidSprite.texture !== t) {
+						kidSprite.texture = t;
+						kidSprite.anchor.set(K.ax / t.width, K.ay / t.height);
 					}
-					const ur = Math.min(1, (since - LEAN) / 0.25);
-					dyNow += (1 - easeOutBack(ur)) * 0.8 * h;
-					// he rocks back with the tomato, then snaps forward with the throw
+					const ur = Math.min(1, (since - LEAN) / 0.28);
+					const END = WIND + 0.6;
+					const down = since > END - 0.25 ? Math.min(1, (since - (END - 0.25)) / 0.25) ** 2 : 0;
+					const off = ((1 - easeOutBack(ur)) + down) * 0.85 * h;
 					rotT = out ? 0.1 * (1 - easeOut(Math.min(1, (since - WIND) / 0.2))) - 0.04 : -0.07 * easeOut(Math.min(1, (since - LEAN) / (WIND - LEAN)));
+					kidSprite.position.set(c.x, c.y + off);
+					kidSprite.rotation = c.rot;
+					kidSprite.scale.set(c.s);
+					// the seat line: the boy's own feet line, everything under it is behind the row
+					const line = c.y + 0.02 * h;
+					kidMask.clear().rect(c.x - 3 * h, line - 4 * h, 6 * h, 4 * h).fill(0xffffff);
 				}
 				if (out && !thrown) {
 					thrown = true;
@@ -771,9 +804,12 @@
 				}
 				if (since > WIND + 0.6) {
 					throwT0 = -1;
+					kidSprite.visible = false;
+					c.sprite.visible = true;
+					c.ghost.visible = false;
+					c.sprite.alpha = 1;
 					c.want = 'calm';
-					show(c, 'calm');
-					c.pop = 1;
+					c.riseT0 = time;
 				}
 			} else if (c.k === THROWER && throwT0 >= 0) {
 				const u = (time - throwT0) / WIND;

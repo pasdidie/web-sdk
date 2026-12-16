@@ -212,9 +212,10 @@
 				// from above its slot (backOut 280 ms) with a squash and a flash
 				// round 7 (T9: they still popped): a 150 ms fall from a full cell above
 				// (quadIn), then the squash and the flash on impact
-				slam: new Tween(1, { duration: 200, easing: backOut }),
+				// round 8 (P3): 120 ms fall (solid, alpha 1 from the first frame), 90 ms squash
+				slam: new Tween(1, { duration: 90, easing: backOut }),
 				flash: new Tween(0, { duration: 480 }),
-				drop: new Tween(still ? 0 : -1, { duration: 150, easing: quadIn }),
+				drop: new Tween(still ? 0 : -0.7, { duration: 120, easing: quadIn }),
 				pulse: 0,
 			};
 			reels.push(reel);
@@ -238,7 +239,7 @@
 				context.eventEmitter.broadcast({ type: 'audienceReact', kind: 'applause' } as any);
 				context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
 			}
-			await wait(c.kind === 'major' ? 700 : special ? 420 : 220);
+			await wait(c.kind === 'major' ? 700 : special ? 420 : 60); // round 8 (P3): 60 ms stagger
 		}
 	};
 
@@ -594,14 +595,12 @@
 		/>
 		{#each slots as sl (sl.key)}
 			{@const lit = occupied.has(sl.key) ? 0 : flicker}
-			<Sprite key="hold_slot" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row)} width={REEL_PITCH * 0.96} height={SYMBOL_SIZE * 0.98} tint={occupied.has(sl.key) ? 0x747474 : 0xffffff} />
-			{#if (spinUntil[sl.key] ?? 0) > nowMs}
-				<!-- a blurred strip running through the slot (pre-blurred reel art) -->
-				{@const ph = (nowMs / 70 + sl.reel * 0.37 + sl.row * 0.61) % 1}
-				<Sprite key="sym_C_blur" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row) + (ph - 0.5) * SYMBOL_SIZE * 0.45} width={SYMBOL_SIZE * 0.78} height={SYMBOL_SIZE * 0.82} alpha={0.55} />
-			{:else if (spinUntil[sl.key] ?? 0) > 0 && nowMs - (spinUntil[sl.key] ?? 0) < 0}
-				<!-- -->
-			{/if}
+			<!-- round 8 (P3: blurred translucent canisters showed in the empty cells before the
+			     drop): an empty cell is only its film frame; while it spins the frame runs
+			     through the gate (a weave and a flicker), nothing of the canister shows -->
+			{@const spinning = (spinUntil[sl.key] ?? 0) > nowMs}
+			{@const ph = (nowMs / 90 + sl.reel * 0.37 + sl.row * 0.61) % 1}
+			<Sprite key="hold_slot" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row) + (spinning ? (ph - 0.5) * SYMBOL_SIZE * 0.08 : 0)} width={REEL_PITCH * 0.96} height={SYMBOL_SIZE * 0.98} tint={occupied.has(sl.key) ? 0x747474 : spinning ? (ph < 0.5 ? 0xffffff : 0xc8c8c8) : 0xffffff} />
 			{#if lit > 0}
 				<BaseSprite texture={halo} anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row)} width={SYMBOL_SIZE * 1.1} height={SYMBOL_SIZE * 1.1} alpha={0.35 * lit} blendMode="add" />
 			{/if}
@@ -620,7 +619,7 @@
 			{@const y = cellY(r.row)}
 			<!-- judge round 13: the reels step back under a FULL HOUSE / DOUBLED! card
 			     (their value strips peeked round its edges) -->
-			<Container {x} y={y + r.drop.current * SYMBOL_SIZE + (r.slam.current - 1) * SYMBOL_SIZE * 0.5} scale={{ x: r.slam.current * (1 + r.pulse * 0.12), y: (2 - r.slam.current) * (1 + r.pulse * 0.12) }} alpha={Math.min(1, (1 + r.drop.current) * 2.5) * ((banner || ended) && !stateBigWin.cardUp ? (portrait ? 0.08 : 0.28) : lastDim ? 0.6 : 1)}>
+			<Container {x} y={y + r.drop.current * SYMBOL_SIZE + (r.slam.current - 1) * SYMBOL_SIZE * 0.5} scale={{ x: r.slam.current * (1 + r.pulse * 0.12), y: (2 - r.slam.current) * (1 + r.pulse * 0.12) }} alpha={((banner || ended) && !stateBigWin.cardUp ? (portrait ? 0.08 : 0.28) : lastDim ? 0.6 : 1)}>
 				{#if r.kind === 'doubleFeature' || r.kind === 'projectionist' || r.kind === 'major'}
 					<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 1.5} alpha={0.55 + 0.25 * Math.sin(time * 5)} blendMode="add" />
 				{/if}
@@ -642,8 +641,10 @@
 				{@const ha = hideVal[r.key] ? Math.max(0, 1 - (nowMs - Number(hideVal[r.key])) / 140) : 1}
 				{@const vt = r.value > 0 && ha > 0 ? money(r.value).replace(/\.00(?=\D*$)/, '') : ''}
 				{@const lab = kindLabel(r.kind)}
-				<Sprite key="enamel_plate_dark" visible={!!vt} alpha={ha} anchor={0.5} y={SYMBOL_SIZE * 0.275} width={SYMBOL_SIZE * 0.9} height={SYMBOL_SIZE * 0.9 * (220 / 400) * 0.8} />
-				<Text anchor={0.5} alpha={ha} y={SYMBOL_SIZE * 0.275} text={vt} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (vt.length > 6 ? 0.19 : vt.length > 4 ? 0.225 : 0.28), fill: 0xffffff, letterSpacing: 0.5 }} />
+				<!-- round 8 (P5): bigger numerals on a phone -->
+				{@const nk = portrait ? 1.22 : 1}
+				<Sprite key="enamel_plate_dark" visible={!!vt} alpha={ha} anchor={0.5} y={SYMBOL_SIZE * 0.275} width={SYMBOL_SIZE * 0.9 * (portrait ? 1.12 : 1)} height={SYMBOL_SIZE * 0.9 * (220 / 400) * 0.8 * nk} />
+				<Text anchor={0.5} alpha={ha} y={SYMBOL_SIZE * 0.275} text={vt} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * nk * (vt.length > 6 ? 0.19 : vt.length > 4 ? 0.225 : 0.28), fill: 0xffffff, letterSpacing: 0.5 }} />
 				{#if lab}
 					<!-- the fixed prize's name on its own enamel plate, over the tin's lid -->
 					<Sprite key="enamel_plate" anchor={0.5} y={-SYMBOL_SIZE * 0.34} width={SYMBOL_SIZE * 0.84} height={SYMBOL_SIZE * 0.84 * (220 / 400) * 0.66} />
@@ -658,7 +659,7 @@
 		<Container x={respinsAt.x} y={respinsAt.y} scale={(1 + bulbFlash * 0.12) * SK} visible={!stateBigWin.cardUp && !ended && hudA.current > 0.01} alpha={hudA.current}>
 			<Sprite key="enamel_plate_dark" anchor={0.5} width={TKW * 0.84} height={TKH * 1.18} />
 			<Text anchor={0.5} y={-TKH * 0.18} text="RESPINS" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd2d2d2, letterSpacing: 3 }} />
-			<Text anchor={0.5} y={TKH * 0.15} scale={respinsPunch.current} text={`${respins}`} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
+			<Text anchor={0.5} y={TKH * 0.15} scale={respinsPunch.current * (Object.keys(spinUntil).length && !still ? 1 + 0.08 * Math.abs(Math.sin(nowMs / 160)) : 1)} text={`${respins}`} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
 		</Container>
 		{#if total > 0 && !ended}
 			<Container x={totalAt.x} y={totalAt.y} visible={!stateBigWin.cardUp && hudA.current > 0.01} alpha={hudA.current} scale={totalBump.current * SK}>
@@ -702,11 +703,16 @@
 				blendMode="add"
 			/>
 			<Container x={boardCenterX} y={(top + bottom) / 2} scale={bannerPop.current * (fullHouseCard ? fhSlam.current : 1)}>
-				<Sprite key="banner_frame" anchor={0.5} width={CW} height={CH} />
+				<!-- round 8 (P8): FULL HOUSE hangs in the riveted deco crest (plaque_crest), not the plain intertitle -->
+				{#if fullHouseCard}
+					<Sprite key="plaque_crest" anchor={{ x: 0.5, y: 0.59 }} width={CW * 0.86} height={CW * 0.86 * (580 / 608)} />
+				{:else}
+					<Sprite key="banner_frame" anchor={0.5} width={CW} height={CH} />
+				{/if}
 				<!-- round 3 art: FULL HOUSE / DOUBLED x2 are hand-lettered paintings
 				     (deco family of the big-win tiers); other titles stay typed -->
 				{#if bannerArt}
-					<Sprite key={bannerArt} anchor={0.5} y={-CH * 0.2} width={CW * 0.62} height={CW * 0.62 * 0.198} />
+					<Sprite key={bannerArt} anchor={0.5} y={-CH * 0.2} width={CW * (fullHouseCard ? 0.56 : 0.62)} height={CW * (fullHouseCard ? 0.56 : 0.62) * 0.198} />
 				{:else}
 					<Text
 						anchor={0.5}

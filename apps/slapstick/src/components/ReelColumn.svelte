@@ -56,8 +56,29 @@
 		return () => cancelAnimationFrame(frame);
 	});
 
+	// round 8 (P4: hard vertical streaks, aligned from column to column, at the start):
+	// the smear ramps in with the spin (easeInQuad over 250 ms, each column 45 ms after
+	// the one before), and at speed each column's strip runs a different fraction of a
+	// symbol off its neighbours (the offset follows the speed, so it is 0 at rest)
+	let spinT0 = $state(-1);
+	let nowT = $state(0);
+	$effect(() => {
+		if (reduced) return;
+		let f = requestAnimationFrame(function tick(ts) {
+			nowT = ts;
+			f = requestAnimationFrame(tick);
+		});
+		return () => cancelAnimationFrame(f);
+	});
+	const ramp = $derived.by(() => {
+		if (spinT0 < 0) return 1;
+		const u = Math.max(0, Math.min(1, (nowT - spinT0 - props.reelIndex * 45) / 250));
+		return u * u;
+	});
+	const PHASE = [0, 0.31, 0.62];
+	const phaseY = $derived(reduced ? 0 : (PHASE[props.reelIndex] ?? 0) * SYMBOL_SIZE * Math.max(0, Math.min(1, (speed - 1.6) / 2.6)));
 	// ~4.4 px/ms at full speed -> cfg.spinBlur
-	const blurStrength = $derived(reduced ? 0 : Math.min(cfg.spinBlur, (speed / 4.4) * cfg.spinBlur));
+	const blurStrength = $derived(reduced ? 0 : Math.min(cfg.spinBlur, (speed / 4.4) * cfg.spinBlur) * ramp);
 	$effect(() => {
 		blur.strengthY = blurStrength;
 	});
@@ -82,6 +103,7 @@
 			};
 			frame = requestAnimationFrame(tick);
 		}
+		if (motion !== 'stopped' && prevMotion === 'stopped' && !reduced) spinT0 = performance.now();
 		if (motion !== 'stopped' && prevMotion === 'stopped' && !reduced) {
 			// round 5b (A6): a 70 ms anticipation dip against the spin before the strip runs
 			cancelAnimationFrame(dipFrame);
@@ -117,7 +139,7 @@
 
 <Container
 	x={columnX}
-	y={BOARD_SIZES.height / 2 - dip * SYMBOL_SIZE * 0.1 + settle}
+	y={BOARD_SIZES.height / 2 - dip * SYMBOL_SIZE * 0.1 + settle + phaseY}
 	pivot={{ x: columnX, y: BOARD_SIZES.height / 2 }}
 	scale={{ x: 1 + squash * 0.5, y: 1 - squash }}
 	alpha={1 - 0.3 * Math.min(1, speed / 4.4)}

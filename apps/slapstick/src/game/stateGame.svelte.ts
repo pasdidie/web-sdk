@@ -108,6 +108,8 @@ export const stateGame = $state({
 	// spin's total on an intertitle plaque
 	winAllLines: [] as Position[][],
 	winBanner: 0,
+	// round 8 (P7): a win under 3x: the banner shows the total at once, no LINE WINS tally
+	winBannerQuiet: false,
 	// v3 Silver Reels round on screen (HoldAndWin.svelte)
 	holdActive: false,
 	// Premiere free spins: locked Wilds drawn above the reels (StickyWilds.svelte)

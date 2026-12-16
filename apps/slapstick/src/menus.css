@@ -583,3 +583,42 @@
 	:root .ui-popup-standard-content-wrap:has(input.range),
 	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) { animation: none; }
 }
+
+/* round 8 (P5: the settings panel sat small in the middle of a phone): on a tall
+   screen it takes the screen like the rules and the paytable, larger rows */
+@media (max-width: 640px) and (orientation: portrait) {
+	:root .ui-popup-standard-content-wrap:has(input.range) {
+		width: calc(100vw - 1rem);
+		min-height: min(88vh, 900px);
+		min-height: min(88dvh, 900px);
+		justify-content: flex-start;
+		gap: 1.2rem;
+	}
+	/* px, not rem: the root font is scaled down on a phone */
+	:root .ui-popup-standard-content-wrap:has(input.range) .content,
+	:root .ui-popup-standard-content-wrap:has(input.range) .content > *,
+	:root .ui-popup-standard-content-wrap:has(input.range) .wrap { width: 100% !important; max-width: none !important; }
+	:root .ui-popup-standard-content-wrap:has(input.range) .wrap { gap: 18px; }
+	:root .ui-popup-standard-content-wrap:has(input.range) .col { padding: 18px 14px; gap: 14px; }
+	:root .ui-popup-standard-content-wrap:has(input.range) .col > span { font-size: 17px; }
+	:root .ui-popup-standard-content-wrap:has(input.range) .value { font-size: 18px; width: 44px; }
+	:root .ui-popup-standard-content-wrap:has(input.range) .button-wrap .button { width: 68px; height: 44px; }
+	:root .ui-popup-standard-content-wrap:has(input.range) .button-wrap .base-button-content span { font-size: 14px; }
+	:root .ui-popup-standard-content-wrap:has(input.range) input.range { height: 32px; }
+}
+
+/* round 8 (P6: a line sliced by the frame at the foot of the rules): the scrolling
+   body fades out over its last 26 px instead of cutting a line in half */
+:root .sk-panel-body {
+	-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+	mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+}
+
+/* round 8 (P6: line captions ~7 px, symbol names 10.5 px on a phone): >= 12 px */
+:root .sk-line { font-size: 13px; }
+@media (max-width: 640px) {
+	:root .sk-pay-grid .sk-pay-name { font-size: 12px; letter-spacing: 0; }
+	:root .sk-pay-grid .sk-mult small { font-size: 12px; }
+	:root .sk-cash { font-size: 13px; }
+	:root .sk-lines { gap: 0.8rem; }
+}

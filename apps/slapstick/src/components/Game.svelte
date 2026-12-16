@@ -21,6 +21,7 @@
 	import HouseWide from './HouseWide.svelte';
 	import { stateBigWin } from '../game/stateBigWin.svelte';
 	import StageShadow from './StageShadow.svelte';
+	import PortraitApron from './PortraitApron.svelte';
 	import { UI, UiGameName, setMetalTextTheme, setUiSkin } from 'components-ui-pixi';
 	import { GameVersion, Modals } from 'components-ui-html';
 	import PayTableContent from './PayTableContent.svelte';
@@ -167,7 +168,7 @@
 				// round 5 (P1c): THE GRAND FINALE panel (Win.svelte pfin: 1080x1920
 				// painting covering the canvas): he dances inside it, under the amount
 				const H = ((1.02 * Math.max(visibleW, ((canvas.height / main.scale) * 1080) / 1920)) * 1920) / 1080;
-				return { x: main.width / 2, y: main.height / 2 + 0.213 * H, height: 0.302 * H, showCamera: false }; // round 7b (T11): a touch bigger, still under MAX WIN // round 6 (M7): Pip ~1.25x (the room under MAX WIN), he fills the panel's black
+				return { x: main.width / 2, y: main.height / 2 + 0.19 * H, height: 0.28 * H, showCamera: false }; // round 8 (P5): clear of the amount above and the MAX WIN ticket below, MAX WIN moved to its own ticket under him // round 7b (T11): a touch bigger, still under MAX WIN // round 6 (M7): Pip ~1.25x (the room under MAX WIN), he fills the panel's black
 			}
 			const frameBottom = board.y + FRAME_GEOM.visibleH * 0.5 * board.scale;
 			const deskTop = toMainY(canvas.height - canvas.width * 0.44);
@@ -502,8 +503,16 @@
 
 		<!-- the front row of the house: over the footlights, under the bar (desktop base game); judge round 7: under the
 		     transition so the film-leader disc never shows heads over it -->
+		<!-- round 8 (P5): on a phone Pip stands on a forestage strip cut from the theatre's own apron, behind the front row -->
+		{#if context.stateLayoutDerived.layoutType() === 'portrait' && !stateBigWin.finaleUp && pipPlacement.height > 0}
+			{@const mainP = context.stateLayoutDerived.mainLayout()}
+			{@const cvP = context.stateLayoutDerived.canvasSizes()}
+			<MainContainer>
+				<PortraitApron left={mainP.width / 2 - cvP.width / 2 / mainP.scale} width={cvP.width / mainP.scale} feetY={pipPlacement.y} />
+			</MainContainer>
+		{/if}
 		<MainContainer>
-			<Audience visible={!curtainState.active && (houseCam.t <= 0 || context.stateLayoutDerived.layoutType() === 'portrait')} />
+			<Audience visible={!curtainState.active && curtainState.boardA >= 0.99 && (houseCam.t <= 0 || context.stateLayoutDerived.layoutType() === 'portrait')} />
 		</MainContainer>
 		<!-- round 6: line-win plaques over the front row's hats -->
 		<MainContainer>

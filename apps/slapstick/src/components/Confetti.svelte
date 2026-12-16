@@ -23,7 +23,7 @@
 	import { prefersReducedMotion } from '../game/animationConfig';
 	import LAYOUT from '../game/audience.json';
 
-	type Props = { mode: 'stage' | 'card'; emit?: boolean; tier?: number };
+	type Props = { mode: 'stage' | 'card'; emit?: boolean; tier?: number; /** round 8 (P2): a change fires one burst from the frame's top corners */ burstKey?: number };
 	const props: Props = $props();
 
 	const context = getContext();
@@ -92,6 +92,15 @@
 			},
 		});
 	}
+
+	let lastBurst = 0;
+	$effect(() => {
+		const k = props.burstKey ?? 0;
+		if (k > lastBurst) {
+			lastBurst = k;
+			burst(70);
+		}
+	});
 
 	const RATE = [10, 14, 19, 25, 36];
 	let acc = 0;

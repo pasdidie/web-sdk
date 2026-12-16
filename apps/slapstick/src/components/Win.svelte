@@ -136,13 +136,18 @@
 	};
 
 	let rafId = 0;
+	// round 8 (P2): GRAND FINALE hold
+	let confettiBurst = $state(0);
+	let finSwayT0 = $state(-1);
 	// round 4: the final amount breathes while the card holds (1 -> 1.05, 1.2 s)
 	let holdPulse = $state(1);
+	let finSway = $state(0);
 	let sweep = $state(-1); // light sweep across THE GRAND FINALE, 0..1 every 2.5 s
 	$effect(() => {
 		if (!bigDone || !show || prefersReducedMotion()) {
 			holdPulse = 1;
 			sweep = -1;
+			finSway = 0;
 			return;
 		}
 		const t0 = performance.now();
@@ -151,6 +156,7 @@
 			holdPulse = 1.025 - 0.025 * Math.cos((tt / 1.2) * Math.PI * 2);
 			const ph = (tt % 2.5) / 0.9;
 			sweep = finale && ph <= 1 ? ph : -1;
+			finSway = finale && finSwayT0 > 0 ? Math.min(1, (ts - finSwayT0) / 600) * 0.0262 * Math.sin(((ts - finSwayT0) / 2400) * Math.PI * 2) : 0;
 			id = requestAnimationFrame(f);
 		});
 		return () => cancelAnimationFrame(id);
@@ -294,12 +300,18 @@
 		// hold the final card; a press closes it now
 		// round 3 (all three judges: the 5,000x card closed itself after ~1 s under
 		// PRESS ANYWHERE): THE GRAND FINALE stays until a press (8 s in autoplay)
-		const holdP =
-			finalAlias === 'max'
-				? stateBet.autoSpinsCounter > 0
-					? sleep(8000)
-					: new Promise<void>(() => {})
-				: sleep(repeat ? REPEAT_HOLD_MS : HOLD_MS);
+		// round 8 (P2: the GRAND FINALE hold was dead): a second confetti burst,
+		// the house's ovation lift, the card sways, Pip tosses his hat at 2 s; the
+		// card holds 3 s (8 s in autoplay was the old rule), a press closes it sooner
+		if (finalAlias === 'max') {
+			finSwayT0 = performance.now();
+			confettiBurst++;
+			context.eventEmitter.broadcast({ type: 'audienceReact', kind: 'ovation' } as any);
+			setTimeout(() => {
+				if (finale) context.eventEmitter.broadcast({ type: 'pipGesture', kind: 'hatToss' } as any);
+			}, 2000);
+		}
+		const holdP = finalAlias === 'max' ? sleep(3000) : sleep(repeat ? REPEAT_HOLD_MS : HOLD_MS);
 		await Promise.race([holdP, new Promise<void>((r) => (close = r))]);
 		close = () => {};
 		skip = () => {};
@@ -364,6 +376,7 @@
 			show = false;
 			tier = -1;
 			finale = false;
+			finSwayT0 = -1;
 			stateBigWin.cardUp = false;
 		},
 		winUpdate: async (emitterEvent) => {
@@ -511,7 +524,7 @@
 		const x = mainL.width / 2;
 		const y = mainL.height / 2 + (0.535 - 0.5) * H;
 		return { on: portrait && finMax, x, y, W, H, // round 5 (P1c): larger lettering in the upper half, Pip dances under it (Game.svelte pipPlacement)
-		width: (0.4 * W * 0.68) / (0.62 * 1.35), captionY: y + 0.214 * H, textDy: -0.172 * H }; // round 6 (M7): the digits keep ~12 px inside the bulbs
+		width: (1.12 * (0.4 * W * 0.68)) / (0.62 * 1.35), captionY: y + 0.214 * H, textDy: -0.176 * H }; // round 8 (P5): words and amount 1.12x // round 6 (M7): the digits keep ~12 px inside the bulbs
 	});
 	// the finale plate's width: covers the visible canvas around the card panel
 	const gfW = $derived.by(() => {
@@ -550,7 +563,7 @@
 		{/if}
 		<!-- the cinema shower falls behind the card, never over the amount -->
 		<WinCoins emit={!bigDone} levelAlias={tierData?.alias ?? 'big'} />
-		<Confetti mode="card" emit={!bigDone || finale} tier={Math.max(0, tier) + (finale ? 1 : 0)} />
+		<Confetti mode="card" emit={!bigDone || finale} tier={Math.max(0, tier) + (finale ? 1 : 0)} burstKey={confettiBurst} />
 
 		<MainContainer>
 			{#if portrait && !wide}
@@ -560,16 +573,21 @@
 			     drapes, valance and the marquee card), its card panel centred on the
 			     card and the plate always covering the whole screen. Always mounted
 			     (a late {#if} mount went on TOP of the card: an empty finale card) -->
-			<Sprite key="card_grandfinale_portrait" anchor={{ x: 0.5, y: 0.535 }} x={pfin.x} y={pfin.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} width={pfin.W} height={pfin.H} visible={pfin.on} />
-			<Sprite key="card_grandfinale" anchor={{ x: 0.505, y: 0.52 }} x={cardAt.x} y={cardAt.y - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} width={gfW} height={gfW * (1080 / 1920)} visible={finMax && !portrait} />
-			<!-- round 4 (#5): THE GRAND FINALE's own painted bulbs chase round the card (lights cut from the painting) -->
-			<Container x={cardAt.x - 0.005 * gfW} y={cardAt.y - 0.02 * gfW * (1080 / 1920) - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} visible={finMax && !portrait}>
-				<MarqueeBulbs set="card" item="grandfinale" base={false} width={gfW} mode={finMax && !portrait ? 'spin' : 'off'} seed={0.1} />
-			</Container>
-			<Container x={pfin.x} y={pfin.y - 0.035 * pfin.H - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} visible={pfin.on}>
-				<MarqueeBulbs set="card" item="grandfinale_portrait" base={false} width={pfin.W} mode={pfin.on ? 'spin' : 'off'} seed={0.1} />
-			</Container>
-			<Container x={pfin.on ? pfin.x : cardAt.x + finShift} y={(pfin.on ? pfin.y + pfin.textDy : cardAt.y) - exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)} alpha={1} scale={finale ? cardSlam.current : 1}>
+			<!-- round 8 (P2): the whole GRAND FINALE (plate, bulbs, words) sways as one, around the card -->
+			{@const exitY = exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)}
+			{@const gx = pfin.on ? pfin.x : cardAt.x}
+			{@const gy = (pfin.on ? pfin.y : cardAt.y) - exitY}
+			<Container x={gx} y={gy} rotation={finMax ? finSway : 0} scale={finMax && finSway !== 0 ? 1.05 : 1}>
+				<Sprite key="card_grandfinale_portrait" anchor={{ x: 0.5, y: 0.535 }} width={pfin.W} height={pfin.H} visible={pfin.on} />
+				<Sprite key="card_grandfinale" anchor={{ x: 0.505, y: 0.52 }} width={gfW} height={gfW * (1080 / 1920)} visible={finMax && !portrait} />
+				<!-- round 4 (#5): THE GRAND FINALE's own painted bulbs chase round the card (lights cut from the painting) -->
+				<Container x={-0.005 * gfW} y={-0.02 * gfW * (1080 / 1920)} visible={finMax && !portrait}>
+					<MarqueeBulbs set="card" item="grandfinale" base={false} width={gfW} mode={finMax && !portrait ? 'spin' : 'off'} seed={0.1} />
+				</Container>
+				<Container y={-0.035 * pfin.H} visible={pfin.on}>
+					<MarqueeBulbs set="card" item="grandfinale_portrait" base={false} width={pfin.W} mode={pfin.on ? 'spin' : 'off'} seed={0.1} />
+				</Container>
+			<Container x={pfin.on ? 0 : finShift} y={pfin.on ? pfin.textDy : 0} alpha={1} scale={finale ? cardSlam.current : 1}>
 				<WinAnimation animationMap={winLevelData.animation} {tier} wide={wide || portrait} finale={finale && tier >= TIERS.length - 1} width={cardAt.width} onlanded={() => { if (landed && !cardSettled) cardSettled = true; }}>
 					<Container scale={pfin.on ? pfin.width / nominalW : textScale}>
 					{#key tier}
@@ -604,7 +622,7 @@
 					{#if tierData?.alias === 'max' && sweep >= 0}
 						<BaseSprite texture={getHaloTexture()} anchor={0.5} x={(sweep - 0.5) * cardInnerW * 1.5} y={-SYMBOL_SIZE * 1.2} width={SYMBOL_SIZE * 1.1} height={SYMBOL_SIZE * 2.2} alpha={0.5 * Math.sin(sweep * Math.PI)} blendMode="add" />
 					{/if}
-					{#if tierData?.alias === 'max'}
+					{#if tierData?.alias === 'max' && !pfin.on}
 						<PopIn y={SYMBOL_SIZE * 0.95}>
 							<Text
 								anchor={0.5}
@@ -615,6 +633,14 @@
 					{/if}
 					</Container>
 				</WinAnimation>
+			</Container>
+			{#if pfin.on && bigDone}
+				<!-- round 8 (P5: a hairline "MAX WIN 5,000x" over Pip's hat): a proper caption on the ticket plate, at the panel's foot -->
+				<PopIn y={0.168 * pfin.H}>
+					<MarqueeBulbs item="ticket" width={pfin.W * 0.36} mode="gala" seed={0.45} />
+					<Text anchor={0.5} y={2} text={`${t('MAX WIN')} ${MAX_WIN_X.toLocaleString('en-US')}×`} style={{ fontFamily: 'Limelight, serif', fontSize: pfin.W * 0.034, fill: 0xffffff, letterSpacing: 3 }} />
+				</PopIn>
+			{/if}
 			</Container>
 		</MainContainer>
 

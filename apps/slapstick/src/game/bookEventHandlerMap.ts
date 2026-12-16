@@ -67,6 +67,25 @@ const syncCap = (bookEvents: BookEvent[] | undefined) => {
 };
 const capped = (amount: number) => Math.min(amount, stateBigWin.cap, MAX_WIN_BOOK);
 // the round total already paid before this event (the last setTotalWin)
+// round 8 (P0): the round total at a book event: the last setTotalWin before it,
+// else the round's finalWin, never less than the event's own amount
+const roundTotalOf = (bookEvents: BookEvent[] | undefined, index: number, own: number) => {
+	const stw = _.findLast(bookEvents ?? [], (e) => e.type === 'setTotalWin' && ((e as any).index ?? -1) < index) as any;
+	const fw = _.findLast(bookEvents ?? [], (e) => e.type === 'finalWin') as any;
+	return Math.max(own, stw?.amount ?? fw?.amount ?? own);
+};
+// round 8 (P0): dev-only check that the end card, the bar and the round's payout
+// agree at the end of every round (import.meta.env.DEV is false in the production
+// build, the whole body is dropped there)
+let cardTotal = -1;
+const assertTotals = (pay: number) => {
+	if (!import.meta.env.DEV) return;
+	const bar = stateBet.winBookEventAmount;
+	const bad = Math.abs(bar - pay) > 0.5 || (cardTotal >= 0 && Math.abs(cardTotal - pay) > 0.5);
+	if (bad) console.error(`[slapstick totals] card ${cardTotal} bar ${bar} payout ${pay}`);
+	const g = globalThis as any;
+	g.__slTotals = [...(g.__slTotals ?? []), { card: cardTotal, bar, pay, ok: !bad }];
+};
 const roundTotalBefore = (bookEvents: BookEvent[], index: number) =>
 	((_.findLast(bookEvents, (e) => e.type === 'setTotalWin' && (e as any).index < index) as any)?.amount ?? 0) as number;
 
@@ -87,17 +106,22 @@ const PLAIN_WIN = winLevelMap[5 as WinLevel];
 // inside a feature a spin only gets its full-screen card from 50x the bet,
 // and in a bought round from 60 % of its price; smaller spins are told on the
 // board (the medium presentation), the round's end card tells the total
+// round 8 (P1: a full card on almost every Premiere / Matinee spin): inside free
+// spins a spin gets its full-screen card only when its win reaches a tier NOT yet
+// shown this round (each tier at most once) and at least 15x (bought rounds: 30 %
+// of their price, Matinee 24x, Premiere 52.5x); every other win is the inline
+// plaque over the board (<= 0.8 s)
 const featureCardFloor = () => {
 	const mode = stateBetDerived.activeBetMode();
 	const cost = !mode || mode.type === 'default' ? 1 : (mode.costMultiplier ?? 1);
-	return Math.max(50, cost > 2 ? cost * 0.6 : 0);
+	return Math.max(15, cost > 2 ? cost * 0.3 : 0);
 };
-const inlineInFeature = (setWin: BookEventOfType<'setWin'> | undefined) =>
-	!!setWin &&
-	stateGame.gameType === 'freegame' &&
-	winLevelMap[setWin.winLevel as WinLevel]?.type === 'big' &&
-	winLevelMap[setWin.winLevel as WinLevel]?.alias !== 'max' &&
-	setWin.amount / BOOK_AMOUNT_MULTIPLIER < featureCardFloor();
+const inlineInFeature = (setWin: BookEventOfType<'setWin'> | undefined) => {
+	if (!setWin || stateGame.gameType !== 'freegame') return false;
+	const lvl = winLevelMap[setWin.winLevel as WinLevel];
+	if (lvl?.type !== 'big' || lvl.alias === 'max' || stateBigWin.maxWin) return false;
+	return setWin.amount / BOOK_AMOUNT_MULTIPLIER < featureCardFloor() || bigTierIndex(lvl.alias) <= stateBigWin.roundTop;
+};
 
 const winLevelSoundsPlay = ({ winLevelData, music = true }: { winLevelData: WinLevelData; music?: boolean }) => {
 	// big wins take the whole stage (like the free spins intro / outro): the
@@ -347,7 +371,11 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 
 		// round 7 (T6: about 4 s for a $2 win): a win under 5x the bet is ONE step of
 		// ~0.9 s, like turbo: every winning line lit at once with its plaque, then clear
-		const oneStep = !bigNext && (stateBet.isTurbo || spinTotal < 5 * BOOK_AMOUNT_MULTIPLIER);
+		// round 8 (P1): a feature win told inline (no card) is the same one step, 0.8 s
+		const inlineWin = inlineInFeature(nextSetWin) && !capNext;
+		// round 8 (P7): under 3x the whole presentation stays under 1 s, no tally
+		const tiny = spinTotal < 3 * BOOK_AMOUNT_MULTIPLIER;
+		const oneStep = !bigNext && (stateBet.isTurbo || spinTotal < 5 * BOOK_AMOUNT_MULTIPLIER || inlineWin || stateGame.gameType === 'freegame');
 		if (oneStep) {
 			// round 6 (M3): turbo tells a win under the big-win threshold in ~0.5 s:
 			// every line lit at once with its plaque, the bar takes the total
@@ -358,12 +386,14 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 				stateGame.winLine = wins[0].positions;
 			} else {
 				stateGame.winAllLines = wins.map((w) => w.positions);
+				stateGame.winBannerQuiet = tiny;
 				stateGame.winBanner = spinTotal;
 			}
+			if (inlineWin) eventEmitter.broadcast({ type: 'pipMood', mood: 'winMedium' });
 			eventEmitter.broadcast({ type: 'boardShow' });
 			if (!stateBet.isTurbo && !subBet) eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_small' });
 			playCells(all);
-			await wait(stateBet.isTurbo ? 480 : 900);
+			await wait(stateBet.isTurbo ? 480 : tiny ? 760 : 800);
 			for (const p of all) {
 				const sym = symAt(p);
 				sym.oncomplete = () => {};
@@ -372,6 +402,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			pending.clear();
 			stateGame.winAllLines = [];
 			stateGame.winBanner = 0;
+			stateGame.winBannerQuiet = false;
 		} else if (wins.length === 1) {
 			const win = wins[0];
 			const amount = lineAmount(win);
@@ -587,7 +618,12 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// (15/30/50/100x), so a 300x spin showed SENSATIONAL and the 312x end card
 		// then said WHAT LUCK. The end card uses the per-spin scale so the tiers
 		// never step down within a round.
-		const totalX = capped(bookEvent.amount) / BOOK_AMOUNT_MULTIPLIER;
+		// round 8 (P0, compliance): freeSpinEnd.amount is the free games only; the
+		// spin that triggered them may have paid too (37k of 200k Matinee books:
+		// card $32.00, bar $33.00). The end card, the bar and the balance all tell
+		// the ROUND total: the last setTotalWin before this event (else finalWin).
+		const roundTotal = capped(roundTotalOf(bookEvents, (bookEvent as any).index, bookEvent.amount));
+		const totalX = roundTotal / BOOK_AMOUNT_MULTIPLIER;
 		const perSpinLevel = totalX >= 5000 ? 10 : totalX >= 100 ? 9 : totalX >= 50 ? 8 : totalX >= 30 ? 7 : totalX >= 15 ? 6 : 0;
 		const endLevel = Math.max(bookEvent.winLevel, perSpinLevel) as WinLevel;
 		const winLevelData = winLevelMap[endLevel];
@@ -610,16 +646,19 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		eventEmitter.broadcast({ type: 'pipMood', mood: noCheer ? 'winSmall' : winLevelData?.type === 'big' ? 'winBig' : 'winMedium' });
 		eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_youwon_panel' });
 		winLevelSoundsPlay({ winLevelData: noCheer && winLevelData?.type === 'big' ? PLAIN_WIN : winLevelData });
+		// round 8 (P0): the card, the bar and the balance tell the same round total
+		stateBet.winBookEventAmount = roundTotal;
+		cardTotal = roundTotal;
 		await eventEmitter.broadcastAsync({
 			type: 'freeSpinOutroCountUp',
-			amount: capped(bookEvent.amount),
+			amount: roundTotal,
 			winLevelData,
 			belowCost: noCheer,
 		});
 		winLevelSoundsStop();
 		eventEmitter.broadcast({ type: 'freeSpinOutroHide' });
 		}
-		if (capTold) stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, capped(bookEvent.amount));
+		stateBet.winBookEventAmount = capTold ? Math.max(stateBet.winBookEventAmount, roundTotal) : roundTotal;
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 		eventEmitter.broadcast({ type: 'freeSpinCounterHide' });
 		stateUi.freeSpinCounterShow = false;
@@ -632,7 +671,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		await eventEmitter.broadcastAsync({
 			type: 'transition',
 			title: 'THE END',
-			fade: capped(bookEvent.amount) < 5 * BOOK_AMOUNT_MULTIPLIER,
+			// round 8 (P2): THE END only for a 15x+ round that also paid its price
+			fade: roundTotal < 15 * BOOK_AMOUNT_MULTIPLIER || under,
 			onClosed: () => {
 				stateGame.gameType = 'basegame';
 				setHouseStage(false);
@@ -714,7 +754,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// round 6 (M3): a win under 5x the bet has no count-up ceremony: its plaque
 		// came with the highlight and the bar already reads it. Turbo: the same
 		// for every win under the big-win threshold.
-		if (!isBig && !stateGame.holdActive && (amount < 5 * BOOK_AMOUNT_MULTIPLIER || stateBet.isTurbo || winCut.cut)) {
+		if (!isBig && !stateGame.holdActive && (amount < 5 * BOOK_AMOUNT_MULTIPLIER || stateBet.isTurbo || winCut.cut || inlineInFeature(bookEvent) || stateGame.gameType === 'freegame')) {
 			stateBigWin.from = 0;
 			stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, Math.min(capped(Infinity), bankedBefore + amount));
 			return;
@@ -744,6 +784,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 	finalWin: async (bookEvent: BookEventOfType<'finalWin'>) => {
 		// judge round 11: a capped Silver Reels round already had THE GRAND FINALE card
 		const capTold = stateBigWin.maxWin;
+		const payout = capped(bookEvent.amount);
 		stateBigWin.maxWin = false;
 		stateBigWin.cap = Infinity;
 		stateBigWin.roundTop = -1;
@@ -766,6 +807,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			const holdTold = stateBigWin.holdTold;
 			stateBigWin.holdTold = 0;
 			if (!capTold && !(holdTold > 0 && Math.abs(holdTold - amount) < 1)) {
+			cardTotal = amount;
 			eventEmitter.broadcast({ type: 'freeSpinOutroShow' });
 			eventEmitter.broadcast({ type: 'pipMood', mood: under ? 'winSmall' : winLevelData?.type === 'big' ? 'winBig' : 'winMedium' });
 			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_youwon_panel' });
@@ -784,7 +826,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			await eventEmitter.broadcastAsync({
 				type: 'transition',
 				title: 'THE END',
-				fade: amount < 5 * BOOK_AMOUNT_MULTIPLIER,
+				fade: amount < 15 * BOOK_AMOUNT_MULTIPLIER || under,
 				onClosed: async () => {
 					setHouseStage(false);
 					await eventEmitter.broadcastAsync({ type: 'holdHide', instant: true } as any);
@@ -797,6 +839,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// game, so the bar shows the spin amount again (not the bonus price)
 		// and autoplay is available. The SDK only did this on the next press.
 		// Not in a replay: the replay keeps showing the real cost (guideline 174).
+		assertTotals(payout);
+		cardTotal = -1;
 		if (!stateUrlDerived.replay() && stateBetDerived.activeBetMode()?.type === 'buy') stateBet.activeBetModeKey = stateGame.modeAfterBuy || 'BASE';
 	},
 	// v2: base game pie gag. Pip winds up and throws; PieGag.svelte flies one
