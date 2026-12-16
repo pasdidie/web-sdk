@@ -52,6 +52,8 @@ export default {
 	house_c24: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/house/house_c24.webp', import.meta.url).href, lazy: true },
 	// Tomato (whole / flight / splat): cut from assets/raw/ideas/T1_tomato*.png, thrown on a rare boo.
 	aud2_atlas: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/audience/aud2_atlas.webp', import.meta.url).href },
+	// round 6 art: audience in-between frames (assets/processed/r6, graded by tools/assets/build_r6_audience.py)
+	aud3_atlas: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/audience/aud3_atlas.webp', import.meta.url).href, lazy: true },
 	// round 4 art: the tomato boy on his feet, at the row's scale (assets/processed/r4, atlas scale 0.72)
 	kid_windup: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/audience/kid_windup.webp', import.meta.url).href, lazy: true },
 	kid_throw: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/audience/kid_throw.webp', import.meta.url).href, lazy: true },
@@ -155,7 +157,10 @@ export default {
 	title_premiere: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/title_premiere.webp', import.meta.url).href },
 	title_freespins10: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/title_freespins10.webp', import.meta.url).href },
 	title_fullhouse: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/title_fullhouse.webp', import.meta.url).href },
-	title_theend: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/title_theend.webp', import.meta.url).href },
+	// round 6 art: THE END as full engraved cards, and the Silver Reels flight chip
+	card_theend_landscape: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/card_theend_landscape.webp', import.meta.url).href },
+	card_theend_portrait: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/cards/card_theend_portrait.webp', import.meta.url).href },
+	chip_canister: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/hold/chip_canister_160.webp', import.meta.url).href },
 	// r3 painted button kit + paytable cartouche (blank, labels in code)
 	btn_primary: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/r3/btn_primary.webp', import.meta.url).href },
 	btn_primary_pressed: { type: 'sprite', src: new URL('../../assets/sprites/slapstick/ui/r3/btn_primary_pressed.webp', import.meta.url).href },

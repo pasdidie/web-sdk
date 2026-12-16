@@ -442,6 +442,9 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 				// round 4 (animation supervisor): the cloth parts (700 ms), a 150 ms
 				// beat, then ONE 900 ms pull-back; the HUD comes in during the move
 				const beat = stateBet.isTurbo ? 0 : 850;
+				// pass b: the three projectors that won the feature pulse once more while the
+				// shot holds, so the hold reads as a beat and not as a stall
+				if (!stateBet.isTurbo) void animateSymbols({ positions: bookEvent.positions });
 				camIn = new Promise<void>((r) => setTimeout(r, beat)).then(() => houseCamIn('freegame'));
 				setTimeout(showHud, beat + (stateBet.isTurbo ? 250 : 450));
 			},
@@ -619,7 +622,14 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const quiet = belowCost(bookEvents);
 		const winLevelData = levelData?.type === 'big' && (quiet || inlineInFeature(bookEvent)) ? PLAIN_WIN : levelData;
 		// never more than this spin may add under the round cap
-		const amount = Math.max(0, Math.min(bookEvent.amount, capped(Infinity) - roundTotalBefore(bookEvents, (bookEvent as any).index)));
+		// pass b (a 10x line win + a 6x collect showed "BRAVO! $6.00"): the setWin that
+		// follows a projector collect is the WHOLE spin (lines + haul), so what was
+		// banked before it is the total before this spin's reveal, not before this event
+		const selfIdx = (bookEvent as any).index ?? -1;
+		const lastReveal: any = _.findLast(bookEvents, (e: any) => e.type === 'reveal' && (e.index ?? -1) < selfIdx);
+		const afterCollect = bookEvents.some((e: any) => e.type === 'canisterCollect' && (e.index ?? -1) < selfIdx && (e.index ?? -1) > (lastReveal?.index ?? -1));
+		const bankedBefore = roundTotalBefore(bookEvents, afterCollect ? (lastReveal?.index ?? selfIdx) : selfIdx);
+		const amount = Math.max(0, Math.min(bookEvent.amount, capped(Infinity) - bankedBefore));
 		const isBig = winLevelData?.type === 'big';
 
 		// round 3 (motion judge: a card counted the lines, left, the collect played,
@@ -652,14 +662,14 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const repeat = isBig && stateGame.gameType === 'freegame' && tierIdx <= stateBigWin.roundTop;
 		if (isBig && stateGame.gameType === 'freegame') stateBigWin.roundTop = Math.max(stateBigWin.roundTop, tierIdx);
 		const variant = isBig ? stateBigWin.variant++ : 0;
-		if (isBig) stateBigWin.barTotal = Math.min(capped(Infinity), roundTotalBefore(bookEvents, (bookEvent as any).index) + amount);
+		if (isBig) stateBigWin.barTotal = Math.min(capped(Infinity), bankedBefore + amount);
 
 		// round 6 (M3): a win under 5x the bet has no count-up ceremony: its plaque
 		// came with the highlight and the bar already reads it. Turbo: the same
 		// for every win under the big-win threshold.
 		if (!isBig && !stateGame.holdActive && (amount < 5 * BOOK_AMOUNT_MULTIPLIER || stateBet.isTurbo)) {
 			stateBigWin.from = 0;
-			stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, Math.min(capped(Infinity), roundTotalBefore(bookEvents, (bookEvent as any).index) + amount));
+			stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, Math.min(capped(Infinity), bankedBefore + amount));
 			return;
 		}
 		eventEmitter.broadcast({ type: 'winShow' });
@@ -679,8 +689,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// read $44.68): the card has told the amount, the bar takes it while the
 		// card is still up (Readout snaps then), before the card leaves
 		if (isBig) {
-			const before = roundTotalBefore(bookEvents, (bookEvent as any).index);
-			stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, Math.min(capped(Infinity), before + amount));
+			stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, Math.min(capped(Infinity), bankedBefore + amount));
 		}
 		eventEmitter.broadcast({ type: 'winHide' });
 		if (isBig) eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });

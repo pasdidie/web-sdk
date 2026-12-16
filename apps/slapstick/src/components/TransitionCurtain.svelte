@@ -254,10 +254,16 @@
 		// screens the card is a little narrower and hangs higher, clear of his hat
 		const cw = Math.min(W * (W < H ? 0.72 : 0.46), H * 0.62 * CARD_RATIO);
 		const ch = cw / CARD_RATIO;
-		const tex = app.stateApp.loadedAssets?.intertitle_frame as PIXI.Texture | undefined;
+		const LA = app.stateApp.loadedAssets as Record<string, PIXI.Texture | undefined> | undefined;
+		// round 6 art: THE END is a whole engraved card (landscape / portrait painting);
+		// the 10 FREE SPINS entry hangs on the big wins' bulb-frame marquee card
+		const fullCard = letterKey === 'title_theend' ? LA?.[W < H ? 'card_theend_portrait' : 'card_theend_landscape'] : undefined;
+		const marquee = letterKey === 'title_freespins10' ? LA?.card_marquee : undefined;
+		const tex = fullCard ?? marquee ?? LA?.intertitle_frame;
 		if (tex && cardSprite.texture !== tex) cardSprite.texture = tex;
-		cardSprite.width = cw;
-		cardSprite.height = ch;
+		const bw = fullCard ? (W < H ? W * 0.56 : cw) : marquee ? cw * 1.12 : cw;
+		cardSprite.width = bw;
+		cardSprite.height = tex && (fullCard || marquee) ? (bw * tex.height) / tex.width : ch;
 		flashLayer.width = W;
 		flashLayer.height = H;
 		// portrait: a touch left of centre, Pip stands right of it
@@ -296,14 +302,14 @@
 			const ah = Math.min(ch * (line2 ? 0.46 : 0.62), (aw * art.height) / art.width);
 			titleArt.scale.set(ah / art.height);
 			titleArt.y = txtBig.y;
-			titleArt.visible = true;
+			titleArt.visible = !fullCard;
 			txtBig.visible = false;
 		} else {
 			titleArt.visible = false;
-			txtBig.visible = true;
+			txtBig.visible = !fullCard;
 		}
 		txtSub.y = ch * 0.17;
-		txtSub.visible = !digit && !!line2;
+		txtSub.visible = !digit && !!line2 && !fullCard;
 		// the leader: crosshair, two rings and a sweeping hand that wipes the
 		// field darker behind the digit, one turn per number
 		leader.clear();

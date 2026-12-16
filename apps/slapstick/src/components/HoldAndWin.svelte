@@ -660,9 +660,9 @@
 				{#if f.chip}
 					<!-- round 6 (N1): a small canister chip carries its value (was bare white text) -->
 					<Container x={f.x0 + (tx - f.x0) * e} y={f.y0 + (ty - f.y0) * e - Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.55} scale={1 - 0.3 * u} alpha={Math.max(0, fa)}>
-						<Sprite key="sym_C" anchor={0.5} width={SYMBOL_SIZE * 0.86} height={SYMBOL_SIZE * 0.86} />
-						<Sprite key="enamel_plate_dark" anchor={0.5} y={SYMBOL_SIZE * 0.22} width={SYMBOL_SIZE * 0.84} height={SYMBOL_SIZE * 0.84 * 0.44} />
-						<Text anchor={0.5} y={SYMBOL_SIZE * 0.22} text={f.text.replace(/\.00(?=\D*$)/, '')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (f.text.length > 7 ? 0.22 : 0.28), fill: 0xffffff }} />
+						<!-- round 6 art: the painted chip (160x119), its value drawn large across the lid and the plate -->
+						<Sprite key="chip_canister" anchor={0.5} width={SYMBOL_SIZE * 0.95} height={SYMBOL_SIZE * 0.95 * (119 / 160)} />
+						<Text anchor={0.5} y={SYMBOL_SIZE * 0.08} text={f.text.replace(/\.00(?=\D*$)/, '')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (f.text.length > 7 ? 0.26 : 0.34), fill: 0xffffff, stroke: { color: 0x000000, width: 7, join: 'round' } }} />
 					</Container>
 				{:else}
 					<Text anchor={0.5} alpha={Math.max(0, fa)} x={f.x0 + (tx - f.x0) * e} y={f.y0 + (ty - f.y0) * e - Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.6} scale={1 - 0.2 * u} text={f.text} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.5, fill: 0xffffff, stroke: { color: 0x000000, width: 9, join: 'round' } }} />

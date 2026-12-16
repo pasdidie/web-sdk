@@ -42,6 +42,8 @@
 	import { SYMBOL_SIZE } from '../game/constants';
 	import { houseWideAvailable } from '../game/stage';
 	import LAYOUT from '../game/audience2.json';
+	// round 6 art: in-between frames (clapO, clapM, cheerH, cheerT2, idle), tools/assets/build_r6_audience.py
+	import LAYOUT3 from '../game/audience3.json';
 
 	// mode 'house': the same spectators as the nearest row of the wide shot
 	// (bonus features), along the whole bar, in front of the painted stalls
@@ -99,6 +101,9 @@
 		ghost: PIXI.Sprite;
 		fadeT0: number;
 		fadeDur?: number;
+		ts?: number;
+		ghostTs?: number;
+		idleUntil?: number;
 		nextAct?: number;
 		riseT0: number; // when he rose into a clap / cheer / boo
 		beat: number;
@@ -179,6 +184,64 @@
 		}
 		return { t, f };
 	};
+	// any frame of either atlas by its id; `ts` = sprite scale that brings it to the row's size
+	const FRAMES3 = (LAYOUT3 as any).frames as Record<string, Frame>;
+	const K3 = ((LAYOUT3 as any).k as number) ?? 1;
+	let atlas3Ready = false;
+	const frameById = (k: number, id: string) => {
+		const key = `${k}_${id}`;
+		const f2 = FRAMES[key];
+		const f = f2 ?? FRAMES3[key];
+		if (!f) return null;
+		let t = sub.get(key);
+		if (!t) {
+			const atlas = tex(f2 ? 'aud2_atlas' : 'aud3_atlas');
+			if (!atlas) return null;
+			if (!f2 && !atlas3Ready) {
+				atlas3Ready = true;
+				try {
+					atlas.source.autoGenerateMipmaps = true;
+					atlas.source.style.mipmapFilter = 'linear';
+					atlas.source.updateMipmaps?.();
+				} catch {
+					/* renderer without mipmaps */
+				}
+			}
+			t = new PIXI.Texture({ source: atlas.source, frame: new PIXI.Rectangle(f.x, f.y, f.w, f.h) });
+			sub.set(key, t);
+		}
+		const k3 = f2 ? 1 : K3;
+		// the idle frames of spectators 0-5 came back ~7 % larger
+		const ts = (1 / k3) * (!f2 && id === 'idle' && k <= 5 ? 1 / 1.07 : 1);
+		return { t, ax: (f.ax * k3) / f.w, ay: (f.ay * k3) / f.h, ts };
+	};
+	/** swap a spectator's painting with a cross-fade (the old one stays underneath) */
+	const setFrame = (c: Char, id: string, fade: number) => {
+		const r = frameById(c.k, id);
+		if (!r || c.sprite.texture === r.t) return !!r;
+		if (!still && c.sprite.texture !== PIXI.Texture.EMPTY && !c.ghost.visible) {
+			c.ghost.texture = c.sprite.texture;
+			c.ghost.anchor.copyFrom(c.sprite.anchor);
+			c.ghost.tint = c.sprite.tint;
+			c.ghost.visible = true;
+			c.ghostTs = c.ts ?? 1;
+			c.fadeT0 = time;
+			c.fadeDur = fade;
+		}
+		c.sprite.texture = r.t;
+		c.sprite.anchor.set(r.ax, r.ay);
+		c.ts = r.ts;
+		return true;
+	};
+	// round 6 loops (6 frames a second, cross-faded). cheerT2 changes the figure
+	// (hats waved): kept only where it stays the same person on screen
+	const CLAP_SEQ = ['clapO', 'clap', 'clapM', 'clap'];
+	const T2_OK = new Set([1, 2, 6, 7, 9, 10, 11]);
+	const cheerSeq = (k: number) => {
+		const h = k === 5 ? 'cheer' : 'cheerH';
+		return T2_OK.has(k) ? [h, 'cheer', 'cheerT2', 'cheer'] : [h, 'cheer'];
+	};
+
 	const show = (c: Char, pose: Pose) => {
 		const r = frameTex(c.k, pose);
 		if (!r) return false;
@@ -193,6 +256,8 @@
 		}
 		if (pose !== 'calm' && c.shown === 'calm') c.riseT0 = time;
 		c.beat = -1;
+		c.ghostTs = c.ts ?? 1;
+		c.ts = 1;
 		c.sprite.texture = r.t;
 		c.sprite.anchor.set(r.f.ax / r.f.w, r.f.ay / r.f.h);
 		c.shown = pose;
@@ -240,7 +305,7 @@
 		// far row: the heads rise over the footlights, up to the foot of the frame
 		// round 6 (M9/M12): the bigger frame leaves less floor: the hats may rise over
 		// its bottom moulding (9 % of the frame), never over the bottom row's cells
-		const room = deskTop - frameBottom + FRAME_GEOM.visibleH * 0.025 * board.scale;
+		const room = deskTop - frameBottom + FRAME_GEOM.visibleH * 0.05 * board.scale; // pass b: heads as large as in round 5b, up to the frame's foot moulding
 		// from Pip's side (the stage zone's left edge) to the frame's right foot
 		const left = Math.max(toMainX(0), stateBigWin.zone.left - 6);
 		return { ok: ok && room > 34, room, left, deskTop, frameBottom, frameRight, deskRight, boardX: board.x, boardY: board.y, boardScale: board.scale };
@@ -290,7 +355,7 @@
 			c.s = sFar * (closer ? 1.1 : 0.98);
 			c.x = x0 + ((x1 - x0) * i) / (far.length - 1);
 			// the bust is cut by a straight line: it goes under the bar's top edge
-			c.y = p.deskTop + H_REF * (closer ? 0.26 : 0.2) * sFar;
+			c.y = p.deskTop + H_REF * (closer ? 0.38 : 0.33) * sFar;
 		});
 		const near = chars.filter((c) => c.near);
 		const span = p.deskRight - p.frameRight;
@@ -537,7 +602,10 @@
 				if (time < c.nextAct || c.shown !== 'calm') continue;
 				c.nextAct = time + 4 + Math.random() * 2;
 				const r = Math.random();
-				if (r < 0.4) {
+				if (r < 0.34) {
+					// round 6 art: his own idle painting (head turned, hat tipped, glasses lowered)
+					c.idleUntil = time + 1.1 + Math.random() * 0.9;
+				} else if (r < 0.5) {
 					c.actRot = (Math.random() < 0.5 ? -1 : 1) * 0.13;
 					c.actDx = 0;
 					c.actUntil = time + 0.9 + Math.random() * 0.8;
@@ -567,6 +635,7 @@
 			if (c.want !== c.shown && time >= c.wantAt) {
 				show(c, c.want);
 			}
+			if (c.shown === 'calm' && !still && !(c.k === THROWER && throwT0 >= 0)) setFrame(c, time < (c.idleUntil ?? 0) ? 'idle' : 'calm', 0.18);
 			if (still) {
 				c.sprite.position.set(c.x, c.y);
 				c.sprite.scale.set(c.s);
@@ -593,33 +662,31 @@
 				// two hand frames at 6 Hz (apart / together), raised over the hat line
 				// round 6 (N3: a binary pulse at 12 Hz read as a strobe): one sine at 6 Hz
 				// drives the squeeze and the bob, nothing switches
-				const sn = Math.sin((time * 6 * turbo + c.phase) * Math.PI * 2);
-				sx *= 1 - 0.065 * sn;
-				sy *= 1 + 0.045 * sn;
-				dyNow -= 0.028 * h * (0.5 + 0.5 * sn);
+				// round 6 art: hands apart / together / meeting, 6 frames a second, each
+				// change a 120 ms cross-fade; the shoulders bob in phase (one bob per clap)
+				const ph = time * 6 * turbo + c.phase * 1.3;
+				const beat = Math.floor(ph) % CLAP_SEQ.length;
+				if (beat !== c.beat) {
+					c.beat = beat;
+					setFrame(c, CLAP_SEQ[beat], 0.12);
+				}
+				const sn = Math.sin((ph / 2) * Math.PI * 2);
+				sx *= 1 - 0.04 * sn;
+				sy *= 1 + 0.035 * sn;
+				dyNow -= 0.04 * h * (0.5 + 0.5 * sn);
+				dyT -= 0.14 * h; // pass b: they sit up to clap, the hands clear the bar's edge
 				rotT += 0.04 * Math.sin(time * 3 + c.phase);
 			} else if (c.shown === 'cheer') {
 				// round 5b: a real jump (was 0.09 h), and the arms alternate between the two
 				// raised paintings at 6 Hz
-				// round 6 (N3): the two raised paintings alternate at 6 Hz, each change a
-				// 130 ms cross-fade (was a hard toggle at 12 Hz)
-				const beat = Math.floor((time * 6 * turbo + c.phase * 1.5) % 2);
+				// round 6 art: arms half raised / up / hats waved, 6 frames a second,
+				// cross-faded (150 ms into and out of the hat wave)
+				const seq = cheerSeq(c.k);
+				const beat = Math.floor(time * 6 * turbo + c.phase * 1.5) % seq.length;
 				if (beat !== c.beat) {
-					const first = c.beat < 0;
+					const wave = seq[beat] === 'cheerT2' || seq[(beat + seq.length - 1) % seq.length] === 'cheerT2';
 					c.beat = beat;
-					const r2 = frameTex(c.k, beat ? 'clap' : 'cheer');
-					if (r2 && FRAMES[`${c.k}_clap`] && FRAMES[`${c.k}_cheer`] && c.sprite.texture !== r2.t) {
-						if (!first && !c.ghost.visible) {
-							c.ghost.texture = c.sprite.texture;
-							c.ghost.anchor.copyFrom(c.sprite.anchor);
-							c.ghost.tint = c.sprite.tint;
-							c.ghost.visible = true;
-							c.fadeT0 = time;
-							c.fadeDur = 0.13;
-						}
-						c.sprite.texture = r2.t;
-						c.sprite.anchor.set(r2.f.ax / r2.f.w, r2.f.ay / r2.f.h);
-					}
+					setFrame(c, seq[beat], wave ? 0.16 : 0.13);
 				}
 				const amp = 0.2 + cheerLevel * 0.035;
 				dyT -= Math.abs(Math.sin((time + c.phase * 0.21) * (7.5 + cheerLevel) * turbo)) * amp * h;
@@ -667,6 +734,8 @@
 						c.ghost.visible = true;
 						c.fadeT0 = time;
 						c.fadeDur = 0.1;
+						c.ghostTs = c.ts ?? 1;
+						c.ts = 1;
 						c.sprite.texture = t;
 						c.sprite.anchor.set(K.ax / t.width, K.ay / t.height);
 					}
@@ -727,7 +796,7 @@
 			}
 			c.sprite.position.set(c.x + dx, c.y + c.dy + dyNow + (1 - root.alpha) ** 2 * 28);
 			c.sprite.rotation = c.rot + rotNow;
-			c.sprite.scale.set(c.s * sx, c.s * sy);
+			c.sprite.scale.set(c.s * sx * (c.ts ?? 1), c.s * sy * (c.ts ?? 1));
 			if (c.ghost.visible) {
 				const f = (time - c.fadeT0) / (c.fadeDur || 0.09);
 				if (f >= 1) {
@@ -737,7 +806,7 @@
 					c.sprite.alpha = f;
 					c.ghost.position.copyFrom(c.sprite.position);
 					c.ghost.rotation = c.sprite.rotation;
-					c.ghost.scale.copyFrom(c.sprite.scale);
+					c.ghost.scale.set(c.s * sx * (c.ghostTs ?? 1), c.s * sy * (c.ghostTs ?? 1));
 				}
 			}
 		}
