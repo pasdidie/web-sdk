@@ -20,6 +20,7 @@
 		| { type: 'pipCheer' }
 		// pass E: curtain call: he reaches up and hauls the curtain line down
 		| { type: 'pipRope' }
+		| { type: 'pipRethrow' }
 		// judge round 12: a tomato splats on the glass beside him (game/lossGags.ts)
 		| { type: 'pipFlinch' }
 		// round 3b: he sees the tomato coming (the boy in the house winds up)
@@ -55,7 +56,7 @@
 	import { PIP_CAMERA, PIP_CRANK_STEP } from '../game/stage';
 	import SkinnedMesh from './SkinnedMesh.svelte';
 	import { stateBet } from 'state-shared';
-	import { stateBigWin } from '../game/stateBigWin.svelte';
+	import { stateBigWin, pipHand } from '../game/stateBigWin.svelte';
 	import { curtainState } from './TransitionCurtain.svelte';
 
 	import { getContext } from '../game/context';
@@ -296,7 +297,7 @@
 	};
 	// math v6: the pie is 1 spin in 9, so the wind-up is short (PieGag releases
 	// at the same time) and three throws take turns: overarm, sidearm, a lob
-	const THROW_RELEASE_MS = 150;
+	const THROW_RELEASE_MS = 150; // the wind-up; the arm then snaps and the pie leaves the hand 80 ms later (PieGag)
 	let throwIx = -1;
 	const THROWS: { wind: Partial<Pose>; follow: Partial<Pose> }[] = [
 		{ wind: {}, follow: {} },
@@ -418,7 +419,7 @@
 				// the throw jolts the hat: it hops off the head and lands back
 				hatLift.set(28).then(() => hatLift.set(0)).catch(() => {});
 				revertTimer = setTimeout(() => setMood('idle'), 520);
-			}, THROW_RELEASE_MS * (stateBet.isTurbo ? 0.6 : 1)); // same release as PieGag
+			}, THROW_RELEASE_MS * (stateBet.isTurbo ? 0.5 : 1));
 			return;
 		}
 		if (pose.holdMs) revertTimer = setTimeout(() => setMood('idle'), pose.holdMs);
@@ -433,6 +434,19 @@
 		},
 		pipCheer: () => cheer(),
 		pipRope: () => rope(),
+		// round 5b (A2): the arm re-cocks for the second and third pie, then snaps again
+		pipRethrow: () => {
+			if (still || mood !== 'throwPie') return;
+			const T = THROWS[Math.max(0, throwIx)];
+			const W = fitPose({ ...POSES.throwPie, ...T.wind });
+			const F = fitPose({ ...FOLLOW_THROUGH, ...T.follow });
+			armCrank.set(W.armCrank, { instant: true });
+			elbowCrank.set(W.elbowCrank, { instant: true });
+			setTimeout(() => {
+				armCrank.set(F.armCrank);
+				elbowCrank.set(F.elbowCrank);
+			}, 30);
+		},
 		// judge round 12 (portrait loss gags: "Pip barely moves"): the splat makes
 		// him jump, hat up, arms flung, then a worried look at the glass
 		pipBrace: () => {
@@ -1227,6 +1241,13 @@
 	// rig.bones order: root, shoulderL, elbowL, shoulderR, elbowR, hipL, hipR, wristL, wristR, kneeL, kneeR
 	const bones = $derived([I, I, I, I, I, legL[0], legR[0], I, I, legL[1], legR[1]]);
 	const grip = $derived(fkHand(GRIP_R, meshR, SH_R, EL_R, WR_R));
+	// round 5b (A2): the throwing hand, for the pie's spawn point (PieGag)
+	$effect(() => {
+		const h = fkHand(HAND_L, meshL, SH_L, EL_L, WR_L);
+		const r = rot({ x: h.x * (1 + squash * 0.6), y: h.y * (1 - squash) }, bodyRot);
+		pipHand.x = props.x - (bodyX + r.x) * scale;
+		pipHand.y = props.y + (bodyY + r.y) * scale;
+	});
 	// the umbrella frame turns with the hand; at a hanging arm it is upright
 	const umbFrameRot = $derived(meshR.up + meshR.fore + meshR.hand);
 	const hangOffset = Math.PI / 2 - REST_R.fore;

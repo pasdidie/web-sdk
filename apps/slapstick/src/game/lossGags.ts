@@ -28,6 +28,13 @@ let lastDizzy = -Infinity;
 let lastGag: LossGag = 'none';
 let losses = 0;
 let shown = 0;
+// round 5b: a boo is guaranteed on the first dead streak of 4, then at least every 28 losing spins
+let streak = 0;
+let sinceBoo = 0;
+let streakDone = false;
+export const noteWin = () => {
+	streak = 0;
+};
 
 export const pickLossGag = (rand: () => number = Math.random): LossGag => {
 	const now = performance.now() / 1000;
@@ -37,12 +44,20 @@ export const pickLossGag = (rand: () => number = Math.random): LossGag => {
 	if (!turboAuto && now - lastAny >= GAP_S) {
 		const booOk = lastGag !== 'boo' && now - lastBoo >= COOLDOWN_S;
 		const dizzyOk = lastGag !== 'dizzy' && now - lastDizzy >= COOLDOWN_S;
+		streak += 1;
+		sinceBoo += 1;
 		if (shown === 0 && losses >= 2 && booOk) gag = 'boo';
+		else if (!streakDone && streak >= 4) gag = 'boo';
+		else if (sinceBoo >= 28) gag = 'boo';
 		else if (booOk && rand() < 1 / 3) gag = 'boo';
 		else if (dizzyOk && rand() < 1 / 3) gag = 'dizzy';
 		else if (lastGag !== 'shrug' && rand() < 1 / 5) gag = 'shrug';
 	}
-	if (gag === 'boo') lastBoo = now;
+	if (gag === 'boo') {
+		lastBoo = now;
+		sinceBoo = 0;
+		if (streak >= 4) streakDone = true;
+	}
 	if (gag === 'dizzy') lastDizzy = now;
 	if (gag === 'boo' || gag === 'dizzy') {
 		shown += 1;

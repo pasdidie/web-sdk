@@ -15,7 +15,7 @@ import type { Position } from './types';
 import config from './config';
 import { BOOK_AMOUNT_MULTIPLIER } from 'constants-shared/bet';
 import { MIN_SPIN_MS, WIN_BEAT_MS } from './constants';
-import { pickLossGag } from './lossGags';
+import { pickLossGag, noteWin } from './lossGags';
 import { houseCam, houseCamTo as camMove, houseReveal, setHouseStage } from './houseCam.svelte';
 import { houseWideAvailable } from './stage';
 import { stateApp } from './stateApp';
@@ -210,6 +210,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// a rare loss gag (game/lossGags.ts): the house boos / throws a tomato,
 		// or Pip sees stars, or he just shrugs
 		const gag = lost ? pickLossGag() : 'none';
+		if (!lost && bookEvent.gameType === 'basegame') noteWin();
 		eventEmitter.broadcast({ type: 'pipMood', mood: gag === 'shrug' || gag === 'dizzy' ? 'shrug' : 'idle' });
 		if (gag === 'dizzy') eventEmitter.broadcast({ type: 'pipDizzy' });
 		if (gag === 'boo') eventEmitter.broadcast({ type: 'audienceBoo' });

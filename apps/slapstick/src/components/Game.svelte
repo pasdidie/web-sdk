@@ -424,7 +424,7 @@
 	// round 3: the HUD plaques fade out before the curtain closes, back once it is open
 	const hudCurtainA = new Tween(1, { duration: 200 });
 	$effect(() => {
-		hudCurtainA.target = curtainState.active ? 0 : 1;
+		hudCurtainA.target = curtainState.active || houseCam.moving ? 0 : 1;
 	});
 </script>
 

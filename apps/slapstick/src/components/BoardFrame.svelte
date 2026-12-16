@@ -51,6 +51,11 @@
 	});
 </script>
 
+{#if context.stateLayoutDerived.layoutType() !== 'portrait'}
+	<!-- round 5b (B3): black masking over the painted cinema screen beside the
+	     narrower frame, like a real screen's side masking -->
+	<Rectangle anchor={0.5} x={board.x} y={board.y} width={FRAME_GEOM.visibleH * 1.475 * board.scale} height={FRAME_GEOM.visibleH * 0.985 * board.scale} backgroundColor={0x080808} />
+{/if}
 <Rectangle
 	anchor={0.5}
 	x={board.x}
@@ -69,7 +74,7 @@
 		y={board.y}
 		width={REEL_PITCH * 0.94 * board.scale}
 		height={board.height * 1.02 * board.scale}
-		tint={0x8a8781}
+		tint={0x6c6c6c}
 	/>
 {/each}
 

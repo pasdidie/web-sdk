@@ -442,6 +442,13 @@
 		sfx('sfx_slide_down');
 		curtainState.active = true;
 		hemFrozen = measureHem();
+		// round 5b (A7: a ghost of the win / beam layers under the closing cloth):
+		// the win layers are cleared and the HUD fades 150 ms before the rod moves
+		if (!still && !brisk) {
+			context.stateGame.winSpotlight = false;
+			context.stateGame.winAllLines = [];
+			await wait(150);
+		}
 		// round 4 (streamer: 2.5 s before the first spin): the opening call is ~1.3 s
 		moveRod(1, still ? 1 : brisk ? 300 : 700);
 		await wait(still ? 0 : brisk ? 320 : 720);

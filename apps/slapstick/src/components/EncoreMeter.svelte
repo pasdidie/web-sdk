@@ -21,7 +21,7 @@
 	import { onMount } from 'svelte';
 	import { Container, Sprite, Text } from 'pixi-svelte';
 	import { MainContainer } from 'components-layout';
-	import { stateI18nDerived, stateUi } from 'state-shared';
+	import { stateI18nDerived, stateUi, stateBet } from 'state-shared';
 
 	import { getContext } from '../game/context';
 	import { SYMBOL_SIZE } from '../game/constants';
@@ -125,7 +125,8 @@
 				punchAt = t;
 				return;
 			}
-			const STAGGER = 0.12;
+			// round 5b (A5): one readable step per hat (x1 > x2 > x3 in 130 ms read as a glitch)
+			const STAGGER = stateBet.isTurbo ? 0.14 : 0.27;
 			const DUR = 0.45;
 			wilds.forEach((w, i) => {
 				const p = cellMain(w.reel, w.row);
@@ -162,7 +163,7 @@
 	const ps = $derived(punchAt < 0 ? 10 : t - punchAt);
 	// round 4: the whole plaque punches 1.35 (300 ms), not only the figure
 	const punch = $derived(ps > 0.4 ? 1 : 1 + 0.35 * Math.exp(-ps * 12) * Math.cos(ps * 16));
-	const inkFlash = $derived(ps > 0.3 ? 0 : (1 - ps / 0.3) ** 2);
+	const inkFlash = $derived(ps > 0.12 ? 0 : 1 - ps / 0.12);
 	const swing = $derived(still ? 0 : 0.05 * Math.exp(-Math.min(ds, ps) * 2.6) * Math.sin(Math.min(ds, ps) * 8) + 0.008 * Math.sin(t * 1.4 + 1));
 	// steps out with the FREE SPINS ticket (end card) and under a big-win card
 	const alpha = $derived(shown && stateUi.freeSpinCounterShow && !stateBigWin.cardUp ? Math.min(1, ds / 0.15) : 0);
@@ -178,7 +179,7 @@
 		return {
 			x: f.x0 + (x - f.x0) * ex,
 			y: f.y0 + (y - f.y0) * ey - lift,
-			s: SYMBOL_SIZE * board.scale * (1.0 - 0.6 * u),
+			s: SYMBOL_SIZE * board.scale * (1.7 - 0.7 * u),
 			a: u <= 0 ? 0 : u >= 1 ? 0 : 1,
 			r: u * Math.PI * 2,
 		};

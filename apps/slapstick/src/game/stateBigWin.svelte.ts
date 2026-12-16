@@ -108,6 +108,9 @@ export const portraitCard = (width: number, ext: { up: number; down: number }, a
 	return { width, x: at.x, y, captionY: y + width * ext.down + 8 };
 };
 
+/** round 5b: Pip's throwing hand in main-container units (plain object, written every frame by PipPuppet, read by PieGag at the release) */
+export const pipHand = { x: NaN, y: NaN };
+
 /** big-win tier aliases in order (Win.svelte TIERS uses the same order) */
 export const BIG_TIERS = ['big', 'superwin', 'mega', 'epic', 'max'] as const;
 export const bigTierIndex = (alias: string | undefined) => BIG_TIERS.indexOf(alias as (typeof BIG_TIERS)[number]);

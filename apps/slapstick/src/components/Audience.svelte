@@ -95,6 +95,11 @@
 		actUntil: number;
 		shake: number; // laughter / boo, decays
 		sink: number; // groan: seconds since it started (-1 = none)
+		// round 5b: the pose being left stays under the new one while it fades in (90 ms)
+		ghost: PIXI.Sprite;
+		fadeT0: number;
+		riseT0: number; // when he rose into a clap / cheer / boo
+		beat: number;
 	};
 
 	const chars: Char[] = [...FAR, ...NEAR].map((k, i) => {
@@ -125,12 +130,17 @@
 			actUntil: 0,
 			shake: 0,
 			sink: -1,
+			ghost: new PIXI.Sprite(PIXI.Texture.EMPTY),
+			fadeT0: -10,
+			riseT0: -10,
+			beat: -1,
 		};
 	});
 	// draw order: the far row (odd seats a little closer, on top), then the near seats
-	for (const c of chars.filter((c) => !c.near && c.k % 2 === 0)) root.addChild(c.sprite);
-	for (const c of chars.filter((c) => !c.near && c.k % 2 === 1)) root.addChild(c.sprite);
-	for (const c of chars.filter((c) => c.near)) root.addChild(c.sprite);
+	for (const c of chars.filter((c) => !c.near && c.k % 2 === 0)) root.addChild(c.ghost, c.sprite);
+	for (const c of chars.filter((c) => !c.near && c.k % 2 === 1)) root.addChild(c.ghost, c.sprite);
+	for (const c of chars.filter((c) => c.near)) root.addChild(c.ghost, c.sprite);
+	for (const c of chars) c.ghost.visible = false;
 	const byK = new Map(chars.map((c) => [c.k, c]));
 
 	// tomatoes: over the audience, aimed at the board glass. On phones the
@@ -170,6 +180,16 @@
 	const show = (c: Char, pose: Pose) => {
 		const r = frameTex(c.k, pose);
 		if (!r) return false;
+		if (c.sprite.texture !== PIXI.Texture.EMPTY && c.sprite.texture !== r.t && !still) {
+			// cross-fade: the old pose stays underneath for 90 ms
+			c.ghost.texture = c.sprite.texture;
+			c.ghost.anchor.copyFrom(c.sprite.anchor);
+			c.ghost.tint = c.sprite.tint;
+			c.ghost.visible = true;
+			c.fadeT0 = time;
+		}
+		if (pose !== 'calm' && c.shown === 'calm') c.riseT0 = time;
+		c.beat = -1;
 		c.sprite.texture = r.t;
 		c.sprite.anchor.set(r.f.ax / r.f.w, r.f.ay / r.f.h);
 		c.shown = pose;
@@ -226,7 +246,8 @@
 		// seated height above the desk: the far row fills the room, the near seats ~2x
 		// round 4 (animation supervisor: a 40 px strip of hats at 920): the base row is
 		// 1.3x, its heads overlap the frame's bottom rail
-		const sFar = Math.max(0.05, p.room / (H_REF * 0.9)) * (house ? 1.12 : 1.3);
+		// round 5b (animation supervisor: heads ~20 px at 920, reactions read as idle): 1.75x / 1.3x
+		const sFar = Math.max(0.05, p.room / (H_REF * 0.9)) * (house ? 1.3 : 1.55);
 		if (house) {
 			const x0 = p.left + 80 * sFar;
 			const x1 = p.deskRight - 80 * sFar;
@@ -430,8 +451,6 @@
 			pose(boy, 'boo', 0.08, WIND + 0.7);
 			throwT0 = time + 0.08;
 			thrown = false;
-			// Pip sees it coming
-			setTimeout(() => context.eventEmitter.broadcast({ type: 'pipBrace' }), 260);
 		},
 	});
 
@@ -509,7 +528,7 @@
 			// pose changes: a swap with a little squash, never a hard cut
 			if (c.want !== 'calm' && time > c.until) c.want = 'calm';
 			if (c.want !== c.shown && time >= c.wantAt) {
-				if (show(c, c.want)) c.pop = 1;
+				show(c, c.want);
 			}
 			if (still) {
 				c.sprite.position.set(c.x, c.y);
@@ -536,19 +555,30 @@
 				// hands flutter at ~6 Hz, the shoulders bob with them
 				// two hand frames at 6 Hz (apart / together), raised over the hat line
 				const beat = Math.floor((time * 12 * turbo + c.phase * 3) % 2);
-				sx *= beat ? 0.9 : 1.04;
-				sy *= beat ? 1.05 : 0.99;
-				dyNow -= (0.12 + (beat ? 0.035 : 0)) * h;
+				sx *= beat ? 0.88 : 1.05;
+				sy *= beat ? 1.07 : 0.98;
+				dyNow -= (beat ? 0.05 : 0) * h;
 				rotT += 0.04 * Math.sin(time * 3 + c.phase);
 			} else if (c.shown === 'cheer') {
-				const amp = 0.09 + cheerLevel * 0.02;
+				// round 5b: a real jump (was 0.09 h), and the arms alternate between the two
+				// raised paintings at 6 Hz
+				const beat = Math.floor((time * 12 * turbo + c.phase * 3) % 2);
+				if (beat !== c.beat) {
+					c.beat = beat;
+					const r2 = frameTex(c.k, beat ? 'clap' : 'cheer');
+					if (r2 && FRAMES[`${c.k}_clap`] && FRAMES[`${c.k}_cheer`]) {
+						c.sprite.texture = r2.t;
+						c.sprite.anchor.set(r2.f.ax / r2.f.w, r2.f.ay / r2.f.h);
+					}
+				}
+				const amp = 0.2 + cheerLevel * 0.035;
 				dyT -= Math.abs(Math.sin((time + c.phase * 0.21) * (7.5 + cheerLevel) * turbo)) * amp * h;
-				rotT += Math.sin(time * 5.2 + c.phase) * (0.045 + cheerLevel * 0.008);
+				rotT += Math.sin(time * 5.2 + c.phase) * (0.09 + cheerLevel * 0.015);
 			}
 			if (c.shake > 0.01) {
 				// laughter / a boo: the shoulders shake
-				rotT += Math.sin(time * 38 + c.phase) * 0.035 * Math.min(1, c.shake);
-				dyT -= Math.abs(Math.sin(time * 19 + c.phase)) * 0.03 * h * Math.min(1, c.shake);
+				rotT += Math.sin(time * 30 + c.phase) * 0.09 * Math.min(1, c.shake);
+				dyT -= Math.abs(Math.sin(time * 15 + c.phase)) * 0.085 * h * Math.min(1, c.shake);
 				c.shake = Math.max(0, c.shake - dt * 0.95);
 			}
 			if (c.sink >= 0) {
@@ -625,9 +655,26 @@
 				sx *= 1 - 0.05 * Math.sin(u * Math.PI * 2.2) * c.pop;
 				c.pop = Math.max(0, c.pop - dt * 4.2);
 			}
+			if (c.shown !== 'calm') {
+				// the rise into a reaction: up a quarter of a head and more, 220 ms backOut
+				const u = Math.min(1, (time - c.riseT0) / 0.22);
+				dyNow -= (c.shown === 'clap' ? 0.1 : 0.15) * h * easeOutBack(u);
+			}
 			c.sprite.position.set(c.x + dx, c.y + c.dy + dyNow + (1 - root.alpha) ** 2 * 28);
 			c.sprite.rotation = c.rot + rotNow;
 			c.sprite.scale.set(c.s * sx, c.s * sy);
+			if (c.ghost.visible) {
+				const f = (time - c.fadeT0) / 0.09;
+				if (f >= 1) {
+					c.ghost.visible = false;
+					c.sprite.alpha = 1;
+				} else {
+					c.sprite.alpha = f;
+					c.ghost.position.copyFrom(c.sprite.position);
+					c.ghost.rotation = c.sprite.rotation;
+					c.ghost.scale.copyFrom(c.sprite.scale);
+				}
+			}
 		}
 		if (import.meta.env.DEV) (globalThis as any).__aud = { lean, cheerLevel, cheering, visible: root.visible, room: p.room, tomatoes: tomatoes.length };
 	};

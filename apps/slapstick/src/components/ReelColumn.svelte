@@ -81,8 +81,26 @@
 			};
 			frame = requestAnimationFrame(tick);
 		}
+		if (motion !== 'stopped' && prevMotion === 'stopped' && !reduced) {
+			// round 5b (A6): a 70 ms anticipation dip against the spin before the strip runs
+			cancelAnimationFrame(dipFrame);
+			const start = performance.now();
+			const tick = (ts: number) => {
+				const u = (ts - start) / 70;
+				if (u >= 1) {
+					dip = 0;
+					return;
+				}
+				dip = Math.sin(Math.max(0, u) * Math.PI);
+				dipFrame = requestAnimationFrame(tick);
+			};
+			dipFrame = requestAnimationFrame(tick);
+		}
 		prevMotion = motion;
 	});
+	let dip = $state(0);
+	let dipFrame = 0;
+	onDestroy(() => cancelAnimationFrame(dipFrame));
 	onDestroy(() => cancelAnimationFrame(frame));
 
 	const squash = $derived(landT < 0 ? 0 : cfg.landSquash * Math.exp(-landT * 9) * Math.sin(landT * 26));
@@ -91,7 +109,7 @@
 
 <Container
 	x={columnX}
-	y={BOARD_SIZES.height / 2}
+	y={BOARD_SIZES.height / 2 - dip * SYMBOL_SIZE * 0.06}
 	pivot={{ x: columnX, y: BOARD_SIZES.height / 2 }}
 	scale={{ x: 1 + squash * 0.5, y: 1 - squash }}
 	{filters}

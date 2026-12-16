@@ -21,6 +21,8 @@ export const houseCam = $state({
 	// entry plays a reveal: the camera pulls back further (0..1 = up to ~22 %
 	// smaller) to show the whole house, holds, then pushes in to the playing shot
 	reveal: 0,
+	// round 5b (A7): a camera move is running (the HUD plaques wait for it to settle before they fade in)
+	moving: false,
 	// round 3b (judges: two theatres swapped / ghosted at the start of the
 	// pull-back): while a bonus feature runs in the wide shot, the stage view IS
 	// the house painting, framed on its own stage. Set behind the closed curtain,
@@ -97,6 +99,7 @@ export const houseCamTo = (target: 0 | 1, ms: number, ref?: 'basegame' | 'freega
 	resolveRun?.();
 	resolveRun = null;
 	const from = houseCam.t;
+	houseCam.moving = false;
 	if (from === target) return Promise.resolve();
 	if (prefersReducedMotion() || ms <= 0) {
 		houseCam.t = target;
@@ -104,6 +107,7 @@ export const houseCamTo = (target: 0 | 1, ms: number, ref?: 'basegame' | 'freega
 	}
 	return new Promise<void>((resolve) => {
 		resolveRun = resolve;
+		houseCam.moving = true;
 		const t0 = performance.now();
 		// round 4: one move, cubicInOut both ways (the overshoot read as a second move)
 		const ease = easeInOutCubic;
@@ -113,6 +117,7 @@ export const houseCamTo = (target: 0 | 1, ms: number, ref?: 'basegame' | 'freega
 			if (u < 1) raf = requestAnimationFrame(tick);
 			else {
 				houseCam.t = target;
+				houseCam.moving = false;
 				resolveRun = null;
 				resolve();
 			}

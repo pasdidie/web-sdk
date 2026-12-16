@@ -80,7 +80,7 @@
 		// the line's amount and climbs from there
 		if (endAge >= 0) {
 			if (count.target < amount * 0.4) count.set(amount * 0.4, { duration: 0 });
-			count.set(amount, { duration: reduced ? 0 : 280 });
+			count.set(amount, { duration: reduced ? 0 : 350 });
 		}
 		else count.set(0, { duration: 0 });
 	});
@@ -115,7 +115,8 @@
 	// the line's ticket hangs on the board's bottom moulding, under the reels,
 	// never on a cell
 	const plaqueX = $derived(cellPoint({ reel: 1, row: 2 }).x);
-	const plaqueY = SYMBOL_SIZE * 3 + PLAQUE_H * 0.42;
+	// round 5b (A4): fully under the bottom row, never over a winning cell
+	const plaqueY = SYMBOL_SIZE * 3 + PLAQUE_W * 0.21 + SYMBOL_SIZE * 0.08;
 
 	// --------------------------------------------------------- multi-line banner
 	const banner = $derived(context.stateGame.winBanner);
@@ -124,16 +125,17 @@
 		if (banner > 0) bannerAt = performance.now();
 	});
 	const bannerAge = $derived(banner > 0 ? (reduced ? 1e6 : Math.max(0, now - bannerAt)) : -1);
-	const bannerX = $derived(bannerAge < 0 ? 0 : -(1 - backOut(Math.min(1, bannerAge / 320))) * REEL_PITCH * 2.4);
-	const center = cellPoint({ reel: 1, row: 2 });
-	const BANNER_W = REEL_PITCH * 2.3;
+	const bannerX = $derived(bannerAge < 0 ? 0 : -(1 - backOut(Math.min(1, bannerAge / 320))) * SYMBOL_SIZE * 1.2);
+	// round 5b (A4: the LINE WINS banner covered the winning middle row): under the board too
+	const center = { x: cellPoint({ reel: 1, row: 2 }).x, y: SYMBOL_SIZE * 3.62 };
+	const BANNER_W = SYMBOL_SIZE * 2.7;
 	// LINE WINS total counts up (eased, a rising tick at the start, a ding at the end)
-	const bannerCount = new Tween(0, { duration: 420, easing: cubicOut });
+	const bannerCount = new Tween(0, { duration: 350, easing: cubicOut });
 	$effect(() => {
 		if (banner > 0) {
 			context.eventEmitter.broadcast({ type: 'soundOnce', name: 'tumble_win_1' });
 			bannerCount.set(0, { duration: 0 });
-			bannerCount.set(banner, { duration: reduced ? 0 : 420 }).then(() => {
+			bannerCount.set(banner, { duration: reduced ? 0 : 350 }).then(() => {
 				if (context.stateGame.winBanner > 0) context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_multiplier_update' });
 			});
 		} else bannerCount.set(0, { duration: 0 });
@@ -189,8 +191,8 @@
 
 {#if banner > 0}
 	<Container x={center.x + bannerX} y={center.y} alpha={Math.min(1, bannerAge / 160)}>
-		<Sprite key="enamel_plate_dark" anchor={0.5} width={BANNER_W} height={BANNER_W * 0.46} />
-		<Text anchor={0.5} y={-BANNER_W * 0.105} text={t('LINE WINS')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.2, fill: 0xd6d6d6, letterSpacing: 4 }} />
-		<Text anchor={0.5} y={BANNER_W * 0.06} text={bookEventAmountToCurrencyString(Math.round(bannerCount.current))} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.46, fill: 0xffffff, letterSpacing: 2 }} />
+		<Sprite key="enamel_plate_dark" anchor={0.5} width={BANNER_W} height={BANNER_W * 0.42} />
+		<Text anchor={0.5} y={-BANNER_W * 0.105} text={t('LINE WINS')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.17, fill: 0xd6d6d6, letterSpacing: 4 }} />
+		<Text anchor={0.5} y={BANNER_W * 0.06} text={bookEventAmountToCurrencyString(Math.round(bannerCount.current))} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.4, fill: 0xffffff, letterSpacing: 2 }} />
 	</Container>
 {/if}

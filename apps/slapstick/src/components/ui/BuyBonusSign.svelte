@@ -26,6 +26,7 @@
 	import SharpText from './SharpText.svelte';
 	import { prefersReducedMotion } from '../../game/animationConfig';
 	import { stateGame } from '../../game/stateGame.svelte';
+	import { curtainState } from '../TransitionCurtain.svelte';
 
 	const props: Partial<Omit<ButtonProps, 'children'>> = $props();
 	const { stateXstateDerived, eventEmitter } = getContext();
@@ -41,7 +42,14 @@
 	// flip: 0 = BUY BONUS face, 1 = FREE SPINS face; the face swaps at the edge-on point
 	const flip = new Tween(stateUi.freeSpinCounterShow ? 1 : 0, { duration: 560, easing: cubicInOut });
 	$effect(() => {
-		flip.set(fs ? 1 : 0);
+		// round 5b (A7): the face never changes while the bar is in view during a
+		// curtain call: it is swapped behind the closed curtain, in one frame
+		const to = fs ? 1 : 0;
+		if (curtainState.active) {
+			if (curtainState.closed) flip.set(to, { duration: 0 });
+			return;
+		}
+		flip.set(to);
 	});
 	const showFs = $derived(flip.current > 0.5);
 	const flipScale = $derived(Math.max(0.02, Math.abs(Math.cos(flip.current * Math.PI))));

@@ -82,8 +82,9 @@
 			context.eventEmitter.broadcast({ type: 'pipMood', mood: 'point' } as any);
 			context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_scatter_stop_3' } as any);
 			// 1) the lamp throws a beam on every canister (0.25 s)
-			const STAGGER = quick ? 0 : small ? 0.05 : 0.08;
-			const DUR = quick ? 0.25 : small ? 0.28 : 0.38;
+			// round 5b (A3): 60 ms apart, 350 ms eased arcs, large figures
+			const STAGGER = quick ? 0 : 0.06;
+			const DUR = quick ? 0.25 : 0.35;
 			beams = coins.map((c, i) => ({ ...cellMain(c.reel, c.row), t0: t + i * STAGGER }));
 			await wait(quick ? 120 : small ? 160 : 260);
 			// 2) each value plate is pulled into the projector, the plaque counts
@@ -141,7 +142,7 @@
 		return {
 			x: f.x0 + (target.x - f.x0) * e,
 			y: f.y0 + (target.y - f.y0) * e - lift,
-			s: 1 - 0.45 * u,
+			s: 1 - 0.3 * u,
 			a: u <= 0 || u >= 1 ? 0 : 1,
 		};
 	};
@@ -157,7 +158,7 @@
 		{#each flies as f (f.id)}
 			{@const p = flyPos(f)}
 			<Container x={p.x} y={p.y} scale={p.s} alpha={p.a}>
-				<Text anchor={0.5} text={f.text} style={{ fontFamily: 'Limelight, serif', fontSize: cell * 0.2, fill: 0x1a1814, stroke: { color: 0xf2ead8, width: 5 } }} />
+				<Text anchor={0.5} text={f.text} style={{ fontFamily: 'Limelight, serif', fontSize: cell * 0.46, fill: 0xffffff, stroke: { color: 0x000000, width: 8, join: 'round' } }} />
 			</Container>
 		{/each}
 		<Container x={target.x} y={target.y - cell * 0.62} alpha={total > 0 ? intro * fadeOut : 0} scale={punch * (0.85 + 0.15 * intro)}>

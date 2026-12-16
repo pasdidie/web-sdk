@@ -113,7 +113,9 @@
 		<BaseSprite texture={edgeTex(name, 'top')} x={pl.x} y={-1} width={pl.w} height={g.top + 2} />
 	{/if}
 	{#if g.bottom > 0.25 && edgeTex(name, 'bottom')}
-		<BaseSprite texture={edgeTex(name, 'bottom')} x={pl.x} y={pl.y + pl.h - 1} width={pl.w} height={g.bottom + 2} />
+		<!-- round 5b (B3: the stretched last row of the painting showed as streaks under the
+		     portrait intro prompt): kept as a dark floor, no visible streaks -->
+		<BaseSprite texture={edgeTex(name, 'bottom')} x={pl.x} y={pl.y + pl.h - 1} width={pl.w} height={g.bottom + 2} tint={0x242424} />
 	{/if}
 	{#if g.left > 0.25 && edgeTex(name, 'left')}
 		<BaseSprite texture={edgeTex(name, 'left')} x={-1} y={pl.y - g.top - 1} width={g.left + 2} height={pl.h + g.top + g.bottom + 2} />

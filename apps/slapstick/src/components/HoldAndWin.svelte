@@ -74,7 +74,7 @@
 	let spinUntil = $state<Record<string, number>>({});
 	let nowMs = $state(0);
 	// FULL HOUSE collect: the reel values fly to the TOTAL ticket
-	type Fly = { key: string; x0: number; y0: number; tx?: number; ty?: number; t0: number; text: string };
+	type Fly = { key: string; x0: number; y0: number; tx?: number; ty?: number; t0: number; dur?: number; text: string };
 	// math v6: the Double Feature's light runs along its row
 	let sweep = $state<{ row: number; t0: number; from: number } | null>(null);
 	const SWEEP_MS = 520;
@@ -104,7 +104,8 @@
 	const SPECIAL = new Set(['mini', 'major', 'doubleFeature', 'projectionist']);
 	const kindLabel = (k: string) => (k === 'mini' ? 'MINI' : k === 'major' ? 'MAJOR' : '');
 	let flies = $state<Fly[]>([]);
-	const totalBump = new Tween(1, { duration: 200, easing: backOut });
+	// round 5b (A3): 1.0 -> 1.12 -> 1.0 in 120 ms per arrival
+	const totalBump = new Tween(1, { duration: 120, easing: cubicOut });
 	const fhSlam = new Tween(1, { duration: 240, easing: cubicOut });
 	let total = $state(0); // bet multiples shown in the TOTAL readout
 	let banner = $state('');
@@ -222,7 +223,7 @@
 	// round 3b: RESPINS / TOTAL step out while the curtain travels (they hung over the closing cloth)
 	const hudA = new Tween(1, { duration: 180 });
 	$effect(() => {
-		hudA.target = curtainState.active ? 0 : 1;
+		hudA.target = curtainState.active || houseCam.moving ? 0 : 1;
 	});
 	context.eventEmitter.subscribeOnMount({
 		holdShow: async ({ coins, respins: n, onRevealed }) => {
@@ -320,18 +321,24 @@
 				src.flash.set(1, { duration: 0 });
 				src.flash.set(0, { duration: 600 });
 			}
-			if (!still) sweep = { row, t0: performance.now(), from: cellX(reel) };
-			await wait(160);
+			if (!still) {
+				sweep = { row, t0: performance.now(), from: cellX(reel) };
+				// round 5b (A3): the doubling is seen travelling: an x2 leaves the Double
+				// Feature tin for every canister of the row (300 ms)
+				const t0 = performance.now();
+				flies = targets.map((t, i) => ({ key: `d${t.reel}-${t.row}`, x0: cellX(reel), y0: cellY(row), tx: cellX(t.reel), ty: cellY(t.row), t0: t0 + i * 60, dur: 300, text: '×2' }));
+				await wait(300);
+			} else await wait(160);
 			await Promise.all(
 				targets.map(async (t, i) => {
-					await wait(i * 110);
+					await wait(i * 60);
 					const r = find(t.reel, t.row);
 					if (!r) return;
 					r.pulse = 1;
 					shakeCamera(5, 140);
 					await countValue(r, t.from, t.to, 460);
 					r.pulse = 0;
-					totalBump.set(1.15, { duration: 0 });
+					totalBump.set(1.12, { duration: 0 });
 					totalBump.set(1);
 				}),
 			);
@@ -344,6 +351,7 @@
 			syncBar();
 			await wait(320);
 			sweep = null;
+			flies = [];
 		},
 		holdProject: async ({ reel, row, collected, value }) => {
 			const p = find(reel, row);
@@ -355,7 +363,7 @@
 			if (!still) {
 				const k = speed();
 				const t0 = performance.now();
-				const STEP = 110 * k;
+				const STEP = 60 * k;
 				flies = collected.map((c, i) => ({ key: `p${c.reel}-${c.row}`, x0: cellX(c.reel), y0: cellY(c.row), tx: cellX(reel), ty: cellY(row), t0: t0 + i * STEP, text: money(c.value) }));
 				collected.forEach((c, i) => {
 					const src = find(c.reel, c.row);
@@ -367,6 +375,8 @@
 						total = sumReels();
 						syncBar();
 						sfx('sfx_winlevel_small');
+						totalBump.set(1.12, { duration: 0 });
+						totalBump.set(1);
 					}, 350 + i * STEP);
 				});
 				await new Promise((r) => setTimeout(r, 350 + collected.length * STEP + 80));
@@ -412,9 +422,10 @@
 					r.pulse = 1;
 					setTimeout(() => {
 						r.pulse = 0;
-						totalBump.set(1.15, { duration: 0 });
+						totalBump.set(1.12, { duration: 0 });
 						totalBump.set(1);
 						sfx('sfx_winlevel_small');
+						if (i % 3 === 1) context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
 					}, 350 + i * 60 * speed());
 				}
 				await wait(350 + ordered.length * 70 + 60);
@@ -566,7 +577,7 @@
 			{@const sx0 = sweep.from}
 			{@const sx1 = dir > 0 ? cellX(2) + REEL_PITCH * 0.4 : cellX(0) - REEL_PITCH * 0.4}
 			<BaseSprite texture={halo} anchor={0.5} x={sx0 + (sx1 - sx0) * su} y={cellY(sweep.row)} width={SYMBOL_SIZE * 1.1} height={SYMBOL_SIZE * 1.5} alpha={0.75 * Math.sin(Math.min(1, su * 1.05) * Math.PI)} blendMode="add" />
-			<BaseSprite texture={halo} anchor={0.5} x={boardCenterX} y={cellY(sweep.row)} width={REEL_PITCH * 3.4} height={SYMBOL_SIZE * 0.9} alpha={0.22 * Math.sin(su * Math.PI)} blendMode="add" />
+			<BaseSprite texture={halo} anchor={0.5} x={boardCenterX} y={cellY(sweep.row)} width={REEL_PITCH * 3.4} height={SYMBOL_SIZE * 0.9} alpha={Math.max(0.22 * Math.sin(su * Math.PI), 0.6 * Math.sin(Math.min(1, (nowMs - sweep.t0) / 150) * Math.PI))} blendMode="add" />
 		{/if}
 		{#each reels as r (r.key)}
 			{@const x = cellX(r.reel)}
@@ -619,12 +630,12 @@
 			</Container>
 		{/if}
 		{#each flies as f (f.key)}
-			{@const u = Math.max(0, Math.min(1, (nowMs - f.t0) / 350))}
-			{@const e = u * u * u}
+			{@const u = Math.max(0, Math.min(1, (nowMs - f.t0) / (f.dur ?? 350)))}
+			{@const e = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2}
 			{@const tx = f.tx ?? totalAt.x}
 			{@const ty = f.ty ?? totalAt.y}
 			{#if u > 0 && u < 1}
-				<Text anchor={0.5} x={f.x0 + (tx - f.x0) * e} y={f.y0 + (ty - f.y0) * e - Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.6} scale={1 - 0.3 * u} text={f.text} style={silverText(SYMBOL_SIZE * 0.3, { stroke: { color: 0x000000, width: 7 } })} />
+				<Text anchor={0.5} x={f.x0 + (tx - f.x0) * e} y={f.y0 + (ty - f.y0) * e - Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.6} scale={1 - 0.2 * u} text={f.text} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.5, fill: 0xffffff, stroke: { color: 0x000000, width: 9, join: 'round' } }} />
 			{/if}
 		{/each}
 		{#if banner && !stateBigWin.cardUp}

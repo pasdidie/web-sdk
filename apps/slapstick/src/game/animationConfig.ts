@@ -68,7 +68,7 @@ export const ANIMATION_CONFIG = {
 		spinBlur: 4, // light extra smear at full speed: the strip itself is pre-blurred (pass D)
 		blurInMs: 160,
 		blurOutMs: 90,
-		landSquash: 0.07, // peak squash of a column as it lands (fraction of its height)
+		landSquash: 0.12, // round 5b (A6) // peak squash of a column as it lands (fraction of its height)
 		landSquashSeconds: 0.45,
 	},
 	winLine: {

@@ -13,6 +13,7 @@
 	 * the cell turns into a Wild underneath, then the cream slides down and
 	 * fades. Main-container coordinates (Pip and the board live there).
 	 */
+	import { pipHand } from '../game/stateBigWin.svelte';
 	import { Container, Sprite, Text } from 'pixi-svelte';
 	import { stateI18nDerived } from 'state-shared';
 	import { stateBet } from 'state-shared';
@@ -44,7 +45,8 @@
 	let pies = $state<Pie[]>([]);
 	let nextId = 0;
 
-	const RELEASE_DELAY_MS = 150; // math v6: 1 spin in 9, the win must show well under 1 s after the reels stop // Pip's wind-up (PipPuppet 'throwPie')
+	// round 5b (A2): wind-up 150 ms, the arm snaps, the pie leaves the hand 80 ms into the snap
+	const RELEASE_DELAY_MS = 230; // math v6: 1 spin in 9, the win must show well under 1 s after the reels stop // Pip's wind-up (PipPuppet 'throwPie')
 	const STAGGER_MS = 110;
 	const FLIGHT_MS = 360;
 	const SPLAT_MS = 700;
@@ -72,7 +74,8 @@
 	const throwOne = (p: Position) =>
 		new Promise<void>((resolve) => {
 			const turbo = stateBet.isTurbo ? 0.4 : 1;
-			const from = { x: props.pipX + props.pipHeight * 0.12, y: props.pipY - props.pipHeight * 0.78 };
+			// spawned at the hand joint, on the frame the arm is thrown out
+			const from = Number.isFinite(pipHand.x) ? { x: pipHand.x, y: pipHand.y } : { x: props.pipX + props.pipHeight * 0.12, y: props.pipY - props.pipHeight * 0.78 };
 			const to = cellPoint(p);
 			// round 5 (P3, judge: "flies with little arc"): a high lob, apex well above both ends
 			const apex = { x: from.x + (to.x - from.x) * 0.42, y: Math.min(from.y, to.y) - 420 };
@@ -141,11 +144,15 @@
 				await wait(300);
 				return;
 			}
-			await wait(RELEASE_DELAY_MS * (stateBet.isTurbo ? 0.3 : 1));
+			await wait(RELEASE_DELAY_MS * (stateBet.isTurbo ? 0.5 : 1));
 			const turbo = stateBet.isTurbo ? 0.4 : 1;
 			await Promise.all(
 				positions.map(async (p, i) => {
-					await wait(i * STAGGER_MS * turbo);
+					await wait(i * STAGGER_MS * (stateBet.isTurbo ? 0.7 : 1));
+					if (i > 0) {
+						context.eventEmitter.broadcast({ type: 'pipRethrow' } as any);
+						await wait(60);
+					}
 					await throwOne(p);
 				}),
 			);
