@@ -218,6 +218,15 @@ class Pressable extends PIXI.Container {
 	hovered = false;
 	pressed = false;
 	disabled = false;
+	/** smoothed disabled amount 0..1 */
+	dk = 0;
+	/** shown target and its smoothed amount: buttons fade in/out (~250 ms) instead of popping */
+	private want = true;
+	private vk = 1;
+	setShown(on: boolean) {
+		if (on && !this.visible) this.vk = Math.min(this.vk, 0.02);
+		this.want = on;
+	}
 	onPress: () => void = () => {};
 	scaleBase = 1;
 	/** hover amount eased 0..1 (tints / glows fade in and out instead of popping) */
@@ -244,7 +253,13 @@ class Pressable extends PIXI.Container {
 		const n = cur + (target - cur) * 0.35;
 		this.scale.set(n * this.scaleBase);
 		this.hk += ((this.hovered && !this.disabled ? 1 : 0) - this.hk) * 0.18;
-		this.alpha += ((this.disabled ? dimTo : 1) - this.alpha) * 0.3;
+		// eased disabled state (~200 ms): glows and dimming never switch in one frame (review 6)
+		this.dk += ((this.disabled ? 1 : 0) - this.dk) * 0.12;
+		this.alpha = 1 + (dimTo - 1) * this.dk;
+		this.vk += ((this.want ? 1 : 0) - this.vk) * 0.14;
+		if (!this.want && this.vk < 0.02) this.vk = 0;
+		this.alpha *= this.vk;
+		this.visible = this.vk > 0;
 		this.cursor = this.disabled ? 'default' : 'pointer';
 	}
 }
@@ -428,8 +443,8 @@ export class SpinButton extends Pressable {
 			// the carved ring drifts round (pearls orbit), the pearl breathes light, a halo calls the player
 			this.art.rotation += ((0.06 + this.speed * 0.05) * dt) / 1000;
 			const idleCall = this.disabled || this.playing ? 0 : 0.5 + 0.5 * Math.sin(this.t * 1.6);
-			this.pearlGlow.alpha = (this.disabled ? 0.05 : 0.22 + 0.12 * Math.sin(this.t * 2.3)) + (this.hovered && !this.disabled ? 0.25 : 0);
-			this.halo.alpha = this.disabled ? 0 : 0.12 + idleCall * 0.18 + (this.playing ? 0.25 : 0);
+			this.pearlGlow.alpha = 0.05 * this.dk + (1 - this.dk) * (0.22 + 0.12 * Math.sin(this.t * 2.3)) + this.hk * 0.25;
+			this.halo.alpha = (1 - this.dk) * (0.12 + idleCall * 0.18 + (this.playing ? 0.25 : 0));
 		}
 		// the counter always stays upright (only the arrows glyph may turn)
 		this.counter.rotation = 0;
@@ -611,8 +626,8 @@ export class BuyButton extends Pressable {
 		this.tickPress();
 		this.drawPlate();
 		this.t += dt / 1000;
-		this.halo.alpha = this.disabled ? 0 : 0.14 + 0.08 * Math.sin(this.t * 2.4) + this.hk * 0.14;
-		this.aura.alpha = this.disabled ? 0.08 : 0.55 + 0.17 * Math.sin(this.t * 2.4) + this.hk * 0.25;
+		this.halo.alpha = (1 - this.dk) * (0.14 + 0.08 * Math.sin(this.t * 2.4) + this.hk * 0.14);
+		this.aura.alpha = 0.08 * this.dk + (1 - this.dk) * (0.55 + 0.17 * Math.sin(this.t * 2.4) + this.hk * 0.25);
 		this.sweep?.update(this.disabled ? 0 : dt, this.w * 1.08, this.h * 1.18);
 	}
 }
@@ -759,7 +774,7 @@ export class AnteToggle extends Pressable {
 		this.inner.alpha = this.lit * (0.16 + 0.08 * pulse);
 		// aura: cyan bioluminescence when OFF, the lure's magenta when ON (blended as the lamp lights)
 		this.aura.tint = lerpColor(0x2ff0e0, 0xff4fc0, this.lit);
-		this.aura.alpha = this.disabled ? 0.08 : 0.6 + 0.18 * Math.sin(this.t * 2.1 + 1) + this.lit * 0.12 + this.hk * 0.25;
+		this.aura.alpha = 0.08 * this.dk + (1 - this.dk) * (0.6 + 0.18 * Math.sin(this.t * 2.1 + 1) + this.lit * 0.12 + this.hk * 0.25);
 	}
 }
 
@@ -1080,12 +1095,12 @@ export class UiBar {
 		// free spins: TOTAL WIN + FREE SPINS LEFT replace the bet controls; buy / ante / autoplay go away
 		this.bet.visible = this.plus.visible = this.minus.visible = !fs;
 		this.fsLeft.visible = fs;
-		this.auto.visible = !s.hideAutoplay && !fs;
-		this.buy.visible = !s.hideBuy && s.showFeatures && !s.replay && !fs;
-		this.ante.visible = s.showFeatures && !s.replay && !fs;
+		this.auto.setShown(!s.hideAutoplay && !fs && !s.replay);
+		this.buy.setShown(!s.hideBuy && s.showFeatures && !s.replay && !fs);
+		this.ante.setShown(s.showFeatures && !s.replay && !fs);
 		if (s.replay) {
 			// replay: no way into real play (Engine [171]); spin button = watch again
-			this.plus.visible = this.minus.visible = this.auto.visible = false;
+			this.plus.visible = this.minus.visible = false;
 			this.balance.visible = false;
 			this.spin.disabled = !s.idle;
 		} else {

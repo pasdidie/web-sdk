@@ -194,6 +194,18 @@ export const fx = {
 			c.fillStyle = r;
 			c.fillRect(0, 0, 512, 512);
 		}),
+	/** feathered iris hole: clear inside, opaque from ~0.97 of the radius (the hard cut sits under the opaque rim) */
+	irisSoft: () =>
+		canvasTex('fx_iris_soft', 512, 512, (c) =>
+			radial(c, 512, [
+				[0, 'rgba(255,255,255,0)'],
+				[0.5, 'rgba(255,255,255,0)'],
+				[0.72, 'rgba(255,255,255,0.35)'],
+				[0.88, 'rgba(255,255,255,0.8)'],
+				[0.97, 'rgba(255,255,255,1)'],
+				[1, 'rgba(255,255,255,1)'],
+			]),
+		),
 	/** edge aura: clear in the middle, light toward the borders (tinted + additive: the Lure Bait aura) */
 	aura: () =>
 		canvasTex('fx_aura', 512, 512, (c) =>

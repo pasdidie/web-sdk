@@ -290,9 +290,9 @@ export class SymbolView {
 		this.setDim(false);
 		if (delay > 0) await anim.wait(delay);
 		if (this.winT < 0) this.winT = 0;
-		this.hot = 1;
-		// punch to ~124 %, settle and hold at 112 %
+		// punch to ~124 %, settle and hold at 112 %; the hit light swells in over ~60 ms instead of one frame
 		await anim.tween({ duration: 380, ease: ease.linear }, (t) => {
+			if (t < 0.16) this.hot = Math.max(this.hot, ease.inOutSine(t / 0.16));
 			this.highlight = Math.min(1, t * 2.5);
 			this.pop = 1 + 0.12 * ease.outCubic(t) + 0.12 * Math.sin(Math.min(1, t * 1.6) * Math.PI);
 		});
@@ -312,8 +312,13 @@ export class SymbolView {
 		this.highlight = 1;
 		switch (style) {
 			case 'shatter':
-				this.root.alpha = 0;
-				await anim.wait(220);
+				// a crack swell then a quick melt under the shards, never a one-frame vanish (review 6)
+				await anim.tween({ duration: 70, ease: ease.outQuad }, (t) => (this.pop = 1 + 0.1 * t));
+				await anim.tween({ duration: 130, ease: ease.inQuad }, (t) => {
+					this.pop = 1.1 + 0.12 * t;
+					this.root.alpha = 1 - t;
+				});
+				await anim.wait(40);
 				return;
 			case 'jet':
 				await anim.tween({ duration: 120, ease: ease.outQuad }, (t) => {

@@ -208,8 +208,21 @@ export class LureMeter {
 		this.value.scale.set(Math.min(1, 150 / w));
 	}
 	async bump(v: number) {
+		// the old number sinks and fades (90 ms), the new one pops up from small: no one-frame digit swap
+		const s0 = this.value.scale.x;
+		if (this.value.text) await anim.tween({ duration: 90, ease: ease.inQuad }, (t) => {
+			this.value.alpha = 1 - 0.85 * t;
+			this.value.scale.set(s0 * (1 - 0.35 * t));
+		});
 		this.set(v);
-		await anim.tween({ duration: 420, ease: ease.outBack }, (t) => this.root.scale.set(this.baseScale * (1 + 0.25 * Math.sin(t * Math.PI))));
+		const s1 = this.value.scale.x;
+		await anim.tween({ duration: 420, ease: ease.outBack }, (t) => {
+			this.value.alpha = Math.min(1, 0.15 + t * 2.5);
+			this.value.scale.set(s1 * (0.65 + 0.35 * ease.outBack(t)));
+			this.root.scale.set(this.baseScale * (1 + 0.25 * Math.sin(t * Math.PI)));
+		});
+		this.value.alpha = 1;
+		this.value.scale.set(s1);
 	}
 	baseScale = 1;
 	update(dt: number) {
@@ -814,44 +827,68 @@ export class Transition {
 		onOpen?: (t: number) => void;
 	}) {
 		const tint = o.tint ?? COLORS.cyan;
-		const R = Math.hypot(this.w, this.h);
+		// soft iris: a feathered hole (no hard black edge), eased both ways, and the last stretch melts into the
+		// full dark instead of snapping shut. Review 6: "transitions between animations are not smooth".
+		const R = Math.hypot(this.w, this.h) * 1.25;
+		const rMin = Math.min(this.w, this.h) * 0.1;
 		const hole = new PIXI.Graphics();
+		const rim = new PIXI.Sprite(fx.irisSoft());
+		rim.anchor.set(0.5);
+		rim.tint = 0x01030a;
+		this.root.addChildAt(rim, 0);
 		this.root.addChildAt(hole, 0);
 		this.root.visible = true;
 		this.dark.alpha = 0;
 		let at = o.closeAt();
 		let r = R;
 		const draw = () => {
-			hole.clear().rect(0, 0, this.w, this.h).fill(0x01030a);
-			if (r > 1) hole.circle(at.x, at.y, r).cut();
+			// no Graphics cut: a cut circle larger than the screen fails to triangulate and filled the whole
+			// screen black for the first frames (the "hard cut" of reviews 5 and 6). The feathered sprite covers
+			// its square (its corners are opaque), four bands cover the rest of the screen.
+			rim.position.set(at.x, at.y);
+			rim.width = rim.height = r * 2;
+			const x0 = Math.max(0, at.x - r), x1 = Math.min(this.w, at.x + r);
+			const y0 = Math.max(0, at.y - r), y1 = Math.min(this.h, at.y + r);
+			hole.clear();
+			if (y0 > 0) hole.rect(0, 0, this.w, y0);
+			if (y1 < this.h) hole.rect(0, y1, this.w, this.h - y1);
+			if (x0 > 0) hole.rect(0, y0, x0, y1 - y0);
+			if (x1 < this.w) hole.rect(x1, y0, this.w - x1, y1 - y0);
+			hole.fill(0x01030a);
 		};
+		draw();
 		const stop = anim.onFrame((dt) => {
 			this.bubbles.update(dt);
-			if (r > 4 && r < R * 0.9) {
-				for (let i = 0; i < 4; i++) {
+			if (r > rMin && r < R * 0.7) {
+				for (let i = 0; i < 3; i++) {
 					const a = rand(0, Math.PI * 2);
-					this.bubbles.spawn({ texture: fx.bubble(), x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r, count: 1, angle: a, cone: 0.6, speed: [20, 90], gravity: -80, life: [500, 900], size: [10, 34], endSizeRatio: 1.2, alpha: 0.8, blend: 'normal', tint: [0xffffff, tint] });
+					const rr = r * 0.78;
+					this.bubbles.spawn({ texture: fx.bubble(), x: at.x + Math.cos(a) * rr, y: at.y + Math.sin(a) * rr, count: 1, angle: a, cone: 0.6, speed: [20, 80], gravity: -80, life: [500, 900], size: [10, 30], endSizeRatio: 1.2, alpha: 0.7, blend: 'normal', tint: [0xffffff, tint] });
 				}
 			}
 		});
-		await anim.tween({ duration: o.closeMs ?? 650, ease: ease.inCubic }, (t) => {
+		await anim.tween({ duration: o.closeMs ?? 650, ease: ease.inOutSine }, (t) => {
 			at = o.closeAt();
-			r = R * (1 - t);
+			r = rMin + (R - rMin) * (1 - t);
 			draw();
+			// the last third melts the remaining hole into the dark
+			this.dark.alpha = Math.max(0, (t - 0.66) / 0.34) ** 2;
 			o.onClose?.(t);
 		});
-		r = 0;
-		draw();
+		this.dark.alpha = 1;
 		await o.midpoint();
-		await sleep(140);
+		await sleep(160);
 		at = o.openAt();
-		await anim.tween({ duration: o.openMs ?? 760, ease: ease.outCubic }, (t) => {
+		await anim.tween({ duration: o.openMs ?? 760, ease: ease.inOutSine }, (t) => {
 			at = o.openAt();
-			r = R * t;
+			r = rMin + (R - rMin) * t;
 			draw();
+			this.dark.alpha = Math.max(0, 1 - t / 0.34) ** 2;
 			o.onOpen?.(t);
 		});
+		this.dark.alpha = 0;
 		hole.destroy();
+		rim.destroy();
 		await sleep(250);
 		stop();
 		this.bubbles.clear();

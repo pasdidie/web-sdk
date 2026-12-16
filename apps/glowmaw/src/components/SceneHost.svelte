@@ -216,7 +216,7 @@
 		app.ticker.add(tick);
 		attached = app.ticker;
 		sceneRef.resolve(scene);
-		if (import.meta.env.DEV) Object.assign(window as any, { __scene: scene, __app: app, __anim: anim, __ui: stateUiGame, __bet: stateBet, __actions: actions });
+		if (import.meta.env.DEV) Object.assign(window as any, { __scene: scene, __app: app, __anim: anim, __ui: stateUiGame, __bet: stateBet, __actions: actions, __idle: idle });
 		stateUiGame.sceneReady = true;
 		startDeferredArt();
 	});

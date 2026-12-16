@@ -499,7 +499,12 @@ export class Scene {
 	flash(color = 0xffffff, alpha = 0.6, ms = 450) {
 		if (this.hooks.reducedMotion()) alpha *= 0.3;
 		this.flashG.tint = color;
-		anim.tween({ duration: ms, ease: ease.outCubic }, (t) => (this.flashG.alpha = alpha * (1 - t)));
+		// a swell, never a one-frame white: quick eased rise (90 ms), long fall; softer than before (review 6)
+		alpha *= 0.6;
+		const rise = Math.min(0.25, 90 / ms);
+		anim.tween({ duration: ms + 90, ease: ease.linear }, (t) => {
+			this.flashG.alpha = t < rise ? alpha * ease.inOutSine(t / rise) : alpha * (1 - ease.outCubic((t - rise) / (1 - rise)));
+		});
 	}
 
 	/** board-local -> scene root coordinates */
@@ -634,11 +639,19 @@ export class Scene {
 			await this.flyOrb(p, target, 420 * k, false);
 			sum += p.multiplier;
 			this.orbSumText.text = `×${sum}`;
-			this.orbSumText.alpha = 1;
 			this.hooks.sfx('sfx_orb_add', { rate: Math.min(1.5, 1 + 0.1 * i) });
-			// every addition thumps a bit harder
+			// every addition thumps a bit harder; the first one grows out of the orb's light (no one-frame pop)
 			const big = 1.5 + 0.12 * i;
-			anim.tween({ duration: 260, ease: ease.outBack }, (t) => this.orbSumText.scale.set(this.k * (big - (big - 1.1) * t)));
+			const first = i === 0;
+			if (first) this.orbSumText.alpha = 0;
+			anim.tween({ duration: first ? 320 : 260, ease: ease.linear }, (t) => {
+				if (first) {
+					const u = Math.min(1, t / 0.35);
+					this.orbSumText.alpha = ease.outQuad(u);
+					this.orbSumText.scale.set(this.k * (t < 0.35 ? 0.6 + (big - 0.6) * ease.outQuad(u) : big - (big - 1.1) * ease.outBack((t - 0.35) / 0.65)));
+				} else this.orbSumText.scale.set(this.k * (big - (big - 1.1) * ease.outBack(t)));
+			});
+			if (!first) this.orbSumText.alpha = 1;
 			this.shake(1.5 + i * 0.6, 120);
 		}
 		await sleep(260 * k);

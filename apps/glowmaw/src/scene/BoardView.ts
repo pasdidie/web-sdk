@@ -598,7 +598,8 @@ export class BoardView {
 			const tint = this.anticTint();
 			g.tint = tint;
 			g.width = C * (1.3 + 0.15 * this.anticStep);
-			g.alpha = lvl * (0.7 + 0.3 * Math.sin(k * Math.PI * 9) ** 2);
+			// eased in (~150 ms) like the core: the column no longer switches on in one frame
+			g.alpha = lvl * (0.7 + 0.3 * Math.sin(k * Math.PI * 9) ** 2) * Math.min(1, p.t / 150);
 			g.height = BOARD_H * (1.15 + 0.12 * Math.sin(k * Math.PI * 3));
 			// soft bioluminescent column (no hard white beam: it read as a laser)
 			core.alpha = lvl * (0.18 + 0.1 * Math.sin(k * Math.PI * 4) ** 2) * Math.min(1, p.t / 120);
@@ -622,7 +623,8 @@ export class BoardView {
 					blend: 'normal',
 				});
 		} else {
-			g.alpha = waiting ? 0 : 0.1 * b;
+			// eased back down (the tease column used to switch off in one frame when its reel landed)
+			g.alpha += ((waiting ? 0 : 0.1 * b) - g.alpha) * 0.18;
 			core.alpha = 0;
 		}
 	}
@@ -651,7 +653,11 @@ export class BoardView {
 				if (s.raw.name === 'S' || s.raw.name === 'M') this.hooks.onSpecialLand?.(s, r, row);
 			}
 		});
-		this.columnGlows[r].alpha = 0;
+		// the glow fades out over ~220 ms (it used to switch off in one frame); the thin core goes with the landing
+		const glow = this.columnGlows[r];
+		const a0 = glow.alpha;
+		if (a0 > 0.01) void anim.tween({ duration: 220, ease: ease.outQuad }, (t) => (glow.alpha = a0 * (1 - t)));
+		else glow.alpha = 0;
 		this.columnCores[r].alpha = 0;
 		if (p.antic) {
 			// the column collapses into a white flash on the landed reel; the reel stays lit until undimmed
