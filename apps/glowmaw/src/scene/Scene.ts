@@ -6,6 +6,8 @@ import { BoardView, cellX, cellY, effectiveAnticipation, type Position, type Win
 import { Mascot } from './Mascot';
 import { WinBanner, LureMeter, FsCounter, MaxWinPlaque, BigWin, FsPanel, Transition, makeText, type FsKind } from './Overlays';
 import { Plaque } from './Plaque';
+import { ShellPick } from './ShellPick';
+import { FEAST_CATCHES } from '../game/feast';
 import { Sweep } from './UiBar';
 import { ParticleSystem } from './particles';
 import { BOARD_W, BOARD_H, C, COLORS } from './theme';
@@ -25,6 +27,8 @@ export type SceneHooks = {
 	speed: () => number;
 	reducedMotion: () => boolean;
 	autoplay: () => boolean;
+	/** replay mode: the game makes the player's picks */
+	replay?: () => boolean;
 	maxWin: number;
 	wincapX: number;
 	betWord: string;
@@ -120,6 +124,8 @@ export class Scene {
 	readonly uiLayer = new PIXI.Container(); // UI bar lives here (added by the app)
 	readonly bigWin: BigWin;
 	readonly fsPanel: FsPanel;
+	readonly shellPick = new ShellPick();
+	private picking = false;
 	readonly transition = new Transition();
 	private frame = new PIXI.Container();
 	private frameArt = new PIXI.Sprite();
@@ -238,7 +244,8 @@ export class Scene {
 		this.stage.addChild(this.frameLayer, this.boardWrap, this.mascot.root, this.logoFallback, this.logo, this.maxWin.root, this.lure.root, this.fsCounter.root, this.banner.root, this.uiLayer);
 		this.orbSumText.alpha = 0;
 		this.flyLayer.addChild(this.flyFx.container, this.orbSumText);
-		this.root.addChild(this.bg.root, this.stage, this.flyLayer, this.bigWin.root, this.fsPanel.root, this.transition.root, this.flashG);
+		this.root.addChild(this.bg.root, this.stage, this.flyLayer, this.bigWin.root, this.fsPanel.root, this.shellPick.root, this.transition.root, this.flashG);
+		this.shellPick.sfx = (n, o) => this.hooks.sfx(n, o);
 		this.flashG.alpha = 0;
 		this.flashG.blendMode = 'add';
 	}
@@ -359,6 +366,7 @@ export class Scene {
 		const sk = this.k;
 		this.bigWin.layout(w, h, this.stage.x + cx * sk, this.stage.y + cy * sk, sk * (this.layoutType === 'portrait' ? 1.05 : 1));
 		this.fsPanel.layout(w, h, this.stage.x + cx * sk, this.stage.y + cy * sk, sk * (this.layoutType === 'portrait' ? 1.1 : 1));
+		this.shellPick.layout(w, h, this.stage.x + cx * sk, this.stage.y + cy * sk, sk * (this.layoutType === 'portrait' ? 0.82 : 1));
 		this.transition.layout(w, h);
 		this.flashG.clear().rect(0, 0, w, h).fill(0xffffff);
 	}
@@ -408,8 +416,9 @@ export class Scene {
 		if (!reduced) this.logo.y = this.logoY + Math.sin(t * 0.9) * 4;
 		if (this.logoSweep && this.logo.texture !== PIXI.Texture.EMPTY) this.logoSweep.update(dt, this.logo.texture.width, this.logo.texture.height);
 		this.frameGlow.visible = this.frameArt.texture !== PIXI.Texture.EMPTY;
-		this.frameGlow.alpha = reduced ? 0 : 0.06 + 0.06 * (0.5 + 0.5 * Math.sin(t * 1.15)) * (1 + this.bg.frenzyLevel);
-		this.frameGlow.tint = this.bg.frenzyLevel > 0.5 ? 0xff6ad5 : 0x5ff6ff;
+		const bait = this.bg.baitLevel;
+		this.frameGlow.alpha = reduced ? 0 : 0.06 + 0.06 * (0.5 + 0.5 * Math.sin(t * 1.15)) * (1 + this.bg.frenzyLevel + bait * 1.6) + bait * 0.08;
+		this.frameGlow.tint = this.bg.frenzyLevel > 0.5 ? 0xff6ad5 : bait > 0.5 ? 0xb07bff : 0x5ff6ff;
 		for (const sp of this.pearls) {
 			const a = (sp as any).art;
 			const k = Math.max(0, Math.sin(t * 1.7 + a.ph));
@@ -475,7 +484,16 @@ export class Scene {
 	}
 	anteToggled(on: boolean) {
 		this.mascot.featureToggled(on);
-		if (on) this.bg.ripple(this.mascot.lurePoint(), 0.7);
+		this.setBait(on);
+		if (on) {
+			// the bait lights up: a violet wave leaves the lure and the whole trench takes the aura
+			this.bg.ripple(this.mascot.lurePoint(), 1.4);
+			this.flash(COLORS.violet, 0.28, 520);
+		}
+	}
+	/** Lure Bait state (also called on load when the mode is already on): violet aura through the decor */
+	setBait(on: boolean) {
+		this.bg.setBait(on);
 	}
 
 	flash(color = 0xffffff, alpha = 0.6, ms = 450) {
@@ -532,6 +550,11 @@ export class Scene {
 	}
 
 	stop() {
+		// while the ABYSS FEAST shells wait, the spin button / space bar opens one
+		if (this.picking) {
+			this.shellPick.pickForPlayer();
+			return;
+		}
 		this.board.stop();
 	}
 
@@ -895,18 +918,32 @@ export class Scene {
 				this.board.clearWins();
 				this.mawSettle();
 				this.enterFreeSpinsVisual();
-				this.fsTotal = ev.totalFs;
+				// ABYSS FEAST: the count stays hidden until the shell reveals it (no spoiler in the bar or plaque)
+				this.fsTotal = kind === 'feast' ? 0 : ev.totalFs;
 				this.fsCurrent = 0;
-				this.fsCounter.set(0, ev.totalFs);
+				this.fsCounter.set(0, this.fsTotal);
 				this.lure.set(0);
 				this.hooks.music('bgm_freespin');
 				// ... and opens inside the frenzy: the camera settles from close in, the water still surging
 				this.setCamera(1.22, { x: this.screenW / 2, y: this.screenH * 0.46 });
 				this.bg.current(1, 1.6);
 				// the intro panel rises while the iris opens
-				intro = sleep(260).then(() => {
+				intro = sleep(260).then(async () => {
+					// ABYSS FEAST: the player opens a shell on the catch the RGS drew, then the usual award
+					if (kind === 'feast') {
+						this.picking = true;
+						try {
+							await this.shellPick.run(ev.totalFs, { auto: this.hooks.autoplay() || !!this.hooks.replay?.(), turbo: turbo });
+						} finally {
+							this.picking = false;
+						}
+					}
+					this.fsTotal = ev.totalFs;
+					this.fsCounter.set(0, ev.totalFs);
+					this.fsCounter.bump();
 					this.hooks.sfx('sfx_fs_intro');
-					return this.fsPanel.intro(ev.totalFs, kind, this.hooks.autoplay());
+					const lure = FEAST_CATCHES.find((c) => c[0] === ev.totalFs)?.[1];
+					return this.fsPanel.intro(ev.totalFs, kind, this.hooks.autoplay(), kind === 'feast' && lure ? `The Lure starts at ×${lure} and never resets` : undefined);
 				});
 			},
 			onOpen: (t) => this.setCamera(1.22 - 0.22 * t),

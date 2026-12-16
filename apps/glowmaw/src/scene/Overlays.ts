@@ -736,13 +736,13 @@ export class FsPanel {
 		});
 		spin();
 	}
-	async intro(spins: number, kind: FsKind, autoplay: boolean) {
+	async intro(spins: number, kind: FsKind, autoplay: boolean, hint?: string) {
 		this.title.text = FS_TITLE[kind];
 		this.big.visible = true;
 		this.amount.text.visible = false;
 		this.big.text = `${spins}`;
 		this.sub.text = 'FREE SPINS';
-		this.hint.text = FS_HINT[kind];
+		this.hint.text = hint ?? FS_HINT[kind];
 		await this.open();
 		anim.tween({ duration: 700, ease: ease.outElastic }, (t) => this.big.scale.set(this.k * (0.2 + 0.8 * t)));
 		await this.hold(autoplay ? 2200 : 3200);
@@ -780,7 +780,7 @@ const FS_TITLE: Record<FsKind, string> = { normal: 'FEEDING FRENZY', super: 'SUP
 const FS_HINT: Record<FsKind, string> = {
 	normal: 'Every Glow Orb feeds the Lure. It never resets.',
 	super: 'The Lure starts at ×25 and never resets',
-	feast: 'Only 8 spins, but the Lure starts at ×100',
+	feast: 'The Lure is already lit and never resets',
 };
 
 export class Transition {
