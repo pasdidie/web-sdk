@@ -194,6 +194,16 @@ export const fx = {
 			c.fillStyle = r;
 			c.fillRect(0, 0, 512, 512);
 		}),
+	/** edge aura: clear in the middle, light toward the borders (tinted + additive: the Lure Bait aura) */
+	aura: () =>
+		canvasTex('fx_aura', 512, 512, (c) =>
+			radial(c, 512, [
+				[0, 'rgba(255,255,255,0)'],
+				[0.42, 'rgba(255,255,255,0.05)'],
+				[0.7, 'rgba(255,255,255,0.4)'],
+				[1, 'rgba(255,255,255,0.95)'],
+			]),
+		),
 	vignette: () =>
 		canvasTex('fx_vignette', 512, 512, (c) =>
 			radial(c, 512, [

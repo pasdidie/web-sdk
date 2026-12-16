@@ -54,6 +54,11 @@ export class Background {
 	private t = 0;
 	private frenzy = 0;
 	private frenzyTarget = 0;
+	/** Lure Bait on: a violet aura through the whole trench (grade + edge glow + violet motes), 0..1 */
+	private bait = 0;
+	private baitTarget = 0;
+	private aura = new PIXI.Sprite(fx.aura());
+	private auraLow = new PIXI.Sprite(fx.softGlow());
 	private vents: number[] = [0.12, 0.33, 0.7, 0.9];
 	reduced = false;
 	// ---- interaction (rework pass 8): the painting answers the game and the player ----
@@ -99,7 +104,13 @@ export class Background {
 		this.rays.blendMode = 'add';
 		this.glints.blendMode = 'add';
 		this.root.addChildAt(this.paint, 2);
-		this.root.addChild(this.snow.container, this.near, this.bubbles.container, this.tintLayer, this.tintTop, this.vignette);
+		for (const a of [this.aura, this.auraLow]) {
+			a.anchor.set(0.5);
+			a.blendMode = 'add';
+			a.tint = COLORS.violet;
+			a.alpha = 0;
+		}
+		this.root.addChild(this.snow.container, this.near, this.bubbles.container, this.tintLayer, this.tintTop, this.vignette, this.auraLow, this.aura);
 		this.vignette.anchor.set(0.5);
 		// taps on the open water (anything above it that is interactive takes its own taps first)
 		this.root.eventMode = 'static';
@@ -343,6 +354,12 @@ export class Background {
 		this.tintTop.position.set(w / 2, -h * 0.05);
 		this.tintTop.width = w * 1.4;
 		this.tintTop.height = h * 0.9;
+		this.aura.position.set(w / 2, h / 2);
+		this.aura.width = w * 1.25;
+		this.aura.height = h * 1.3;
+		this.auraLow.position.set(w / 2, h * 0.95);
+		this.auraLow.width = w * 1.7;
+		this.auraLow.height = h * 0.95;
 		this.root.hitArea = new PIXI.Rectangle(0, 0, w, h);
 		this.vignette.position.set(w / 2, h / 2);
 		this.vignette.width = w * 1.15;
@@ -358,6 +375,14 @@ export class Background {
 			this.frenzy = this.frenzyTarget;
 			this.gradeDirty = true;
 		}
+	}
+
+	/** Lure Bait: the trench takes a violet aura while the mode is on (it yields to the frenzy grade in free spins) */
+	setBait(on: boolean) {
+		this.baitTarget = on ? 1 : 0;
+	}
+	get baitLevel() {
+		return this.bait * (1 - this.frenzy);
 	}
 
 	/** 0 = abyss, 1 = full frenzy grade (animated); the scene tints the frame and tiles from it */
@@ -398,7 +423,7 @@ export class Background {
 			life: [9000, 16000],
 			size: [2, 5],
 			endSizeRatio: 0.7,
-			tint: this.frenzy > 0.5 ? [0xff9be8, 0xc79bff, 0xffffff] : [0xbfe9ff, 0x9ffcf0, 0xffffff],
+			tint: this.frenzy > 0.5 ? [0xff9be8, 0xc79bff, 0xffffff] : this.bait > 0.5 ? [0xb98cff, 0xd9b8ff, 0x9b5cff] : [0xbfe9ff, 0x9ffcf0, 0xffffff],
 			alpha: 0.55 + this.frenzy * 0.2,
 			fadeIn: 0.15,
 		});
@@ -433,6 +458,12 @@ export class Background {
 		if (Math.abs(this.frenzy - this.frenzyTarget) < 0.002) this.frenzy = this.frenzyTarget;
 		const f = this.frenzy;
 		const sec = dt / 1000;
+		const prevB = this.bait;
+		this.bait += (this.baitTarget - this.bait) * Math.min(1, dt * 0.0035);
+		if (Math.abs(this.bait - this.baitTarget) < 0.002) this.bait = this.baitTarget;
+		if (this.bait !== prevB) this.gradeDirty = true;
+		/** the aura that shows: it gives way to the frenzy grade */
+		const b = this.bait * (1 - f);
 		for (let i = this.rings.length - 1; i >= 0; i--) if ((this.rings[i].t += sec) > 2) this.rings.splice(i, 1);
 		// the current springs back to rest (underdamped: the fronds overshoot once)
 		this.gust.v += (-this.gust.x * 18 - this.gust.v * 3.2) * sec;
@@ -456,13 +487,13 @@ export class Background {
 			this.mid.position.set(PM.planes.bg_mid.box[0] + ox * 0.6, PM.planes.bg_mid.box[1] + oy * 0.6);
 			for (const wl of this.walls) wl.mesh.position.set(wl.meta.box[0] + ox * 1.5, wl.meta.box[1] + oy * 1.2);
 			// god rays breathe and lean slowly with the surface
-			this.rays.alpha = (0.35 + 0.3 * Math.sin(s * 0.45) + 0.12 * Math.sin(s * 1.3 + 1)) * (1 + f * 0.4) * (1 - this.tension * 0.6) + this.glow * 0.35;
+			this.rays.alpha = (0.35 + 0.3 * Math.sin(s * 0.45) + 0.12 * Math.sin(s * 1.3 + 1)) * (1 + f * 0.4 + b * 0.45) * (1 - this.tension * 0.6) + this.glow * 0.35;
 			this.rays.skew.x = Math.sin(s * 0.21) * 0.06 * m + this.gust.x * 0.0012;
 			const gx = this.glints.x;
 			const gy = this.glints.y;
 			const L = this.light;
 			for (const g of this.glintList) {
-				let a = Math.max(0, g.base + 0.6 * Math.sin(s * g.sp + g.ph)) * (1 + f * 0.5) * (1 - this.tension * 0.65);
+				let a = Math.max(0, g.base + 0.6 * Math.sin(s * g.sp + g.ph)) * (1 + f * 0.5 + b * 0.7) * (1 - this.tension * 0.65);
 				const px = g.s.x + gx;
 				const py = g.s.y + gy;
 				// the lure lights what is near it
@@ -481,12 +512,15 @@ export class Background {
 		if (f !== prevF || this.gradeDirty) {
 			this.gradeDirty = false;
 			// colour grade by tint only (no filters): painted layers go magenta-violet
-			this.far.tint = lerpColor(0xffffff, 0xd78cff, f);
-			this.plate.tint = this.mid.tint = lerpColor(0xffffff, 0xd78cff, f);
-			for (const wl of this.walls) wl.mesh.tint = lerpColor(0xffffff, 0xc98cff, f);
-			this.rays.tint = lerpColor(0xffffff, 0xff8fe6, f);
-			this.near.tint = lerpColor(0xffffff, 0xc070ff, f);
-			this.base.tint = lerpColor(0xffffff, 0xd070ff, f);
+			// Lure Bait first (cool violet), the frenzy grade over it
+			const grade = (baitCol: number, frenzyCol: number) => lerpColor(lerpColor(0xffffff, baitCol, this.bait), frenzyCol, f);
+			this.far.tint = grade(0xb9a0ff, 0xd78cff);
+			this.plate.tint = this.mid.tint = grade(0xb9a0ff, 0xd78cff);
+			for (const wl of this.walls) wl.mesh.tint = grade(0xc4a4ff, 0xc98cff);
+			this.rays.tint = grade(0xb47cff, 0xff8fe6);
+			this.glints.tint = grade(0xcf9cff, 0xffffff);
+			this.near.tint = grade(0xa884ff, 0xc070ff);
+			this.base.tint = grade(0x9c78ff, 0xd070ff);
 		}
 		this.shafts.forEach((sh, i) => {
 			sh.alpha = (0.05 + 0.05 * Math.sin(s * (0.3 + i * 0.07) + i * 2)) * (1 + this.frenzy * 0.6);
@@ -494,7 +528,10 @@ export class Background {
 		});
 		this.tintLayer.alpha = f * (0.3 + 0.08 * Math.sin(s * 1.3));
 		this.tintTop.alpha = f * (0.22 + 0.06 * Math.sin(s * 0.9 + 1));
-		if (Math.random() < dt * 0.006 * (1 + 2 * f)) this.spawnSnow();
+		// the aura breathes at the edges of the trench and rises from the sea bed
+		this.aura.alpha = b * (0.24 + 0.1 * Math.sin(s * 1.05)) * (this.reduced ? 0.7 : 1);
+		this.auraLow.alpha = b * (0.3 + 0.1 * Math.sin(s * 0.8 + 2));
+		if (Math.random() < dt * 0.006 * (1 + 2 * f + 1.5 * b)) this.spawnSnow();
 		if (Math.random() < dt * (0.0025 + this.frenzy * 0.006)) {
 			const v = this.vents[Math.floor(Math.random() * this.vents.length)];
 			this.bubbles.spawn({

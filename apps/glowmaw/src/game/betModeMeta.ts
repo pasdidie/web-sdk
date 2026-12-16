@@ -50,7 +50,7 @@ export const betModeMeta = (): BetModeMeta => ({
 		parent: '',
 		children: '',
 		assets: EMPTY_ASSETS,
-		text: text('Abyss Feast', '8 free spins with the Lure already lit at x100. Extreme volatility.'),
+		text: text('Abyss Feast', 'Open a shell: 12 spins at x50, 8 at x100 or 4 at x250. Extreme volatility.'),
 		maxWin: config.betModes.feast.max_win,
 	},
 });

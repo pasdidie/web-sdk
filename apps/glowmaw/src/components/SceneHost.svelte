@@ -174,6 +174,8 @@
 		// the shared bet state keeps its turbo flag in step (TURBO only)
 		if (stateBet.isTurbo !== (speedLevel() === 2)) stateBet.isTurbo = speedLevel() === 2;
 		anim.reducedMotion = reduced();
+		// Lure Bait aura follows the mode (also when the game resumes with it already on)
+		scene.setBait(stateUiGame.anteOn && !isReplay());
 		scene.update(ticker.deltaMS);
 		// the bar shows FREE SPINS LEFT itself except in replay (side plaque only then)
 		scene.barShowsFsLeft = !!bar && !isReplay();
@@ -198,6 +200,7 @@
 			speed: speedLevel,
 			reducedMotion: reduced,
 			autoplay: () => stateBetDerived.hasAutoBetCounter(),
+			replay: isReplay,
 			maxWin: config.betModes.base.max_win,
 			wincapX: config.betModes.base.max_win,
 			betWord: t.bet(),
@@ -213,7 +216,7 @@
 		app.ticker.add(tick);
 		attached = app.ticker;
 		sceneRef.resolve(scene);
-		if (import.meta.env.DEV) Object.assign(window as any, { __scene: scene, __app: app, __anim: anim });
+		if (import.meta.env.DEV) Object.assign(window as any, { __scene: scene, __app: app, __anim: anim, __ui: stateUiGame, __bet: stateBet, __actions: actions });
 		stateUiGame.sceneReady = true;
 		startDeferredArt();
 	});
