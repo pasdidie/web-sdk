@@ -529,8 +529,8 @@ export class Background {
 		this.tintLayer.alpha = f * (0.3 + 0.08 * Math.sin(s * 1.3));
 		this.tintTop.alpha = f * (0.22 + 0.06 * Math.sin(s * 0.9 + 1));
 		// the aura breathes at the edges of the trench and rises from the sea bed
-		this.aura.alpha = b * (0.24 + 0.1 * Math.sin(s * 1.05)) * (this.reduced ? 0.7 : 1);
-		this.auraLow.alpha = b * (0.3 + 0.1 * Math.sin(s * 0.8 + 2));
+		this.aura.alpha = b * (0.15 + 0.06 * Math.sin(s * 1.05)) * (this.reduced ? 0.7 : 1);
+		this.auraLow.alpha = b * (0.2 + 0.07 * Math.sin(s * 0.8 + 2));
 		if (Math.random() < dt * 0.006 * (1 + 2 * f + 1.5 * b)) this.spawnSnow();
 		if (Math.random() < dt * (0.0025 + this.frenzy * 0.006)) {
 			const v = this.vents[Math.floor(Math.random() * this.vents.length)];

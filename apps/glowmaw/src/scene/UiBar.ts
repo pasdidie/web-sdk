@@ -223,8 +223,13 @@ class Pressable extends PIXI.Container {
 	/** shown target and its smoothed amount: buttons fade in/out (~250 ms) instead of popping */
 	private want = true;
 	private vk = 1;
+	private faded = false;
 	setShown(on: boolean) {
-		if (on && !this.visible) this.vk = Math.min(this.vk, 0.02);
+		if (on && this.faded) {
+			this.vk = Math.min(this.vk, 0.02);
+			this.visible = true;
+			this.faded = false;
+		}
 		this.want = on;
 	}
 	onPress: () => void = () => {};
@@ -259,7 +264,11 @@ class Pressable extends PIXI.Container {
 		this.vk += ((this.want ? 1 : 0) - this.vk) * 0.14;
 		if (!this.want && this.vk < 0.02) this.vk = 0;
 		this.alpha *= this.vk;
-		this.visible = this.vk > 0;
+		// only the fade owns visibility while hidden by setShown; other code may still hide a button outright
+		if (!this.want && this.vk === 0 && this.visible) {
+			this.visible = false;
+			this.faded = true;
+		}
 		this.cursor = this.disabled ? 'default' : 'pointer';
 	}
 }
@@ -840,6 +849,8 @@ export class UiBar {
 	private pills = new PIXI.Graphics();
 	/** v2 kit: carved coral bar (nine-slice) under the readouts, with its own light run */
 	private barArt: PIXI.NineSliceSprite | null = null;
+	/** the bet stepper sits in its own painted pill (ui2_toggle), no longer a flat dark box (review 6 bar) */
+	private betArt: PIXI.NineSliceSprite | null = null;
 	private barSweep: Sweep | null = null;
 	private barGlow = new PIXI.Sprite(fx.softGlow());
 	private barRect: Rect | null = null;
@@ -852,10 +863,11 @@ export class UiBar {
 	private menu = new RoundButton('menu', 22, 'ghost');
 	private sound = new RoundButton('sound', 22, 'ghost');
 	private info = new RoundButton('info', 22, 'ghost');
-	private balance = new Readout('BALANCE', 180);
-	private bet = new Readout('BET', 140, 28, true);
-	private win = new Readout('WIN', 190);
-	private fsLeft = new Readout('FREE SPINS LEFT', 140);
+	// review 6 (bar): values 34 design px (27 px at 1280), labels 17
+	private balance = new Readout('BALANCE', 205, 34);
+	private bet = new Readout('BET', 150, 34, true);
+	private win = new Readout('WIN', 108, 34);
+	private fsLeft = new Readout('FREE SPINS LEFT', 150, 34);
 	private lastWin = '';
 	private buy = new BuyButton();
 	private ante = new AnteToggle();
@@ -898,7 +910,9 @@ export class UiBar {
 			this.barGlow.anchor.set(0.5);
 			this.barGlow.blendMode = 'add';
 			this.barGlow.tint = UI.accent;
+			if (hasArt('ui2_toggle')) this.betArt = new PIXI.NineSliceSprite({ texture: tex('ui2_toggle'), leftWidth: 150, rightWidth: 150, topHeight: 100, bottomHeight: 100 });
 			this.group.addChild(this.barGlow, this.barArt, this.barSweep);
+			if (this.betArt) this.group.addChild(this.betArt);
 		}
 		this.group.addChild(this.pills, this.balance, this.win, this.bet, this.fsLeft, this.minus, this.plus, this.menu, this.sound, this.info, this.turbo, this.auto, this.spin);
 		this.root.addChild(this.group, this.buy, this.ante, this.msgTab, this.msg);
@@ -934,6 +948,17 @@ export class UiBar {
 				this.barGlow.height = p.h * 2.6;
 				continue;
 			}
+			if (p.inset && this.betArt) {
+				// painted pill a bit larger than the well (its rim sits outside the readout area)
+				const ah = p.h * 1.3;
+				const k = ah / 304;
+				this.betArt.scale.set(k);
+				this.betArt.width = (p.w + p.h * 0.3) / k;
+				this.betArt.height = 304;
+				this.betArt.position.set(p.x - p.h * 0.15, p.y - p.h * 0.15);
+				this.betArt.tint = this.fsShown ? 0xffc6ee : 0xffffff;
+				continue;
+			}
 			if (p.inset) {
 				const fs = !!this.fsShown;
 				g.roundRect(p.x, p.y, p.w, p.h, p.r).fill({ color: UI.inset, alpha: UI.insetAlpha });
@@ -964,28 +989,28 @@ export class UiBar {
 		if (type !== 'portrait') {
 			// ---- one bar row (group-local design coords; the group scales per layout) ----
 			const cy = 826;
-			const top = 786;
-			const h = 80;
-			this.rects.push({ x: 214, y: top, w: 896, h, r: 22 });
-			this.betInset = { x: 792, y: top + 8, w: 308, h: h - 16, r: 14, inset: true };
+			const top = 776;
+			const h = 100;
+			this.rects.push({ x: 206, y: top, w: 908, h, r: 26 });
+			this.betInset = { x: 786, y: top + 10, w: 318, h: h - 20, r: 16, inset: true };
 			this.rects.push(this.betInset);
-			P(this.menu, 256, cy);
-			P(this.sound, 304, cy);
-			P(this.info, 352, cy);
-			this.seps.push({ x: 392, y0: cy - 22, y1: cy + 22 });
+			P(this.menu, 258, cy, 1.3);
+			P(this.sound, 316, cy, 1.3);
+			P(this.info, 372, cy, 1.3);
+			this.seps.push({ x: 412, y0: cy - 28, y1: cy + 28 });
 			for (const r of [this.balance, this.win]) r.setAlign('left');
 			this.bet.setAlign('center');
 			this.fsLeft.setAlign('center');
-			P(this.balance, 416, cy);
-			P(this.win, 622, cy);
-			P(this.minus, 826, cy);
+			P(this.balance, 432, cy);
+			P(this.win, 664, cy);
+			P(this.minus, 826, cy, 1.3);
 			P(this.bet, 946, cy);
 			P(this.fsLeft, 946, cy);
-			P(this.plus, 1066, cy);
+			P(this.plus, 1066, cy, 1.3);
 			P(this.spin, 1196, cy);
 			// clear of the spin ring (art radius ~80) with an even gap: the coral rings no longer touch
-			P(this.turbo, 1324, cy - 34);
-			P(this.auto, 1324, cy + 34);
+			P(this.turbo, 1330, cy - 40, 1.3);
+			P(this.auto, 1330, cy + 40, 1.3);
 			let gs = 1;
 			let gx = 0;
 			let gy = 0;
@@ -1025,22 +1050,22 @@ export class UiBar {
 			// ---- portrait (900x1600 stage): features row, spin row, readout pill ----
 			G.position.set(0, 0);
 			G.scale.set(1);
-			const top = 1452;
-			const h = 116;
+			const top = 1430;
+			const h = 140;
 			const cy = top + h / 2;
 			this.rects.push({ x: 22, y: top, w: 856, h, r: 26 });
-			this.betInset = { x: 352, y: top + 12, w: 196, h: h - 24, r: 16, inset: true };
+			this.betInset = { x: 360, y: top + 16, w: 180, h: h - 32, r: 18, inset: true };
 			this.rects.push(this.betInset);
 			for (const r of [this.balance, this.win, this.bet, this.fsLeft]) r.setAlign('center');
-			P(this.menu, 72, cy, 1.15);
-			this.seps.push({ x: 116, y0: cy - 28, y1: cy + 28 });
-			P(this.balance, 236, cy, 1.1);
-			P(this.bet, 450, cy, 1.15);
-			P(this.fsLeft, 450, cy, 1.15);
-			P(this.win, 660, cy, 1.1);
-			this.seps.push({ x: 772, y0: cy - 28, y1: cy + 28 });
-			P(this.sound, 806, cy - 26, 1.0);
-			P(this.info, 806, cy + 26, 1.0);
+			P(this.menu, 72, cy, 1.5);
+			this.seps.push({ x: 122, y0: cy - 34, y1: cy + 34 });
+			P(this.balance, 228, cy, 1.1);
+			P(this.bet, 450, cy, 1.2);
+			P(this.fsLeft, 450, cy, 1.2);
+			P(this.win, 668, cy, 1.1);
+			this.seps.push({ x: 772, y0: cy - 34, y1: cy + 34 });
+			P(this.sound, 826, cy - 32, 1.3);
+			P(this.info, 826, cy + 32, 1.3);
 			// spin row: autoplay, -, SPIN (hero), +, turbo
 			const sy = 1330;
 			P(this.auto, 104, sy, 1.35);

@@ -64,8 +64,8 @@ const PLACEMENT: Record<LayoutType, Placement> = {
 	desktop: {
 		// frame ~733 px wide: the left column gets ~300 px of air, Maw ~530 px on the right
 		board: { x: 700, y: 388, s: 1.04 },
-		mascot: { x: 1328, y: 404, h: 290 },
-		logo: { x: 152, y: 92, s: 0.72 },
+		mascot: { x: 1300, y: 404, h: 290 },
+		logo: { x: 152, y: 108, s: 0.95 },
 		banner: { x: 700, y: 712, s: 1 },
 		lure: { x: 1265, y: 165, s: 1 },
 		fsCounter: { x: 152, y: 292, s: 0.92 },
@@ -75,7 +75,7 @@ const PLACEMENT: Record<LayoutType, Placement> = {
 	landscape: {
 		board: { x: 704, y: 372, s: 1.0 },
 		mascot: { x: 1328, y: 364, h: 284 },
-		logo: { x: 152, y: 84, s: 0.72 },
+		logo: { x: 152, y: 100, s: 0.95 },
 		banner: { x: 704, y: 690, s: 1.02 },
 		lure: { x: 1265, y: 150, s: 1 },
 		fsCounter: { x: 152, y: 300, s: 1.0 },
@@ -85,7 +85,7 @@ const PLACEMENT: Record<LayoutType, Placement> = {
 	portrait: {
 		board: { x: 450, y: 765, s: 1.22 }, // frame art (1600 wide for a 1350 hole) must fit the 900 stage
 		mascot: { x: 505, y: 278, h: 320 },
-		logo: { x: 450, y: 72, s: 0.85 },
+		logo: { x: 450, y: 78, s: 1.15 },
 		banner: { x: 450, y: 1132, s: 1.05 },
 		lure: { x: 118, y: 268, s: 0.8 },
 		fsCounter: { x: 770, y: 150, s: 0.85 },
@@ -95,7 +95,7 @@ const PLACEMENT: Record<LayoutType, Placement> = {
 	tablet: {
 		board: { x: 600, y: 548, s: 1.15 },
 		mascot: { x: 935, y: 112, h: 185 },
-		logo: { x: 205, y: 70, s: 0.68 },
+		logo: { x: 205, y: 74, s: 0.85 },
 		banner: { x: 600, y: 912, s: 0.95 },
 		lure: { x: 560, y: 92, s: 0.62 },
 		fsCounter: { x: 205, y: 172, s: 0.8 },

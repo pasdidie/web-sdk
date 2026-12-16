@@ -634,6 +634,11 @@
 	.framed .page { gap: 14px; padding: 0 20px; }
 	.framed .pays { gap: 14px; }
 	.framed .pay { padding: 10px 12px; }
+	/* review 6: paytable read too small at player size; the framed page has room for it */
+	.framed .pay { grid-template-columns: 4.2em 1fr; }
+	.framed .nm { font-size: 0.92em; }
+	.framed .lines { font-size: 1em; line-height: 1.3; }
+	.framed .buy-card p { font-size: 0.95em; }
 	.m-port .pays { grid-template-columns: 1fr; gap: 4px; }
 	.m-port .pay { grid-template-columns: 2.9em 7.4em 1fr; grid-template-rows: auto; align-items: center; padding: 2px 8px; }
 	.m-port .pay .sym { width: 2.9em; height: 2.9em; grid-row: auto; }
