@@ -30,7 +30,7 @@
 	const context = getContext();
 	const mainScale = $derived(context.stateLayoutDerived.mainLayout().scale);
 	const visW = $derived(context.stateLayoutDerived.canvasSizes().width / mainScale);
-	const CARD_W = $derived(props.vertical ? (visW * 0.95 - 30) / 2 : 400);
+	const CARD_W = $derived(props.vertical ? (visW * 0.98 - 24) / 2 : 440); // round 9 (Q3): wider plates
 	const CARD_H = $derived(CARD_W * (768 / 1376)); // intertitle_frame.png
 	const ICON = $derived(props.vertical ? CARD_W * 0.34 : 170);
 	const GAP = $derived(props.vertical ? 30 : 36);
@@ -43,7 +43,7 @@
 		{ key: 'sym_S_body', title: `${FREE_SPINS_AWARDED} ${t('FREE SPINS')}`, body: `${t('Every Wild adds')}\n${t('+1 ENCORE')}\n${t('retrigger')} +${FREE_SPINS_RETRIGGER}` },
 		...(modes.ante ? [{ key: 'sym_S_body', pair: true, title: t('DOUBLE CHANCE'), body: `${t('Free spins twice')}\n${t('as likely for')}\n${modes.ante.cost}× ${t('the bet')}` }] : []),
 		...(modes.reels ? [{ key: 'hold_reel', title: t('SILVER REELS'), body: `${t('4 canisters start it')}\n${t('3 respins')}\n${t('MINI and MAJOR')}` }] : []),
-		{ key: 'sym_W_body', title: t('PREMIERE'), body: `${t('Sticky ×2 ×3 ×5')}\n${t('Wilds until')}\n${t('the last spin')}` },
+		{ key: 'sym_W_body', title: t('PREMIERE'), body: `${t('Every Wild sticks')}\n${t('with ×2 ×3 ×5')}\n${t('to the last spin')}` },
 		{ key: '', title: t('WIN UP TO'), body: `${config.betModes.base.max_win.toLocaleString('en-US')}×` },
 	];
 
@@ -60,13 +60,13 @@
 	const cols = $derived(props.vertical ? 2 : 3);
 	const rows = $derived(Math.ceil(shown.length / cols));
 	const stepX = $derived(CARD_W + GAP);
-	const stepY = $derived(CARD_H + ICON * 0.62 + GAP);
+	const stepY = $derived(CARD_H + ICON * 0.92 + GAP);
 	const pos = (i: number) => {
 		const c = i % cols;
 		const r = Math.floor(i / cols);
 		// a last row with fewer cards is centred
 		const inRow = Math.min(cols, shown.length - r * cols);
-		return { x: (c - (inRow - 1) / 2) * stepX, y: (r - (rows - 1) / 2) * stepY + ICON * 0.2 };
+		return { x: (c - (inRow - 1) / 2) * stepX, y: (r - (rows - 1) / 2) * stepY + ICON * 0.35 };
 	};
 	const fit = $derived(props.vertical ? 1 : 0.66);
 
@@ -97,10 +97,11 @@
 					{#if card.key}
 						{#if (card as any).pair}
 							<!-- Double Chance: two projectors, the second one a beat behind -->
-							<Sprite key={card.key} anchor={0.5} x={-ICON * 0.3} y={-CARD_H * 0.5 - ICON * 0.08 + bob(i)} width={ICON * 0.85} height={ICON * 0.85} />
-							<Sprite key={card.key} anchor={0.5} x={ICON * 0.3} y={-CARD_H * 0.5 - ICON * 0.08 + bob(i + 0.6)} width={ICON * 0.85} height={ICON * 0.85} />
+							<Sprite key={card.key} anchor={0.5} x={-ICON * 0.3} y={-CARD_H * 0.5 - ICON * 0.36 + bob(i)} width={ICON * 0.85} height={ICON * 0.85} />
+							<Sprite key={card.key} anchor={0.5} x={ICON * 0.3} y={-CARD_H * 0.5 - ICON * 0.36 + bob(i + 0.6)} width={ICON * 0.85} height={ICON * 0.85} />
 						{:else}
-							<Sprite key={card.key} anchor={0.5} y={-CARD_H * 0.5 - ICON * 0.12 + bob(i)} width={ICON} height={ICON} />
+							<!-- round 9 (Q3: icons over the plate titles): the icon sits above the plate, its foot on the top edge -->
+							<Sprite key={card.key} anchor={0.5} y={-CARD_H * 0.5 - ICON * 0.42 + bob(i) * 0.5} width={ICON} height={ICON} />
 						{/if}
 						<!-- judge round 2: the Silver Reels body ran past the card edge ("3 respins"
 						     cut); every line now shrinks to the card's inner width if needed -->
@@ -117,7 +118,7 @@
 						</Container>
 					{:else}
 						<Text anchor={0.5} y={-CARD_H * 0.17} text={card.title} style={silverText(props.vertical ? HEAD : 34)} />
-						<Text anchor={0.5} y={CARD_H * 0.13} text={card.body} style={silverText(props.vertical ? HEAD * 2.1 : 76)} />
+						<ResponsiveText anchor={0.5} y={CARD_H * 0.13} text={card.body} style={silverText(props.vertical ? HEAD * 1.8 : 76)} maxWidth={CARD_W * 0.72} />
 					{/if}
 				</Container>
 			</Container>

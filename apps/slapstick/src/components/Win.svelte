@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { moneyWatch, moneyReset } from '../game/moneyWatch';
 	import type { WinLevelData, WinLevelAlias } from '../game/winLevelMap';
 
 	export type EmitterEventWin =
@@ -142,6 +143,10 @@
 	// round 4: the final amount breathes while the card holds (1 -> 1.05, 1.2 s)
 	let holdPulse = $state(1);
 	let finSway = $state(0);
+	// round 9 (A4): the finale's slow push (1 -> 1.03 over 2.5 s, easeOutQuad) and a vignette pulse
+	let finPush = $state(1);
+	let finVig = $state(0);
+	let finaleBurst = $state(0);
 	let sweep = $state(-1); // light sweep across THE GRAND FINALE, 0..1 every 2.5 s
 	$effect(() => {
 		if (!bigDone || !show || prefersReducedMotion()) {
@@ -157,6 +162,14 @@
 			const ph = (tt % 2.5) / 0.9;
 			sweep = finale && ph <= 1 ? ph : -1;
 			finSway = finale && finSwayT0 > 0 ? Math.min(1, (ts - finSwayT0) / 600) * 0.0262 * Math.sin(((ts - finSwayT0) / 2400) * Math.PI * 2) : 0;
+			if (finale && finSwayT0 > 0) {
+				const pu = Math.min(1, (ts - finSwayT0) / 2500);
+				finPush = 1 + 0.03 * (1 - (1 - pu) ** 2);
+				finVig = 0.08 * Math.sin(((ts - finSwayT0) / 1200) * Math.PI * 2);
+			} else {
+				finPush = 1;
+				finVig = 0;
+			}
 			id = requestAnimationFrame(f);
 		});
 		return () => cancelAnimationFrame(id);
@@ -220,13 +233,23 @@
 		// slice of the time (>= 900 ms, so each slam finishes), log inside a slice,
 		// cubicOut on the last one
 		const slices = finalIdx - startIdx + 1;
+		// round 9 (A3/Q1: mid free spins cards of 5.6 to 6 s): inside a feature a card
+		// under 100x is one short exponential count (1.5 s) and a 0.6 s hold, about
+		// 2.8 s with the drop and the exit; 100x and more count 2.4 s and hold 1.4 s
+		const inFeature = !grandFinale && finalAlias !== 'max' && context.stateGame.gameType === 'freegame';
+		const quickCard = inFeature && x < 100;
 		const totalMs = grandFinale
 			? 8000
 			: repeat
 				? REPEAT_COUNT_MS
-				: Math.max(slices * 900, (TOTAL_S[finalAlias] ?? 3) * 1000 * Math.max(0.45, slices / (finalIdx + 1)));
+				: quickCard
+					? 1500
+					: inFeature
+						? 2400
+						: Math.max(slices * 900, (TOTAL_S[finalAlias] ?? 3) * 1000 * Math.max(0.45, slices / (finalIdx + 1)));
 		bigDone = false;
 		stateBigWin.cardUp = true;
+		moneyReset('card.big');
 		bigAmount = from;
 		amountShown = true;
 		landed = false;
@@ -258,6 +281,10 @@
 						const x80 = Math.max(fx, x * 0.8);
 						if (u < 0.8) vx = Math.exp(lnA + (Math.log(x80) - lnA) * (u / 0.8) ** 1.25);
 						else vx = x80 + (x - x80) * (1 - (1 - (u - 0.8) / 0.2) ** 3);
+					} else if (quickCard) {
+						// one exponential climb, fast then settling (1 - 2^-10u)
+						const e = (1 - 2 ** (-10 * u)) / (1 - 2 ** -10);
+						vx = Math.exp(lnA + (lnB - lnA) * e);
 					} else if (!grandFinale && !repeat && slices > 1) {
 						const k = Math.min(slices - 1, Math.floor(u * slices));
 						const v = u * slices - k;
@@ -306,12 +333,13 @@
 		if (finalAlias === 'max') {
 			finSwayT0 = performance.now();
 			confettiBurst++;
+			finaleBurst = 1;
 			context.eventEmitter.broadcast({ type: 'audienceReact', kind: 'ovation' } as any);
 			setTimeout(() => {
 				if (finale) context.eventEmitter.broadcast({ type: 'pipGesture', kind: 'hatToss' } as any);
-			}, 2000);
+			}, 1200);
 		}
-		const holdP = finalAlias === 'max' ? sleep(3000) : sleep(repeat ? REPEAT_HOLD_MS : HOLD_MS);
+		const holdP = finalAlias === 'max' ? sleep(3000) : sleep(quickCard ? 600 : inFeature ? 1400 : repeat ? REPEAT_HOLD_MS : HOLD_MS);
 		await Promise.race([holdP, new Promise<void>((r) => (close = r))]);
 		close = () => {};
 		skip = () => {};
@@ -333,6 +361,7 @@
 		const from = Math.min(total, Math.max(0, stateBigWin.from || 0));
 		stateBigWin.from = 0;
 		smallKey += 1;
+		moneyReset('card.small');
 		smallAmount = from;
 		let skipped = prefersReducedMotion();
 		smallSkip = () => (skipped = true);
@@ -376,6 +405,7 @@
 			show = false;
 			tier = -1;
 			finale = false;
+			finaleBurst = 0;
 			finSwayT0 = -1;
 			stateBigWin.cardUp = false;
 		},
@@ -399,6 +429,8 @@
 		},
 	});
 
+	$effect(() => moneyWatch('card.big', bigAmount));
+	$effect(() => moneyWatch('card.small', smallAmount));
 	const isBig = $derived(winLevelData?.type === 'big');
 	// the small win's ticket: centred on the board's bottom moulding
 	const SMALL_W = SYMBOL_SIZE * 1.9;
@@ -437,7 +469,8 @@
 		const board = context.stateGameDerived.boardLayout();
 		const main = context.stateLayoutDerived.mainLayout();
 		const canvasW = context.stateLayoutDerived.canvasSizes().width / main.scale;
-		if (portrait && !wide) return portraitCard(Math.min(nominalW * 1.2, canvasW * 0.7), PORTRAIT_EXT, { x: board.x, y: board.y });
+		// round 9 (Q4: SENSATIONAL nearly full-bleed): the dressed card keeps 16 px each side
+		if (portrait && !wide) return portraitCard(Math.min(nominalW * 1.2, (canvasW - 32 / main.scale) / 1.44), PORTRAIT_EXT, { x: board.x, y: board.y });
 		if (!wide) {
 			// round 2 (art director / player: the card was pushed right over a half
 			// hidden board): centred on the board, sized to the stage height
@@ -524,7 +557,7 @@
 		const x = mainL.width / 2;
 		const y = mainL.height / 2 + (0.535 - 0.5) * H;
 		return { on: portrait && finMax, x, y, W, H, // round 5 (P1c): larger lettering in the upper half, Pip dances under it (Game.svelte pipPlacement)
-		width: (1.12 * (0.4 * W * 0.68)) / (0.62 * 1.35), captionY: y + 0.214 * H, textDy: -0.176 * H }; // round 8 (P5): words and amount 1.12x // round 6 (M7): the digits keep ~12 px inside the bulbs
+		width: (1.12 * (0.4 * W * 0.68)) / (0.62 * 1.35), captionY: y + 0.214 * H - 40 / mainL.scale, textDy: -0.176 * H }; // round 9 (Q4): the prompt 40 px higher, inside its plate // round 8 (P5): words and amount 1.12x // round 6 (M7): the digits keep ~12 px inside the bulbs
 	});
 	// the finale plate's width: covers the visible canvas around the card panel
 	const gfW = $derived.by(() => {
@@ -549,7 +582,7 @@
 				texture={getHouseDimTexture()}
 				width={context.stateLayoutDerived.canvasSizes().width}
 				height={context.stateLayoutDerived.canvasSizes().height}
-				alpha={(finale ? 0.62 : (portrait ? 0.42 : 0.35) + Math.max(0, tier) * 0.04) * (1 - Math.max(0, exit.current))}
+				alpha={(finale ? 0.62 + finVig : (portrait ? 0.42 : 0.35) + Math.max(0, tier) * 0.04) * (1 - Math.max(0, exit.current))}
 			/>
 		{:else}
 			<!-- round 1 (judge A: a hard-edged dark slab behind the card): a soft
@@ -558,7 +591,7 @@
 				texture={getHouseDimTexture()}
 				width={context.stateLayoutDerived.canvasSizes().width}
 				height={context.stateLayoutDerived.canvasSizes().height}
-				alpha={Math.min(0.95, (finale ? 0.85 : 0.6 + Math.max(0, tier) * 0.06)) * (1 - Math.max(0, exit.current))}
+				alpha={Math.min(0.95, (finale ? 0.85 + finVig : 0.6 + Math.max(0, tier) * 0.06)) * (1 - Math.max(0, exit.current))}
 			/>
 		{/if}
 		<!-- the cinema shower falls behind the card, never over the amount -->
@@ -577,7 +610,7 @@
 			{@const exitY = exit.current * (context.stateLayoutDerived.canvasSizes().height / context.stateLayoutDerived.mainLayout().scale)}
 			{@const gx = pfin.on ? pfin.x : cardAt.x}
 			{@const gy = (pfin.on ? pfin.y : cardAt.y) - exitY}
-			<Container x={gx} y={gy} rotation={finMax ? finSway : 0} scale={finMax && finSway !== 0 ? 1.05 : 1}>
+			<Container x={gx} y={gy} rotation={finMax ? finSway : 0} scale={(finMax && finSway !== 0 ? 1.05 : 1) * finPush}>
 				<Sprite key="card_grandfinale_portrait" anchor={{ x: 0.5, y: 0.535 }} width={pfin.W} height={pfin.H} visible={pfin.on} />
 				<Sprite key="card_grandfinale" anchor={{ x: 0.505, y: 0.52 }} width={gfW} height={gfW * (1080 / 1920)} visible={finMax && !portrait} />
 				<!-- round 4 (#5): THE GRAND FINALE's own painted bulbs chase round the card (lights cut from the painting) -->
@@ -637,17 +670,21 @@
 			{#if pfin.on && bigDone}
 				<!-- round 8 (P5: a hairline "MAX WIN 5,000x" over Pip's hat): a proper caption on the ticket plate, at the panel's foot -->
 				<PopIn y={0.168 * pfin.H}>
-					<MarqueeBulbs item="ticket" width={pfin.W * 0.36} mode="gala" seed={0.45} />
-					<Text anchor={0.5} y={2} text={`${t('MAX WIN')} ${MAX_WIN_X.toLocaleString('en-US')}×`} style={{ fontFamily: 'Limelight, serif', fontSize: pfin.W * 0.034, fill: 0xffffff, letterSpacing: 3 }} />
+					<MarqueeBulbs item="ticket" width={pfin.W * 0.44} mode="gala" seed={0.45} />
+					<Text anchor={0.5} y={2} text={`${t('MAX WIN')} ${MAX_WIN_X.toLocaleString('en-US')}×`} style={{ fontFamily: 'Limelight, serif', fontSize: pfin.W * 0.043, fill: 0xffffff, letterSpacing: 3 }} />
 				</PopIn>
 			{/if}
 			</Container>
 		</MainContainer>
+		{#if finale}
+			<!-- round 9 (A4: the second burst fell behind the finale plate): a confetti layer over the plate -->
+			<Confetti mode="card" emit={false} tier={4} burstKey={finaleBurst} />
+		{/if}
 
 		{#if exit.current <= 0 && exit.target <= 0}
 			<!-- judge round 9: the caption waits for the card to land (the bar is still
 			     stepping aside during the first 0.4 s, it faded in over it) -->
-			<PressToContinue plate centre={pfin.on} text={bigDone ? undefined : 'TAP TO SKIP'} maxWidth={pfin.on ? pfin.W * 0.345 : finCaptionW} showText={landed && cardSettled && (!finale || bigDone)} at={pfin.on ? { x: pfin.x, y: pfin.captionY } : { x: captionX + finShift, y: finMax && !portrait ? cardAt.y + cardAt.width * 0.4 : cardAt.captionY }} onpress={() => (bigDone ? close() : skip())} />
+			<PressToContinue plate centre={pfin.on} text={bigDone ? undefined : 'TAP TO SKIP'} maxWidth={pfin.on ? pfin.W * 0.345 : finCaptionW} showText={landed && cardSettled && (finale ? bigDone : !bigDone)} at={pfin.on ? { x: pfin.x, y: pfin.captionY } : { x: captionX + finShift, y: finMax && !portrait ? cardAt.y + cardAt.width * 0.4 - 40 : cardAt.captionY }} onpress={() => (bigDone ? close() : skip())} />
 		{/if}
 		{#if flash.current > 0.01}
 			<!-- round 1 (judge B: the finale opened on a white flash over a ghost of the

@@ -264,7 +264,9 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const subBet = bookEvent.totalWin <= BOOK_AMOUNT_MULTIPLIER; // round 5 (P5): a win of the bet or less skips the per-line cycle
 		if (!subBet) eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_winlevel_small' });
 		eventEmitter.broadcast({ type: 'pipMood', mood: subBet ? 'idle' : 'winSmall' });
-		stateGame.winSpotlight = true;
+		// round 9 (Q8: 11.5 % of spins pay exactly the bet): a win of the bet or less
+		// is not a celebration: no spotlight, no line light, no plaque, one soft tick
+		stateGame.winSpotlight = !subBet;
 		// Is a big-win screen coming right after this? Then no line cycling:
 		// the lines show once, together, and the big win takes over.
 		const nextSetWin = bookEvents.find(
@@ -369,6 +371,13 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			await wait(ms);
 		};
 
+		if (subBet && !bigNext && !capNext) {
+			stateBet.winBookEventAmount = winBase + spinTotal;
+			if (!stateBet.isTurbo) eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_btn_general' });
+			await wait(stateBet.isTurbo ? 120 : 320);
+			stateGame.winSpotlight = false;
+			return;
+		}
 		// round 7 (T6: about 4 s for a $2 win): a win under 5x the bet is ONE step of
 		// ~0.9 s, like turbo: every winning line lit at once with its plaque, then clear
 		// round 8 (P1): a feature win told inline (no card) is the same one step, 0.8 s
@@ -497,7 +506,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			type: 'transition',
 			countdown: false,
 			title: premiere ? 'PREMIERE' : `${bookEvent.totalFs} FREE SPINS`,
-			sub: premiere ? `${bookEvent.totalFs} FREE SPINS · EVERY WILD STICKS` : 'EVERY WILD ADDS +1 TO THE ENCORE MULTIPLIER',
+			sub: premiere ? `${bookEvent.totalFs} FREE SPINS · EVERY WILD STICKS WITH ×2 ×3 ×5` : 'EVERY WILD ADDS +1 TO THE ENCORE MULTIPLIER',
 			onClosed: () => {
 				stateGame.gameType = 'freegame';
 				// round 3b: the gala plays on the house painting's own stage (one
@@ -656,7 +665,9 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			belowCost: noCheer,
 		});
 		winLevelSoundsStop();
-		eventEmitter.broadcast({ type: 'freeSpinOutroHide' });
+		// round 9 (A2): a fade exit freezes the last frame: the card is gone first
+		if (roundTotal < 15 * BOOK_AMOUNT_MULTIPLIER || under) await eventEmitter.broadcastAsync({ type: 'freeSpinOutroHide' });
+		else eventEmitter.broadcast({ type: 'freeSpinOutroHide' });
 		}
 		stateBet.winBookEventAmount = capTold ? Math.max(stateBet.winBookEventAmount, roundTotal) : roundTotal;
 		eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
@@ -818,7 +829,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 				belowCost: under,
 				feature: 'silverReels',
 			});
-			eventEmitter.broadcast({ type: 'freeSpinOutroHide' });
+			if (amount < 15 * BOOK_AMOUNT_MULTIPLIER || under) await eventEmitter.broadcastAsync({ type: 'freeSpinOutroHide' });
+			else eventEmitter.broadcast({ type: 'freeSpinOutroHide' });
 			}
 			eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
 			stateGame.holdActive = false;
@@ -980,7 +992,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			type: 'transition',
 			countdown: false,
 			title: 'THE PREMIERE',
-			sub: `${added > 0 ? `+${added} SPINS · ` : ''}EVERY WILD STICKS · ENCORE ×${bookEvent.globalMult} KEPT`,
+			// round 9 (Q5): the same words as the rules: new Wilds stick with x2 / x3 / x5, the ENCORE stays and still grows
+			sub: `${added > 0 ? `+${added} SPINS · ` : ''}EVERY NEW WILD STICKS WITH ×2 ×3 ×5 · ENCORE ×${bookEvent.globalMult} KEPT`,
 			onClosed: () => {
 				stateGame.premiere = true;
 				stateGame.premiereUpgraded = true;

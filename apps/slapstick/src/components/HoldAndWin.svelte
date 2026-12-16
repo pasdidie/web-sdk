@@ -29,6 +29,7 @@
 	 */
 	import { onMount } from 'svelte';
 	import { Tween } from 'svelte/motion';
+	import { moneyWatch, moneyReset } from '../game/moneyWatch';
 	import { backOut, cubicOut, quadIn } from 'svelte/easing';
 	import { BaseSprite, Container, Rectangle, Sprite, Text } from 'pixi-svelte';
 	import { FRAME_GEOM } from '../game/stateGame.svelte';
@@ -51,6 +52,8 @@
 	const context = getContext();
 	// judge round 14 (390x844: the $ values stayed readable under DOUBLED!)
 	const portrait = $derived(context.stateLayoutDerived.layoutType() === 'portrait');
+	// round 9 (Q7): larger canisters on a phone
+	const CK = $derived(portrait ? 1.1 : 1.04);
 	const halo = getHaloTexture();
 	const still = prefersReducedMotion();
 	const wait = (ms: number) => new Promise((r) => setTimeout(r, still ? 0 : ms * (stateBet.isTurbo ? 0.55 : 1)));
@@ -121,9 +124,16 @@
 	let total = $state(0); // bet multiples shown in the TOTAL readout
 	// round 6 (N1): the TOTAL plate counts every hit over 200 ms (cubicOut), it never jumps
 	const totalEased = new Tween(0, { duration: 200, easing: cubicOut });
+	// round 9 (Q0): it only climbs while the round is on, from the value on screen;
+	// a drop is only allowed back to 0 when a new Silver Reels round starts
 	$effect(() => {
 		const v = total;
-		totalEased.set(v, { duration: still || v < totalEased.target || totalEased.target === 0 ? 0 : 200 });
+		if (v <= 0) return void totalEased.set(0, { duration: 0 });
+		if (v <= totalEased.current) return;
+		totalEased.set(v, { duration: still || totalEased.current === 0 ? 0 : 200 });
+	});
+	$effect(() => {
+		moneyWatch('silverReels.TOTAL', totalEased.current);
 	});
 	let banner = $state('');
 	// the FULL HOUSE card is the round's big moment: drawn larger than DOUBLED!
@@ -177,7 +187,8 @@
 	const syncBar = () => {
 		if (!active || ended) return;
 		const v = Math.round(Math.min(total, stateBigWin.cap / BOOK_AMOUNT_MULTIPLIER) * BOOK_AMOUNT_MULTIPLIER);
-		if (v > 0) stateBet.winBookEventAmount = v;
+		// round 9 (Q0): the bar never goes down inside the round
+		if (v > stateBet.winBookEventAmount) stateBet.winBookEventAmount = v;
 	};
 	$effect(() => {
 		void total;
@@ -254,6 +265,7 @@
 			hideVal = {};
 			reels = [];
 			total = 0;
+			moneyReset('silverReels.TOTAL');
 			banner = '';
 			ended = false;
 			respins = n;
@@ -445,11 +457,10 @@
 				const STEP = 110 * speed();
 				// round 7 (T9): 480 ms curved flights, and the TOTAL counts up in step with
 				// each chip that lands on it (it used to read the final sum before they left)
+				// round 9 (Q0: TOTAL read $34.00 > $0.0001 > $0.67 > $27, a lost win): the
+				// TOTAL already shows the sum of the canisters, so the collect never
+				// restarts it; each chip lands on it with a bump, the value stays put
 				const FLY = 480;
-				const finalTotal = total;
-				const sumV = ordered.reduce((a, r) => a + (r.value || 0), 0) || 1;
-				let cum = 0;
-				total = 0.0001;
 				flies = ordered.map((r, i) => ({ key: r.key, x0: cellX(r.reel), y0: cellY(r.row), t0: t0 + i * STEP, dur: FLY, text: money(r.value), chip: true }));
 				for (let i = 0; i < ordered.length; i++) {
 					const r = ordered[i];
@@ -457,19 +468,16 @@
 					setTimeout(() => (hideVal[r.key] = performance.now()), i * STEP);
 					setTimeout(() => {
 						r.pulse = 0;
-						cum += r.value || 0;
-						total = Math.max(0.0001, (finalTotal * cum) / sumV);
 						bump();
 						sfx('sfx_winlevel_small');
 						if (i % 3 === 1) context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
 					}, FLY + i * STEP);
 				}
 				await wait(FLY + ordered.length * STEP + 60);
-				total = finalTotal;
 				flies = [];
 			}
 			await countTo(total, coinTotal / 100, 300);
-			total = coinTotal / 100;
+			total = Math.max(total, coinTotal / 100);
 			if (fullHouse) {
 				// a 400 ms build (board shake, bulbs, Pip leans in), then the card
 				// slams in from 2.2x with a 60 ms hit-stop and a flash
@@ -492,13 +500,18 @@
 				shakeCamera(18, 800);
 				await wait(360);
 				await countTo(total, amount / 100, 2200);
-				await wait(900);
+				await wait(700);
+				// round 9 (A2: an empty board with RESPINS / TOTAL still up after the card):
+				// the card, the canisters and the plates leave together (170 ms), the
+				// curtain call follows
+				if (!still) await show.set(0, { duration: 170, easing: cubicOut });
+				ended = true;
 				fullHouseCard = false;
 				context.eventEmitter.broadcast({ type: 'pipMood', mood: 'winMedium' } as any);
 				stateBigWin.holdTold = amount;
 			}
-			total = amount / 100;
-			await wait(400);
+			total = Math.max(total, amount / 100);
+			await wait(still ? 0 : 250);
 		},
 		// judge round 9: the round's end card takes over; the tickets and the
 		// FULL HOUSE card step out for good (they showed round the end card)
@@ -601,6 +614,13 @@
 			{@const spinning = (spinUntil[sl.key] ?? 0) > nowMs}
 			{@const ph = (nowMs / 90 + sl.reel * 0.37 + sl.row * 0.61) % 1}
 			<Sprite key="hold_slot" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row) + (spinning ? (ph - 0.5) * SYMBOL_SIZE * 0.08 : 0)} width={REEL_PITCH * 0.96} height={SYMBOL_SIZE * 0.98} tint={occupied.has(sl.key) ? 0x747474 : spinning ? (ph < 0.5 ? 0xffffff : 0xc8c8c8) : 0xffffff} />
+			{#if !occupied.has(sl.key) && !spinning && !ended}
+				<!-- round 9 (Q7/A5: plain black empty cells, a still board between respins):
+				     an empty slot is a faint engraved lamp ring that breathes on an 800 ms
+				     sine, out of step per cell (an empty socket, not a ghost canister) -->
+				{@const ember = still ? 0.5 : 0.5 + 0.5 * Math.sin((nowMs / 800) * Math.PI * 2 + sl.reel * 1.3 + sl.row * 2.1)}
+				<Sprite key="sym_S_aura" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row)} width={SYMBOL_SIZE * 0.82} height={SYMBOL_SIZE * 0.82} alpha={0.14 + 0.16 * ember} blendMode="add" />
+			{/if}
 			{#if lit > 0}
 				<BaseSprite texture={halo} anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row)} width={SYMBOL_SIZE * 1.1} height={SYMBOL_SIZE * 1.1} alpha={0.35 * lit} blendMode="add" />
 			{/if}
@@ -633,8 +653,8 @@
 				{#if r.kind === 'projectionist'}
 					<Sprite key="sym_S_body" anchor={0.5} y={vt0(r) ? -SYMBOL_SIZE * 0.1 : 0} width={SYMBOL_SIZE * (vt0(r) ? 1.02 : 1.2)} height={SYMBOL_SIZE * (vt0(r) ? 1.02 : 1.2)} />
 				{:else}
-					<Sprite key={r.kind === 'doubleFeature' ? 'sym_C_x2' : 'sym_C'} anchor={0.5} width={SYMBOL_SIZE * C_ART_RATIO} height={SYMBOL_SIZE * C_ART_RATIO} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.04} />
-					<Sprite key={r.kind === 'doubleFeature' ? 'sym_C_x2_plate' : 'sym_C_plate'} anchor={0.5} width={SYMBOL_SIZE * C_ART_RATIO} height={SYMBOL_SIZE * C_ART_RATIO} />
+					<Sprite key={r.kind === 'doubleFeature' ? 'sym_C_x2' : 'sym_C'} anchor={0.5} width={SYMBOL_SIZE * C_ART_RATIO * CK} height={SYMBOL_SIZE * C_ART_RATIO * CK} rotation={Math.sin(time * 1.5 + r.reel + r.row) * 0.04} />
+					<Sprite key={r.kind === 'doubleFeature' ? 'sym_C_x2_plate' : 'sym_C_plate'} anchor={0.5} width={SYMBOL_SIZE * C_ART_RATIO * CK} height={SYMBOL_SIZE * C_ART_RATIO * CK} />
 				{/if}
 				<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.3} height={SYMBOL_SIZE * 1.3} alpha={r.flash.current * 0.9} blendMode="add" />
 				<!-- round 7 (T9): the source value fades out (140 ms) as its chip leaves, it does not vanish -->
@@ -662,7 +682,7 @@
 			<Text anchor={0.5} y={TKH * 0.15} scale={respinsPunch.current * (Object.keys(spinUntil).length && !still ? 1 + 0.08 * Math.abs(Math.sin(nowMs / 160)) : 1)} text={`${respins}`} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
 		</Container>
 		{#if total > 0 && !ended}
-			<Container x={totalAt.x} y={totalAt.y} visible={!stateBigWin.cardUp && hudA.current > 0.01} alpha={hudA.current} scale={totalBump.current * SK}>
+			<Container x={totalAt.x} y={totalAt.y} visible={!stateBigWin.cardUp && !fullHouseCard && hudA.current > 0.01} alpha={hudA.current} scale={totalBump.current * SK}>
 				<Sprite key="enamel_plate_dark" anchor={0.5} width={TKW * 0.84} height={TKH * 1.18} />
 				<Text anchor={0.5} y={-TKH * 0.18} text="TOTAL" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd2d2d2, letterSpacing: 3 }} />
 				<Text anchor={0.5} y={TKH * 0.15} text={money(totalEased.current)} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * (money(total).length > 10 ? 0.3 : money(total).length > 7 ? 0.36 : 0.42), fill: 0xffffff, letterSpacing: 2 }} />

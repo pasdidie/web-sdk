@@ -15,6 +15,7 @@
 	 * - multi-line wins: all winning cells framed at once and an intertitle
 	 *   plaque with the spin's line total sweeping in (stateGame.winBanner).
 	 */
+	import { moneyWatch, moneyReset } from '../game/moneyWatch';
 	import { onMount } from 'svelte';
 	import { Tween } from 'svelte/motion';
 	import { backOut, cubicOut } from 'svelte/easing';
@@ -78,6 +79,8 @@
 	const ignite = $derived(line ? line.nodeAt.map((d) => (reached >= d - 0.5 ? elapsed - timeAt(d) : -1)) : []);
 	const endAge = $derived(line && reached >= line.total - 0.5 ? elapsed - DRAW_MS : -1);
 
+	let lastLineAmount = -1;
+	$effect(() => moneyWatch('plaque.line', count.current));
 	// count-up of the line win once the light reaches the end
 	const count = new Tween(0, { duration: 450, easing: cubicOut });
 	$effect(() => {
@@ -85,6 +88,10 @@
 		// judge round 11 (the plaque popped in on "$0.00"): it opens on a share of
 		// the line's amount and climbs from there
 		// round 6 (M3): a win under 5x the bet shows its amount at once, no count
+		if (amount !== lastLineAmount) {
+			lastLineAmount = amount;
+			moneyReset('plaque.line');
+		}
 		if (amount < 5 * BOOK_AMOUNT_MULTIPLIER) count.set(amount, { duration: 0 });
 		else if (endAge >= 0) {
 			if (count.target < amount * 0.4) count.set(amount * 0.4, { duration: 0 });
@@ -148,12 +155,14 @@
 		if (banner > 0 && context.stateGame.winBannerQuiet) bannerCount.set(banner, { duration: 0 });
 		else if (banner > 0) {
 			if (plaques) context.eventEmitter.broadcast({ type: 'soundOnce', name: 'tumble_win_1' });
+			moneyReset('plaque.lineWins');
 			bannerCount.set(0, { duration: 0 });
 			bannerCount.set(banner, { duration: reduced ? 0 : 350 }).then(() => {
 				if (plaques && context.stateGame.winBanner > 0) context.eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_multiplier_update' });
 			});
 		} else bannerCount.set(0, { duration: 0 });
 	});
+	$effect(() => moneyWatch('plaque.lineWins', bannerCount.current));
 	const t = stateI18nDerived.translate;
 </script>
 

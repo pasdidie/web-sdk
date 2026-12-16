@@ -299,16 +299,19 @@
 		const H = canvas.height;
 		// judge round 10 (portrait: Pip's hat over the edge of THE END card): on tall
 		// screens the card is a little narrower and hangs higher, clear of his hat
-		const cw = Math.min(W * (W < H ? 0.72 : 0.46), H * 0.62 * CARD_RATIO);
-		const ch = cw / CARD_RATIO;
 		const LA = app.stateApp.loadedAssets as Record<string, PIXI.Texture | undefined> | undefined;
 		// round 6 art: THE END is a whole engraved card (landscape / portrait painting);
 		// the 10 FREE SPINS entry hangs on the big wins' bulb-frame marquee card
 		const fullCard = letterKey === 'title_theend' ? LA?.card_theend_landscape : undefined;
 		const marquee = letterKey === 'title_freespins10' ? LA?.card_marquee : undefined;
+		// round 9 (Q4: "10 FREE SPINS" sat at 5..308 of 390): on tall screens every card is
+		// centred with a fixed 16 px margin each side
+		const tallW = (W - 32) / (marquee ? 1.12 : 1);
+		const cw = W < H ? Math.min(tallW, H * 0.62 * CARD_RATIO) : Math.min(W * 0.46, H * 0.62 * CARD_RATIO);
+		const ch = cw / CARD_RATIO;
 		const tex = fullCard ?? marquee ?? LA?.intertitle_frame;
 		if (tex && cardSprite.texture !== tex) cardSprite.texture = tex;
-		const bw = fullCard ? (W < H ? W * 0.8 : cw) : marquee ? cw * 1.12 : cw;
+		const bw = fullCard ? (W < H ? W - 32 : cw) : marquee ? cw * 1.12 : cw;
 		cardSprite.width = bw;
 		cardSprite.height = tex && (fullCard || marquee) ? (bw * tex.height) / tex.width : ch;
 		const holdS = holdT0 >= 0 ? (performance.now() - holdT0) / 1000 : -1;
@@ -330,7 +333,7 @@
 		// portrait: a touch left of centre, Pip stands right of it
 		// judge round 13 (390: his hat still bit THE END's right corner): further left
 		// round 7b (T11: THE END ran off the left edge): the wide one-line THE END card is centred, it hangs above Pip's hat
-		card.x = W * (W < H && !fullCard ? 0.4 : 0.5);
+		card.x = W * 0.5;
 		// judge round 9 (portrait: the card covered Pip's head, then its subtitle
 		// slid up under the clock as it was hauled away): higher on tall screens,
 		// and it fades while it travels on its ropes above the rest position
@@ -347,7 +350,7 @@
 			styleKey = key;
 			txtBig.style = silverText(big) as any;
 			// round 7b (T11: 6 px subtitles on a phone): never under 12 px, a long line wraps in two
-			const subSize = Math.max(12, Math.min(ch * 0.085, ((cw * 0.8) / Math.max(10, line2.length)) * 1.45));
+			const subSize = Math.max(14, Math.min(ch * 0.085, ((cw * 0.8) / Math.max(10, line2.length)) * 1.45)); // round 9 (Q5): 14 px at least, it wraps
 			txtSub.style = silverText(subSize, { wordWrap: true, wordWrapWidth: cw * 0.8, lineHeight: Math.round(subSize * 1.25) }) as any;
 		}
 		if (txtBig.text !== line1) txtBig.text = line1;
@@ -522,6 +525,41 @@
 				dipA = to;
 			};
 			curtainState.active = true;
+			// round 9 (A2: a black void with Pip and debris between the end card and the
+			// stage): the last frame is frozen and cross-fades into the new scene over
+			// 350 ms easeInOutSine, nothing goes through black
+			const pa = app.stateApp.pixiApplication;
+			let snap: PIXI.RenderTexture | null = null;
+			if (pa && !still) {
+				try {
+					snap = PIXI.RenderTexture.create({ width: pa.screen.width, height: pa.screen.height, resolution: pa.renderer.resolution });
+					pa.renderer.render({ container: pa.stage, target: snap });
+				} catch {
+					snap = null;
+				}
+			}
+			if (snap) {
+				dipLayer.texture = snap;
+				dipLayer.tint = 0xffffff;
+				dipA = 1;
+				await new Promise((r) => requestAnimationFrame(r));
+				await call.onClosed?.();
+				call.onOpening?.();
+				curtainState.active = false;
+				const t0 = performance.now();
+				for (;;) {
+					const u = Math.min(1, (performance.now() - t0) / 350);
+					dipA = 1 - (0.5 - 0.5 * Math.cos(Math.PI * u));
+					if (u >= 1) break;
+					await new Promise((r) => requestAnimationFrame(r));
+				}
+				dipA = 0;
+				dipLayer.texture = PIXI.Texture.WHITE;
+				dipLayer.tint = 0x000000;
+				snap.destroy(true);
+				props.onfinish();
+				return;
+			}
 			await dip(1, 180);
 			await call.onClosed?.();
 			call.onOpening?.();
@@ -636,11 +674,11 @@
 			sfx('sfx_youwon_panel');
 			if (isPremiere && !still) {
 				// the photographers at the premiere: three flashbulb pops
-				for (const at of [0, 260, 420]) setTimeout(() => (flash = 0.85), at);
+				for (const at of [0, 260, 420]) setTimeout(() => (flash = 0.5), at); // round 9: no white blowout
 			}
 			// round 3 (motion judge: feature titles read for less than a second): 1.8 s
 			// round 3 (player judge: ceremony): a tap anywhere skips THE END
-			const holdMs = still ? 900 : brisk ? 140 : 1200; // round 7 (T2): 1.2 s, with the bulbs, the breathing and a gesture from Pip
+			const holdMs = still ? 900 : brisk ? 140 : title === 'THE END' ? 600 : 1200; // round 9 (Q1): THE END is folded into the curtain call (0.6 s on the closed cloth) // round 7 (T2): 1.2 s, with the bulbs, the breathing and a gesture from Pip
 			// round 8 (P2): on a feature entry card Pip presents it (points at the card, then
 			// sweeps to the board), on THE END he cheers
 			if (!still && !brisk && title !== 'THE END') setTimeout(() => context.eventEmitter.broadcast({ type: 'pipGesture', kind: 'present' } as any), 120);
@@ -669,7 +707,7 @@
 		exitT0 = performance.now();
 		cardTarget = -2.2;
 		context.eventEmitter.broadcast({ type: 'pipRope' } as any);
-		await wait(brisk ? 120 : 300);
+		await wait(brisk ? 120 : title === 'THE END' ? 180 : 300);
 		sfx('sfx_slide_up');
 		curtainState.closed = false;
 		call.onOpening?.();

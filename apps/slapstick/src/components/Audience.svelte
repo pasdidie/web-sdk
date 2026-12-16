@@ -4,7 +4,7 @@
 		// boy in the flat cap stands up and throws a tomato at the screen
 		| { type: 'audienceBoo' }
 		// round 3b: the house reacts to what happens on the stage
-		| { type: 'audienceReact'; kind: 'laugh' | 'groan' | 'gasp' | 'ovation' | 'applause' };
+		| { type: 'audienceReact'; kind: 'laugh' | 'groan' | 'gasp' | 'ovation' | 'applause' | 'wave' };
 </script>
 
 <script lang="ts">
@@ -397,6 +397,7 @@
 	// ------------------------------------------------------------ reactions
 	let fadingIn = true;
 	let sink = 0;
+	let riseInT0 = -1;
 	let time = 0;
 	let lean = 0; // 0..1, everybody cranes toward the screen
 	let leanUntil = 0;
@@ -534,6 +535,8 @@
 			else if (kind === 'gasp') ((leanT0 = lean === 0 ? time : leanT0), (lean = 1), (leanUntil = time + 1.2));
 			else if (kind === 'applause') everybody('clap', 1.4);
 			else if (kind === 'ovation') everybody('cheer', 2.2, 0.03);
+			// round 9 (A1): a wave runs along the row, left to right, 50 ms a seat
+			else if (kind === 'wave') [...chars].sort((a, b) => a.x - b.x).forEach((c, i) => pose(c, 'cheer', i * 0.05, 0.55));
 		},
 		audienceBoo: () => {
 			if (house || still || !props.visible || context.stateGame.gameType !== 'basegame') return;
@@ -575,8 +578,11 @@
 			// round 7b (T3c: the 110 ms fade still left a translucent crowd over the stage): they
 			// leave opaque, sinking out of the bottom of the shot (200 ms easeIn), never see-through
 			if (wantA) {
+				// round 9 (A7: the crowd popped back in at turbo): opaque, each head rises
+				// back into its seat, 280 ms easeOutCubic, 30 ms apart along the row
+				if (root.alpha < 0.99 && !still) riseInT0 = performance.now();
 				sink = 0;
-				root.alpha = Math.min(1, root.alpha + dt / 0.3);
+				root.alpha = 1;
 			} else if (root.alpha > 0.01 && !still) {
 				// round 8 (P3): out fully in 80 ms (a short sink with the fade) before the cloth moves
 				sink = Math.min(1, sink + dt / 0.08);
@@ -851,7 +857,13 @@
 				const u = Math.min(1, (time - c.riseT0) / 0.22);
 				dyNow -= (c.shown === 'clap' ? 0.1 : 0.15) * h * easeOutBack(u);
 			}
-			c.sprite.position.set(c.x + dx, c.y + c.dy + dyNow + (fadingIn ? (1 - root.alpha) ** 2 * 28 : sink * sink * h * 1.4));
+			let riseIn = 0;
+			if (fadingIn && riseInT0 > 0) {
+				const ord = chars.indexOf(c);
+				const ru = Math.min(1, Math.max(0, (performance.now() - riseInT0 - ord * 30) / 280));
+				riseIn = (1 - (1 - (1 - ru) ** 3)) * h * 1.4;
+			}
+			c.sprite.position.set(c.x + dx, c.y + c.dy + dyNow + (fadingIn ? riseIn : sink * sink * h * 1.4));
 			c.sprite.rotation = c.rot + rotNow;
 			c.sprite.scale.set(c.s * sx * (c.ts ?? 1), c.s * sy * (c.ts ?? 1));
 			if (c.ghost.visible) {

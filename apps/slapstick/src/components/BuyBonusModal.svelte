@@ -104,8 +104,19 @@
 		const update = () => {
 			// round 1 (judge C: at 1080p the panels filled a third of the screen):
 			// on big screens they grow toward ~60 % of the width, still fitting the height
-			const up = Math.max(1, Math.min(1.6, (window.innerWidth * 0.6) / node.offsetWidth));
-			const k = Math.min(up, (window.innerHeight - MARGIN) / node.offsetHeight, (window.innerWidth - MARGIN) / node.offsetWidth);
+			const fitK = () => {
+				const up = Math.max(1, Math.min(1.6, (window.innerWidth * 0.6) / node.offsetWidth));
+				return Math.min(up, (window.innerHeight - MARGIN) / node.offsetHeight, (window.innerWidth - MARGIN) / node.offsetWidth);
+			};
+			let k = fitK();
+			// round 9 (Q6: BUY measured 38 to 43 px on a 390x844 phone after this scale):
+			// the buttons are laid out tall enough to stay >= 50 px on screen once scaled
+			for (let i = 0; i < 3; i++) {
+				const want = Math.max(54, Math.ceil(50 / Math.max(0.3, k)));
+				if (node.style.getPropertyValue('--buyh') === `${want}px`) break;
+				node.style.setProperty('--buyh', `${want}px`);
+				k = fitK();
+			}
 			node.style.transform = k !== 1 ? `scale(${k})` : '';
 		};
 		const observer = new ResizeObserver(update);
@@ -709,8 +720,8 @@
 		   round 8 (P5): 48 px on screen at 390 (52 px read 47 after the fit scale) */
 		.buy,
 		.ghost {
-			height: 54px;
-			font-size: 17px;
+			height: var(--buyh, 54px);
+			font-size: 18px;
 		}
 		.buy {
 			margin-top: 2px;

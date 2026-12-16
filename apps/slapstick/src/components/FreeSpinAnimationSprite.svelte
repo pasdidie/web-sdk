@@ -7,6 +7,7 @@
 	 */
 	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
+	import MarqueeBulbs, { type BulbMode } from './ui/MarqueeBulbs.svelte';
 	import { anchorToPivot, Container, Sprite, type Sizes } from 'pixi-svelte';
 	import { MainContainer } from 'components-layout';
 
@@ -24,6 +25,8 @@
 		onlanded?: () => void;
 		/** round 8 (P2): extra sway (radians) added once the card hangs */
 		sway?: number;
+		/** round 9 (A1): the marquee card's own painted bulbs (framed only) */
+		bulbs?: BulbMode;
 	};
 
 	const props: Props = $props();
@@ -120,6 +123,11 @@
 			{#if props.framed}
 				<!-- round 2 art: the same bulb marquee card as the big-win tiers (one card family) -->
 				<Sprite anchor={{ x: 0.5, y: 0.54 }} key="card_marquee" width={(BANNER_W * (1096 / 1376)) / 0.72} height={((BANNER_W * (1096 / 1376)) / 0.72) * (1035 / 1685)} />
+				{#if props.bulbs}
+					<Container y={-0.04 * ((BANNER_W * (1096 / 1376)) / 0.72) * (1035 / 1685)}>
+						<MarqueeBulbs set="card" item="marquee" base={false} width={(BANNER_W * (1096 / 1376)) / 0.72} mode={props.bulbs} seed={0.2} />
+					</Container>
+				{/if}
 			{/if}
 			{@render props.children({ sizes: BACKGROUND_SIZES })}
 			</Container>

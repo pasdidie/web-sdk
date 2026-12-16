@@ -18,7 +18,7 @@
 		| { type: 'pipMood'; mood: PipMood }
 		// a quick cheer on top of whatever he is doing (a new silver reel locks)
 		| { type: 'pipCheer' }
-		| { type: 'pipGesture'; kind: 'present' | 'hatToss' }
+		| { type: 'pipGesture'; kind: 'present' | 'hatToss' | 'bow' }
 		// pass E: curtain call: he reaches up and hauls the curtain line down
 		| { type: 'pipRope' }
 		| { type: 'pipRethrow' }
@@ -30,6 +30,7 @@
 
 <script lang="ts">
 	import { Tween as TweenCam } from 'svelte/motion';
+	import { backOut, cubicOut } from 'svelte/easing';
 	/**
 	 * Monsieur Pip v3 (user review: the cut-out pieces from different Gemini
 	 * sheets looked badly assembled). Everything now comes from ONE front
@@ -449,7 +450,7 @@
 				cheer();
 				return;
 			}
-			if (e?.kind === 'present') {
+			if (e?.kind === 'present' || e?.kind === 'bow') {
 				const ease = (u: number) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2);
 				const keyTo = (to: Partial<Pose>, ms: number) =>
 					new Promise<void>((res) => {
@@ -473,6 +474,15 @@
 					});
 				clearTimeout(revertTimer);
 				poseToken++;
+				// round 9 (A1): the end card's second beat, a bow (250 ms down, 300 ms up)
+				if (e.kind === 'bow') {
+					void keyTo({ head: 'ecstatic', lean: tall ? 0.3 : 0.38, hatTilt: 0.35, armCrank: 1.2, elbowCrank: 0.5 }, 250)
+						.then(() => keyTo({ lean: 0, hatTilt: 0, armCrank: 0.6, elbowCrank: 0.2 }, 300))
+						.then(() => {
+							revertTimer = setTimeout(() => setMood(mood === 'freeSpins' || mood === 'idle' ? 'idle' : mood), 250);
+						});
+					return;
+				}
 				void keyTo({ head: 'sly', armCrank: tall ? 2.6 : 2.75, elbowCrank: 0.12, lean: 0.05, hatTilt: 0.12 }, 200)
 					.then(() => keyTo({ head: 'ecstatic', armCrank: 1.5, elbowCrank: 0.3, lean: -0.14, hatTilt: -0.25, armUmbrella: -0.9 }, 700))
 					.then(() => {
@@ -506,6 +516,9 @@
 		pipFlinch: () => {
 			if (still) return;
 			lastActivity = time;
+			// round 9 (A6: no flinch on the tomato): whatever his mood, he dodges away
+			// from the glass, 180 ms easeOutBack out, 250 ms back
+			dodge.set(tall ? 60 : -70, { duration: 180, easing: backOut }).then(() => dodge.set(0, { duration: 250, easing: cubicOut })).catch(() => {});
 			if (mood !== 'idle' && mood !== 'shrug') return;
 			if (mood === 'shrug') setMood('idle');
 			if (!quick({ head: 'surprised', lean: -0.16, armCrank: tall ? 0.65 : 1.0, elbowCrank: -1.2, armUmbrella: tall ? -0.7 : -1.1, elbowUmbrella: -0.6, hatTilt: -0.25 }, 900)) return;
@@ -655,6 +668,7 @@
 	let look = $state(0);
 	// one-shot jolt (startle hop), springs back to 0
 	const jolt = new Spring(0, { stiffness: 0.18, damping: 0.42 });
+	const dodge = new TweenCam(0, { duration: 180 });
 	let lastPoke = 0;
 	let lastInteraction = 0;
 	let pokeIndex = 0;
@@ -1314,7 +1328,7 @@
 	});
 </script>
 
-<Container x={props.x} y={props.y} scale={scale} zIndex={2}>
+<Container x={props.x + dodge.current * scale} y={props.y} scale={scale} zIndex={2}>
 	{#if camA.current > 0.01}
 		<!-- Hand-cranked camera on its tripod, crank turns while the reels spin -->
 		<!-- the camera judders a little while cranked, its front reel turns -->

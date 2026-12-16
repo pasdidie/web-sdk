@@ -1,4 +1,6 @@
 <script lang="ts" module>
+	import { moneyWatch, moneyReset } from '../game/moneyWatch';
+	import type { BulbMode } from './ui/MarqueeBulbs.svelte';
 	import type { WinLevelData } from '../game/winLevelMap';
 
 	export type EmitterEventFreeSpinOutro =
@@ -113,6 +115,7 @@
 	const countUp = (to: number) => {
 		if (prefersReducedMotion()) return void (shown = to);
 		const t0 = performance.now();
+		moneyReset('card.end');
 		shown = 0;
 		requestAnimationFrame(function f(ts) {
 			const u = Math.min(1, Math.max(0, ts - t0) / 1200);
@@ -121,6 +124,7 @@
 			else shown = amount;
 		});
 	};
+	$effect(() => moneyWatch('card.end', shown));
 	// pass I: a bought round that does not pay back its price is not celebrated
 	let belowCost = $state(false);
 	let feature = $state<'freeSpins' | 'silverReels'>('freeSpins');
@@ -137,10 +141,28 @@
 	// round 7 (T4): ONE rule for every end card (natural and bought Silver Reels,
 	// Matinee, Premiere): it holds 1.8 s plus 0.8 s per big-win tier its total reached,
 	// then leaves by itself; the prompt only shows when that hold is 2 s or more
-	const holdMs = $derived.by(() => {
-		const x = amount / 100;
-		const tiers = x >= 100 ? 4 : x >= 50 ? 3 : x >= 30 ? 2 : x >= 15 ? 1 : 0;
-		return 1800 + 800 * tiers;
+	// round 9 (A1/Q1: holds of 3.3 to 4.8 s near static): the hold after landing is
+	// 2.2 s at most (1.6 s under 15x), with a second beat at 1.1 s (the card's bulbs
+	// run a 600 ms lap, a wave along the row, Pip bows)
+	const holdMs = $derived(amount / 100 >= 15 ? 2200 : 1600);
+	let bulbMode = $state<BulbMode>('idle');
+	let burstKey = $state(0);
+	$effect(() => {
+		if (!landed || !show || maxWin) return;
+		bulbMode = 'idle';
+		if (prefersReducedMotion()) return;
+		const a = setTimeout(() => {
+			bulbMode = 'press';
+			context.eventEmitter.broadcast({ type: 'audienceReact', kind: 'wave' } as any);
+			context.eventEmitter.broadcast({ type: 'pipGesture', kind: 'bow' } as any);
+			// a polite round still gets a small paper burst from the frame (no shower)
+			if (belowCost) burstKey++;
+		}, 1100);
+		const b = setTimeout(() => (bulbMode = 'gala'), 1700);
+		return () => {
+			clearTimeout(a);
+			clearTimeout(b);
+		};
 	});
 	$effect(() => {
 		if (!landed || !show || maxWin) return;
@@ -224,13 +246,13 @@
 		{/if}
 		<!-- the shower falls BEHIND the card and stops after a moment (judge round 2) -->
 		<WinCoins emit={showering} levelAlias={maxWin ? 'max' : winLevelData?.alias} />
-		<Confetti mode="card" emit={showering} tier={maxWin ? 4 : Math.max(0, ['big', 'superwin', 'mega', 'epic', 'max'].indexOf(winLevelData?.alias ?? ''))} />
+		<Confetti mode="card" emit={showering} {burstKey} tier={maxWin ? 4 : Math.max(0, ['big', 'superwin', 'mega', 'epic', 'max'].indexOf(winLevelData?.alias ?? ''))} />
 
 		{#if context.stateLayoutDerived.layoutType() === 'portrait' && !(houseCam.t > 0.5 && houseWideAvailable())}
 			<MainContainer><PortraitBoardShade alpha={0.8 * (1 - exit.current)} /></MainContainer>
 		{/if}
 		<Container y={-exit.current * context.stateLayoutDerived.canvasSizes().height} alpha={1 - exit.current * 0.5}>
-		<FreeSpinAnimation framed {sway} fit={{ x: fit.x, y: fit.y, width: fit.width }} onlanded={() => (landed = true)}>
+		<FreeSpinAnimation framed bulbs={bulbMode} {sway} fit={{ x: fit.x, y: fit.y, width: fit.width }} onlanded={() => (landed = true)}>
 			{#snippet children({ sizes })}
 				<Text
 					anchor={{ x: 0.5, y: 1 }}
@@ -261,7 +283,7 @@
 		</Container>
 
 		{#if exit.current <= 0}
-		<PressToContinue plate autoMs={maxWin ? 9000 : holdMs + 200} showText={landed && (maxWin || holdMs >= 2000)} at={{ x: fit.x, y: fit.captionY }} onpress={() => oncomplete()} />
+		<PressToContinue plate autoMs={maxWin ? 9000 : holdMs + 200} showText={landed && maxWin} at={{ x: fit.x, y: fit.captionY }} onpress={() => oncomplete()} />
 		{/if}
 	{/if}
 </FadeContainer>

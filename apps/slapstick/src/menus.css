@@ -20,7 +20,8 @@
 	--sk-line: rgba(238, 238, 238, 0.22);
 	--sk-line-strong: rgba(238, 238, 238, 0.5);
 	--sk-title: 'Limelight', 'Cinzel', serif;
-	--sk-body: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
+	/* round 9 (Q5): Old Standard TT (SIL OFL, latin subset, 14 KB), an engraved 1900s modern face beside Limelight */
+	--sk-body: 'Old Standard TT', Georgia, 'Palatino Linotype', serif;
 }
 
 /* round 6 (M1): panels are opaque from their first painted frame, the entrance
@@ -589,11 +590,12 @@
 @media (max-width: 640px) and (orientation: portrait) {
 	:root .ui-popup-standard-content-wrap:has(input.range) {
 		width: calc(100vw - 1rem);
-		min-height: min(88vh, 900px);
-		min-height: min(88dvh, 900px);
-		justify-content: flex-start;
+		/* round 9 (Q6: the lower 40 % was empty): sized to its content, centred by the popup */
+		min-height: 0;
+		justify-content: center;
 		gap: 1.2rem;
 	}
+	:root .ui-popup-standard-content-wrap:has(input.range) .col > span { white-space: nowrap; letter-spacing: 0.02em; }
 	/* px, not rem: the root font is scaled down on a phone */
 	:root .ui-popup-standard-content-wrap:has(input.range) .content,
 	:root .ui-popup-standard-content-wrap:has(input.range) .content > *,
@@ -621,4 +623,35 @@
 	:root .sk-pay-grid .sk-mult small { font-size: 12px; }
 	:root .sk-cash { font-size: 13px; }
 	:root .sk-lines { gap: 0.8rem; }
+}
+
+/* round 9 (Q5): the last block scrolls fully into view above the faded foot, and a
+   MORE cue (Limelight on the dark plate) shows while there is more to read */
+:root .sk-panel { position: relative; }
+:root .sk-panel-end { height: 2.6rem; }
+:root .sk-more {
+	position: absolute;
+	left: 50%;
+	bottom: 1.1rem;
+	transform: translate(-50%, 6px);
+	font-family: var(--sk-title);
+	font-size: 13px;
+	letter-spacing: 0.18em;
+	color: #f2f2f2;
+	background: #0b0b0b;
+	border: 1px solid var(--sk-silver-lo);
+	border-radius: 999px;
+	padding: 0.3rem 1.1rem 0.25rem;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 160ms ease, transform 160ms ease;
+}
+:root .sk-more.sk-more-on { opacity: 0.92; pointer-events: auto; transform: translate(-50%, 0); animation: sk-more-bob 1.6s ease-in-out infinite; }
+@keyframes sk-more-bob { 0%, 100% { margin-bottom: 0; } 50% { margin-bottom: 4px; } }
+@media (prefers-reduced-motion: reduce) { :root .sk-more.sk-more-on { animation: none; } }
+/* round 9 (Q5): paytable captions >= 11 px at 390 (names, 3x, cash) */
+@media (max-width: 640px) {
+	:root .sk-pay-grid .sk-pay-name { font-size: 12px; }
+	:root .sk-pay-grid .sk-mult small { font-size: 12px; }
+	:root .sk-pay-grid .sk-cash, :root .sk-cash { font-size: 13px; }
 }

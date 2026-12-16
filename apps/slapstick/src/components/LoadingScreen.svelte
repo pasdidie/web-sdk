@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { portraitLift } from '../game/portraitLift.svelte';
+	import { onMount, onDestroy } from 'svelte';
 	import { Container, Sprite } from 'pixi-svelte';
 	import { FadeContainer } from 'components-pixi';
 	import { MainContainer } from 'components-layout';
@@ -44,6 +45,9 @@
 		titleRise.set(context.stateApp.loaded ? 1 : 0, { duration: prefersReducedMotion() ? 0 : 700 });
 	});
 	const mainHeight = $derived(context.stateLayoutDerived.mainLayout().height);
+	const visBottom = $derived(mainHeight / 2 + context.stateLayoutDerived.canvasSizes().height / 2 / context.stateLayoutDerived.mainLayout().scale);
+	portraitLift.k = 0;
+	onDestroy(() => (portraitLift.k = 1));
 	const titleY = $derived(mainHeight * (0.5 - titleRise.current * (portrait ? 0.33 : 0.27)));
 	const titleScale = $derived(1 - titleRise.current * 0.3);
 
@@ -100,12 +104,25 @@
 	{/if}
 	<!-- round 8 (P6: the first tap played a poster then a curtain call before the first
 	     spin): the first tap goes straight to the spinnable board, the poster fades 200 ms -->
+	<!-- round 9 (Q3: PRESS ANYWHERE at ~1.3:1 over the seats): bright words on a dark plate -->
 	<PressToContinue
+		plate
+		centre
+		autoMs={1e9}
+		at={{ x: context.stateLayoutDerived.mainLayout().width * 0.5, y: visBottom - (portrait ? 150 : 96) }}
 		onpress={() => {
 			if (loadingType !== 'start') return;
 			performance.mark('sl:press');
 			loadingType = 'leaving';
-			setTimeout(() => (performance.mark('sl:open'), props.onloaded()), 200);
+			// the portrait theatre rides up under the desk while the poster fades
+			const t0 = performance.now();
+			const ease = () => {
+				const u = Math.min(1, (performance.now() - t0) / 220);
+				portraitLift.k = 0.5 - 0.5 * Math.cos(Math.PI * u);
+				if (u < 1) requestAnimationFrame(ease);
+			};
+			requestAnimationFrame(ease);
+			setTimeout(() => (performance.mark('sl:open'), (portraitLift.k = 1), props.onloaded()), 200);
 		}}
 	/>
 </FadeContainer>

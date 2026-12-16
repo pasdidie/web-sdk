@@ -105,7 +105,9 @@ export const portraitCard = (width: number, ext: { up: number; down: number }, a
 	const hat = Number.isFinite(p.y) && p.height > 0 ? p.y - p.height * 1.02 : Infinity;
 	const bottom = hat - 6 - width * ext.down;
 	const y = top > bottom ? top : Math.min(bottom, Math.max(top, at.y));
-	return { width, x: at.x, y, captionY: y + width * ext.down + 8 };
+	// round 9 (Q4): every portrait card is centred on the visible screen
+	const x = Number.isFinite(z.left) && Number.isFinite(z.right) ? (z.left + z.right) / 2 : at.x;
+	return { width, x, y, captionY: y + width * ext.down + 8 };
 };
 
 /** round 5b: Pip's throwing hand in main-container units (plain object, written every frame by PipPuppet, read by PieGag at the release) */

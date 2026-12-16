@@ -164,7 +164,7 @@
 		<Container x={target.x} y={target.y - cell * 0.62} alpha={total > 0 ? intro * fadeOut : 0} scale={punch * (0.85 + 0.15 * intro)}>
 			<Sprite key="plaque_short" anchor={0.5} width={PW} height={PH} />
 			<Text anchor={0.5} y={-PH * 0.15} text="COLLECT" style={{ fontFamily: 'Limelight, serif', fontSize: PH * 0.2, fill: 0xd2d2d2, letterSpacing: 2 }} />
-			<Text anchor={0.5} y={PH * 0.14} text={money(total)} style={{ fontFamily: 'Limelight, serif', fontSize: PH * 0.3, fill: 0xffffff }} />
+			<Text anchor={0.5} y={PH * 0.14} text={numberToCurrencyString(stateBet.betAmount * total)} style={{ fontFamily: 'Limelight, serif', fontSize: PH * 0.3, fill: 0xffffff }} />
 		</Container>
 	{/if}
 </MainContainer>

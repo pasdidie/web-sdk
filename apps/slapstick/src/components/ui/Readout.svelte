@@ -15,6 +15,7 @@
 	import { Rectangle as PixiRectangle } from 'pixi.js';
 	import { Container } from 'pixi-svelte';
 	import { stateBet, stateBetDerived, stateModal, stateUi } from 'state-shared';
+	import { moneyWatch } from '../../game/moneyWatch';
 	import { bookEventAmountToCurrencyString, numberToCurrencyString } from 'utils-shared/amount';
 	import { getContext } from 'components-ui-pixi/src/context';
 	import { i18nDerived } from 'components-ui-pixi/src/i18n/i18nDerived';
@@ -51,7 +52,11 @@
 		// (no second count-up from the old value under the card)
 		// judge round 12 (Silver Reels, 390: WIN $22 beside TOTAL $25): during the
 		// round the bar mirrors the TOTAL's own count-up frame by frame, no second tween
-		win.set(v, untrack(() => stateBigWin.cardUp || stateBigWin.outroUp || stateGame.holdActive) ? { duration: 0 } : undefined);
+		// round 9 (Q0): a lower value (the next round's reset) is a cut, never a count down
+		win.set(v, v < win.current || untrack(() => stateBigWin.cardUp || stateBigWin.outroUp || stateGame.holdActive) ? { duration: 0 } : undefined);
+	});
+	$effect(() => {
+		if (props.kind === 'win') moneyWatch('bar.WIN', win.current);
 	});
 
 	const label = $derived(

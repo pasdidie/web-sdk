@@ -62,7 +62,10 @@
 	     inside the safe area -->
 	<!-- round 7b (T11): a bigger plate, whole inside the screen (its left bulbs were cut) -->
 	<!-- round 8 (P5: the menu fly-out covered the plate, "UY BONUS" left): it steps out while the menu is open -->
-	<Container x={X(262)} y={H - 548 * props.K} scale={1.72 * props.K} visible={!stateUi.menuOpen}>
+	<!-- round 9 (Q2: BUY BONUS pasted over the front row's hats): the sign sits on a
+	     ledge of the desk's own console plate (stage left), the crowd keeps the right half -->
+	<UiConsole x={X(-80)} y={H - 640 * props.K} width={700 * props.K} height={150 * props.K} />
+	<Container x={X(262)} y={H - 560 * props.K} scale={1.6 * props.K} visible={!stateUi.menuOpen}>
 		<BuyBonusSign anchor={0.5} />
 	</Container>
 

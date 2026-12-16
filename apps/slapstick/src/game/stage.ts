@@ -9,6 +9,7 @@
  */
 import { stateLayoutDerived } from './stateLayout';
 import { houseCam } from './houseCam.svelte';
+import { portraitLift } from './portraitLift.svelte';
 import HOUSE from './house.json';
 
 const BG = { width: 1376, height: 768 };
@@ -74,7 +75,7 @@ const rawCover = (canvas: Canvas, artW: number, artH: number) => {
 	const ratio = artW / artH;
 	const byWidth = { width: canvas.width, height: canvas.width / ratio };
 	const size = byWidth.height >= canvas.height ? byWidth : { width: canvas.height * ratio, height: canvas.height };
-	const lift = artW === PORTRAIT_BASE.bg.width && artH === PORTRAIT_BASE.bg.height ? PORTRAIT_LIFT * canvas.width : 0;
+	const lift = artW === PORTRAIT_BASE.bg.width && artH === PORTRAIT_BASE.bg.height ? PORTRAIT_LIFT * portraitLift.k * canvas.width : 0;
 	return { x: canvas.width / 2 - size.width / 2, y: canvas.height / 2 - size.height / 2 - lift, w: size.width, h: size.height, artW, artH };
 };
 

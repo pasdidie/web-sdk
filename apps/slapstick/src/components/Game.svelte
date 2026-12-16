@@ -175,13 +175,16 @@
 			// feet on the floor just above the desk (the painted auditorium floor
 			// runs under it), head under the frame
 			// round 5 (P1a): boots clear of the bar's rim
-			const y = deskTop - 78 / main.scale; // round 6 (M7): 20 px higher, off the crowd's hats; round 7b (T11): the stage line 38 px higher still, his boots clear of the hats and the BUY BONUS sign
+			// round 9 (Q2: Pip ~40 px wide off to the right): his soles come down onto the apron's front edge (30 px over the desk)
+			const y = deskTop - 30 / main.scale; // round 6 (M7): 20 px higher, off the crowd's hats; round 7b (T11): the stage line 38 px higher still, his boots clear of the hats and the BUY BONUS sign
 			// pass H2: the rig's hat top sits ~6 % under its nominal height, so
 			// the whole gap is used (hat brim up to the frame's lower moulding)
 			// round 5 (P1a): a little under the frame, his hat no longer under the cards' captions
 			// round 5 (P1d): in Silver Reels the RESPINS / TOTAL plaques hang under the
 			// frame: he stands a head shorter, under them
-			const height = Math.max(0, (y - frameBottom) * (context.stateGame.holdActive ? 0.8 : 0.94));
+			// round 9 (Q2): his hat brim may come up to the frame's bottom moulding (not the cells)
+			const cellsBottom = board.y + (FRAME_GEOM.openH * 0.5 + (FRAME_GEOM.visibleH - FRAME_GEOM.openH) * 0.15) * board.scale;
+			const height = Math.max(0, (y - (context.stateGame.holdActive ? frameBottom : cellsBottom)) * (context.stateGame.holdActive ? 0.8 : 0.9));
 			const u = height / 1000;
 			// the WIN ticket stands on the left of the floor: Pip takes the empty
 			// right half (his body reaches ~0.3 of his height to screen-right; the

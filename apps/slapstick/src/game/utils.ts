@@ -3,6 +3,7 @@ import { stateBet, stateBetDerived, stateUrlDerived } from 'state-shared';
 import { stateXstateDerived } from './stateXstate';
 import { stateGame } from './stateGame.svelte';
 import { winCut } from './winCut';
+import { moneyRoundStart } from './moneyWatch';
 import { createPlayBookUtils } from 'utils-book';
 import { createGetEmptyPaddedBoard } from 'utils-slots';
 
@@ -16,6 +17,7 @@ import type { RawSymbol, SymbolState } from './types';
 export const { getEmptyBoard } = createGetEmptyPaddedBoard({ reelsDimensions: BOARD_DIMENSIONS });
 export const { playBookEvent, playBookEvents } = createPlayBookUtils({ bookEventHandlerMap });
 export const playBet = async (bet: Bet) => {
+	moneyRoundStart();
 	stateBet.winBookEventAmount = 0;
 	winCut.fn = null;
 	winCut.queued = false;
