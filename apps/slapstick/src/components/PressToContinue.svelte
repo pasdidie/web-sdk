@@ -23,6 +23,8 @@
 		plate?: boolean;
 		/** round 4: keep it centred at `at` on tall screens too (the portrait finale's own panel) */
 		centre?: boolean;
+		/** round 6 (M6): let itself out after this long (default 9 s) */
+		autoMs?: number;
 		/** round 4: another caption (TAP TO SKIP while a count runs) */
 		text?: string;
 	};
@@ -35,7 +37,7 @@
 	const AUTO_DISMISS_MS = 9000;
 	$effect(() => {
 		if (!props.plate || !(props.showText ?? true) || props.text) return;
-		const id = setTimeout(() => props.onpress(), AUTO_DISMISS_MS);
+		const id = setTimeout(() => props.onpress(), props.autoMs ?? AUTO_DISMISS_MS);
 		return () => clearTimeout(id);
 	});
 
@@ -69,7 +71,8 @@
 	     card and left of Pip's hat (it used to hang in two lines over the crowd) -->
 	{@const onPlate = props.plate || tall}
 	{@const maxW = tall && !props.centre ? Math.min(props.maxWidth ?? 1e9, tallRoom) : (props.maxWidth ?? 1e9)}
-	{@const size = onPlate ? Math.min(fitSize, 30, maxW / (label.length * 0.62 + 3.2)) : fitSize}
+	<!-- round 6 (M10): a short caption (TAP TO SKIP) is set larger -->
+	{@const size = onPlate ? Math.min(label.length < 14 ? 42 : Math.min(fitSize, 30), maxW / (label.length * 0.62 + 3.2)) : fitSize}
 	{@const pw = Math.min(maxW, label.length * size * 0.62 + size * 3)}
 	<Container x={tall && !props.centre ? tallX : props.at.x} y={props.at.y + (onPlate ? 6 : 0) - (tall && !props.centre ? 70 : 0)}>
 		{#if onPlate}

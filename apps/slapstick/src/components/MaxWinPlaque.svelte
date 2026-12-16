@@ -22,13 +22,14 @@
 
 	// round 1 (judge C: "nothing on the base screen says what can be won"):
 	// the hanging billing card turns over every few seconds to the next line
+	// round 6 (M9: the sign's lines read 8-9 px at 920): fewer, shorter lines,
+	// every one at 11 px or more on a 920 px canvas
 	const BILLS: [string, string, number][] = [
-		['WIN UP TO', maxWin, 0.19],
-		['3 PROJECTORS', '10 FREE SPINS', 0.12],
-		['4 FILM CANISTERS', 'SILVER REELS', 0.11],
-		['PROJECTOR + CANISTERS', 'COLLECT THEIR VALUES', 0.1],
-		['FREE SPINS', 'EVERY WILD +1 ENCORE', 0.1],
-		['DOUBLE CHANCE', 'FREE SPINS ×2', 0.12],
+		['WIN UP TO', maxWin, 0.105],
+		['3 PROJECTORS', '10 FREE SPINS', 0.066],
+		['4 CANISTERS', 'SILVER REELS', 0.066],
+		['EVERY WILD', '+1 ENCORE', 0.07],
+		['DOUBLE CHANCE', 'FREE SPINS ×2', 0.066],
 	];
 	const HOLD = 4.2;
 	let swing = $state(0);
@@ -59,7 +60,7 @@
 <Container x={props.x} y={props.y - SH * 0.65} rotation={swing}>
 	<Sprite key="sign_blank" anchor={{ x: 0.5, y: 0 }} width={SW} height={SH} />
 	<Container y={SH * 0.65}>
-		<Text anchor={0.5} y={-SH * 0.1} alpha={fade} text={t(BILLS[ix][0])} style={silverText(SW * 0.05)} />
-		<Text anchor={0.5} y={SH * 0.09} alpha={fade} text={BILLS[ix][0] === 'WIN UP TO' ? BILLS[ix][1] : t(BILLS[ix][1])} style={silverText(Math.min(SH * 0.22, SW * BILLS[ix][2] * 0.58))} />
+		<Text anchor={0.5} y={-SH * 0.115} alpha={fade} text={t(BILLS[ix][0])} style={silverText(SW * 0.058)} />
+		<Text anchor={0.5} y={SH * 0.1} alpha={fade} text={BILLS[ix][0] === 'WIN UP TO' ? BILLS[ix][1] : t(BILLS[ix][1])} style={silverText(SW * BILLS[ix][2])} />
 	</Container>
 </Container>

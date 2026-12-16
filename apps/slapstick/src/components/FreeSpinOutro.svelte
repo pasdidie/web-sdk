@@ -197,7 +197,7 @@
 					y={-sizes.width * 0.095}
 					text={maxWin ? t('MAX WIN REACHED') : tierTitle ? t(tierTitle) : feature === 'silverReels' ? t('SILVER REELS COMPLETE') : t('FREE SPINS COMPLETE')}
 					style={tierTitle
-						? { fontFamily: 'Limelight, serif', fontSize: sizes.width * 0.07, fill: 0xf2eee4, letterSpacing: 4 }
+						? { fontFamily: 'Limelight, serif', fontSize: sizes.width * 0.07, fill: 0xeeeeee, letterSpacing: 4 }
 						: silverText(sizes.width * (maxWin ? 0.05 : 0.043))}
 				/>
 
@@ -221,7 +221,7 @@
 		</Container>
 
 		{#if exit.current <= 0}
-		<PressToContinue plate showText={landed} at={{ x: fit.x, y: fit.captionY }} onpress={() => oncomplete()} />
+		<PressToContinue plate autoMs={4000} showText={landed} at={{ x: fit.x, y: fit.captionY }} onpress={() => oncomplete()} />
 		{/if}
 	{/if}
 </FadeContainer>

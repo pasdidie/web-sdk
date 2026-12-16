@@ -52,7 +52,7 @@
 		font-family: 'Limelight', serif;
 		font-size: clamp(13px, 2.4vmin, 24px);
 		letter-spacing: 0.14em;
-		color: #fffdf6;
+		color: #fdfdfd;
 	}
 	@keyframes sk-replay-in {
 		from {

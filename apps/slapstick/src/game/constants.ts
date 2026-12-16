@@ -74,7 +74,8 @@ export const SPIN_OPTIONS_DEFAULT = {
 	reelSpinDelay: 140,
 	reelPreSpinSpeed: 3,
 	reelSpinSpeed: 4.4,
-	reelBounceSizeMulti: 0.18, // round 5b (A6): ~0.15 overshoot
+	reelBounceSizeMulti: 0.08, // round 6 (N2): a real 0.08 symbol overshoot
+	reelBounceBackSpeed: 0.075, // ...that comes back in ~130 ms (ReelColumn adds the backOut tail)
 };
 
 // time from the press before the reels may start landing (normal speed only)

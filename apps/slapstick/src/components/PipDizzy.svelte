@@ -82,7 +82,7 @@
 	<Sprite
 		key="fx_dizzy_cloud"
 		anchor={0.5}
-		tint={0xd2ccc0}
+		tint={0xcccccc}
 		x={look.x}
 		y={look.y}
 		rotation={look.rotation}

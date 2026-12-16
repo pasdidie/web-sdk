@@ -33,6 +33,7 @@
 	const yA = $derived(H - 360 * props.K);
 	const yB = $derived(H - 150 * props.K);
 	const BTN = $derived(0.82 * props.K);
+	const PLATE = $derived(252 * props.K);
 </script>
 
 <Container x={20}>
@@ -56,7 +57,12 @@
 	<!-- round 4 (art lead, streamer: a WIN box floating over the empty floor):
 	     docked on the desk rim, over the spin button -->
 	<!-- round 5 (P1a): stage left again, Pip owns the right half of the floor (his boots and umbrella crossed it at the centre) -->
-	<Readout kind="win" x={X(262)} y={H - 545 * props.K} width={400 * props.K} labelSize={38 * props.K} valueSize={58 * props.K} />
+	<!-- round 6 (M7): WIN joins BALANCE and BET on row B (one plate size, one
+	     baseline); its place on the desk rim goes to the whole BUY BONUS sign,
+	     inside the safe area -->
+	<Container x={X(228)} y={H - 540 * props.K} scale={1.5 * props.K}>
+		<BuyBonusSign anchor={0.5} />
+	</Container>
 
 	<!-- row A: menu · autoplay · SPIN · turbo · sound -->
 	<Container x={X(110)} y={yA} scale={BTN}>
@@ -73,7 +79,7 @@
 	</Container>
 	<!-- 2026-12-12 (user: turbo on did not show enough): lit TURBO ticket on the desk rim,
 	     stage left (Pip stands over the turbo side of the floor and would hide it) -->
-	<ToggleTag on={stateBet.isTurbo && !stateBet.isSpaceHold && !stateBigWin.skipTurbo} text={stateI18nDerived.translate('TURBO')} x={X(590)} y={H - 545 * props.K} width={210 * props.K} seed={0.27} />
+	<ToggleTag on={stateBet.isTurbo && !stateBet.isSpaceHold && !stateBigWin.skipTurbo} text={stateI18nDerived.translate('TURBO')} x={X(620)} y={H - 545 * props.K} width={210 * props.K} seed={0.27} />
 	<Container x={X(970)} y={yA} scale={BTN * 0.9}>
 		{@render props.ui.buttonSoundSwitch({ anchor: 0.5 })}
 	</Container>
@@ -88,15 +94,13 @@
 	<!-- round 2 (player judge: a ~24 px tall BUY BONUS at 390): the sign is
 	     ~120 units tall (>= 44 px on a 390 phone), the balance narrows for it -->
 	<!-- round 5 (P1a): the brightest, biggest piece of the row -->
-	<Container x={X(182)} y={yB + 48 * props.K} scale={1.5 * props.K}>
-		<BuyBonusSign anchor={0.5} />
-	</Container>
-	<Readout kind="balance" x={X(516)} y={yB + 48 * props.K} width={270 * props.K} labelSize={40 * props.K} valueSize={50 * props.K} />
-	<FsHide x={X(722)} y={yB + 48 * props.K} scale={BTN * 0.8}>
+	<Readout kind="win" x={X(160)} y={yB + 48 * props.K} width={PLATE} labelSize={38 * props.K} valueSize={48 * props.K} />
+	<Readout kind="balance" x={X(424)} y={yB + 48 * props.K} width={PLATE} labelSize={38 * props.K} valueSize={48 * props.K} />
+	<FsHide x={X(602)} y={yB + 48 * props.K} scale={BTN * 0.72}>
 		{@render props.ui.buttonDecrease({ anchor: 0.5 })}
 	</FsHide>
-	<Readout kind="bet" x={X(858)} y={yB + 48 * props.K} width={196 * props.K} labelSize={40 * props.K} valueSize={54 * props.K} />
-	<FsHide x={X(994)} y={yB + 48 * props.K} scale={BTN * 0.8}>
+	<Readout kind="bet" x={X(786)} y={yB + 48 * props.K} width={PLATE} labelSize={38 * props.K} valueSize={48 * props.K} />
+	<FsHide x={X(972)} y={yB + 48 * props.K} scale={BTN * 0.72}>
 		{@render props.ui.buttonIncrease({ anchor: 0.5 })}
 	</FsHide>
 </MainContainer>

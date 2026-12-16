@@ -126,7 +126,7 @@
 					y={17}
 					alpha={disabled ? 0.55 : 0.9}
 					text={stateI18nDerived.translate('DOUBLE CHANCE ON')}
-					style={lit ? { ...ink, fontSize: 19, fill: 0x333333, letterSpacing: 1 } : { align: 'center', ...metalTextStyle(18, { fontWeight: '600' }), fill: 0xe8e2d2, letterSpacing: 1 }}
+					style={lit ? { ...ink, fontSize: 19, fill: 0x333333, letterSpacing: 1 } : { align: 'center', ...metalTextStyle(18, { fontWeight: '600' }), fill: 0xe2e2e2, letterSpacing: 1 }}
 					maxWidth={W * 0.84}
 				/>
 			{:else}

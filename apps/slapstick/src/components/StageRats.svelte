@@ -253,7 +253,7 @@
 				const u = d.t / 0.6;
 				for (let i = 0; i < 4; i++) {
 					const dx = (d.x - rat.x) * k - rat.dir * (8 + i * 7 + u * 26) * k;
-					g.circle(dx, -(3 + i * 2 + u * 10) * k, (3 + i * 1.5 + u * 7) * k).fill({ color: 0xd8d2c4, alpha: 0.32 * (1 - u) });
+					g.circle(dx, -(3 + i * 2 + u * 10) * k, (3 + i * 1.5 + u * 7) * k).fill({ color: 0xd2d2d2, alpha: 0.32 * (1 - u) });
 				}
 			}
 		}}
@@ -262,18 +262,18 @@
 		<Container y={pose.bob} rotation={pose.pitch} scale={{ x: 1 + pose.squash * 0.6, y: 1 - pose.squash }}>
 			<Container x={-MID_X} y={-GROUND}>
 				<!-- far legs, a shade darker -->
-				<Sprite key="rat_legFront" anchor={{ x: LF.top[0] / LF.size[0], y: LF.top[1] / LF.size[1] }} x={B.shoulder[0] + 6} y={B.shoulder[1]} scale={LEG} rotation={pose.fFar} tint={0x8f8a80} />
-				<Sprite key="rat_legHind" anchor={{ x: LH.top[0] / LH.size[0], y: LH.top[1] / LH.size[1] }} x={B.hip[0] + 6} y={B.hip[1]} scale={LEG} rotation={pose.hFar} tint={0x8f8a80} />
+				<Sprite key="rat_legFront" anchor={{ x: LF.top[0] / LF.size[0], y: LF.top[1] / LF.size[1] }} x={B.shoulder[0] + 6} y={B.shoulder[1]} scale={LEG} rotation={pose.fFar} tint={0x8a8a8a} />
+				<Sprite key="rat_legHind" anchor={{ x: LH.top[0] / LH.size[0], y: LH.top[1] / LH.size[1] }} x={B.hip[0] + 6} y={B.hip[1]} scale={LEG} rotation={pose.hFar} tint={0x8a8a8a} />
 				<!-- tail from the rump, drawn trailing behind (mirrored sheet tail) -->
 				<Container x={B.tailRoot[0]} y={B.tailRoot[1]} rotation={pose.tail}>
-					<Sprite key="rat_tail" anchor={{ x: T.root[0] / T.size[0], y: T.root[1] / T.size[1] }} scale={{ x: -0.85, y: 0.85 }} tint={0xb9b3a6} />
+					<Sprite key="rat_tail" anchor={{ x: T.root[0] / T.size[0], y: T.root[1] / T.size[1] }} scale={{ x: -0.85, y: 0.85 }} tint={0xb3b3b3} />
 				</Container>
 				<!-- body: profile while running, grinning at the audience when it stops -->
-				<Sprite key="rat_body" alpha={pose.look ? 0 : 1} tint={0xb9b3a6} />
-				<Sprite key="rat_look" alpha={pose.look ? 1 : 0} tint={0xb9b3a6} />
+				<Sprite key="rat_body" alpha={pose.look ? 0 : 1} tint={0xb3b3b3} />
+				<Sprite key="rat_look" alpha={pose.look ? 1 : 0} tint={0xb3b3b3} />
 				<!-- near legs -->
-				<Sprite key="rat_legHind" anchor={{ x: LH.top[0] / LH.size[0], y: LH.top[1] / LH.size[1] }} x={B.hip[0]} y={B.hip[1]} scale={LEG} rotation={pose.hNear} tint={0xb9b3a6} />
-				<Sprite key="rat_legFront" anchor={{ x: LF.top[0] / LF.size[0], y: LF.top[1] / LF.size[1] }} x={B.shoulder[0]} y={B.shoulder[1]} scale={LEG} rotation={pose.fNear} tint={0xb9b3a6} />
+				<Sprite key="rat_legHind" anchor={{ x: LH.top[0] / LH.size[0], y: LH.top[1] / LH.size[1] }} x={B.hip[0]} y={B.hip[1]} scale={LEG} rotation={pose.hNear} tint={0xb3b3b3} />
+				<Sprite key="rat_legFront" anchor={{ x: LF.top[0] / LF.size[0], y: LF.top[1] / LF.size[1] }} x={B.shoulder[0]} y={B.shoulder[1]} scale={LEG} rotation={pose.fNear} tint={0xb3b3b3} />
 			</Container>
 		</Container>
 	</Container>

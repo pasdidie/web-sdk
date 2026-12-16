@@ -5,7 +5,7 @@ import { Texture } from 'pixi.js';
  * a soft cream halo (lamp glow behind the Wild hat / Scatter projector) and
  * the projector beam cone. Effects only, the symbol art itself is Gemini.
  */
-const CREAM = '242, 238, 228';
+const CREAM = '238, 238, 238';
 const cache: Partial<Record<'halo' | 'beam' | 'dim', Texture>> = {};
 
 const canvas = (width: number, height: number) => {

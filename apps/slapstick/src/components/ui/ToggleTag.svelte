@@ -60,7 +60,7 @@
 			style={{
 				fontFamily: 'Limelight, serif',
 				fontSize: H * 0.5,
-				fill: 0xfff3c8,
+				fill: 0xf2f2f2,
 				letterSpacing: Math.round(H * 0.06),
 				stroke: { color: 0x0b0a08, width: Math.max(2, H * 0.05) },
 			}}

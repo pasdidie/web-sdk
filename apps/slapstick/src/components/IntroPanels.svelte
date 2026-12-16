@@ -90,7 +90,7 @@
 							<ResponsiveText
 								anchor={0.5}
 								text={card.body.replaceAll('×', 'x')}
-								style={{ fontFamily: 'Limelight, serif', fontSize: 20, fill: 0xd8d3c8, align: 'center', lineHeight: 25 }}
+								style={{ fontFamily: 'Limelight, serif', fontSize: 20, fill: 0xd3d3d3, align: 'center', lineHeight: 25 }}
 								maxWidth={CARD_W * 0.76}
 							/>
 						</Container>

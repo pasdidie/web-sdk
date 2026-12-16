@@ -103,9 +103,9 @@
 			g.stroke({ width: w, color, alpha: a * alpha, cap: 'butt', join: 'round' });
 		};
 		trace(width + 6, 0x000000, 0.55); // drop shadow
-		trace(width + 2, 0x8f8a7f, 0.95); // silver film edge
-		trace(width - 2, 0x141310, 0.98); // celluloid
-		trace(width * 0.42, 0x2a2823, 1); // frame window (slightly lighter)
+		trace(width + 2, 0x8a8a8a, 0.95); // silver film edge
+		trace(width - 2, 0x131313, 0.98); // celluloid
+		trace(width * 0.42, 0x282828, 1); // frame window (slightly lighter)
 		// sprocket holes on both edges
 		const off = width * 0.34;
 		const hw = width * 0.09;
@@ -122,7 +122,7 @@
 					cx + t.x * hw - n.x * hw * 0.8, cy + t.y * hw - n.y * hw * 0.8,
 					cx + t.x * hw + n.x * hw * 0.8, cy + t.y * hw + n.y * hw * 0.8,
 					cx - t.x * hw + n.x * hw * 0.8, cy - t.y * hw + n.y * hw * 0.8,
-				]).fill({ color: 0xd9d3c4, alpha: 0.85 * alpha });
+				]).fill({ color: 0xd3d3d3, alpha: 0.85 * alpha });
 			}
 		}
 		// projector light running through the frame window
@@ -133,8 +133,8 @@
 				const p = wp.pointAt(d);
 				if (inCell(p)) continue;
 				const a = (1 - k / 14) ** 1.6;
-				g.circle(p.x, p.y, width * (0.55 - k * 0.012)).fill({ color: 0xfff6dc, alpha: 0.12 * a * alpha });
-				g.circle(p.x, p.y, width * 0.2).fill({ color: 0xfffbea, alpha: 0.55 * a * alpha });
+				g.circle(p.x, p.y, width * (0.55 - k * 0.012)).fill({ color: 0xf6f6f6, alpha: 0.12 * a * alpha });
+				g.circle(p.x, p.y, width * 0.2).fill({ color: 0xfafafa, alpha: 0.55 * a * alpha });
 			}
 		}
 	};

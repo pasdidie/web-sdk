@@ -76,7 +76,9 @@
 			if (on && borrowed) turboBorrowed = true;
 			const quiet = borrowed || (!on && turboBorrowed);
 			if (!on) turboBorrowed = false;
-			if (lastTurbo !== undefined && on !== lastTurbo && !quiet) show(on ? tr('TURBO ON') : tr('TURBO OFF'), on ? tr('FAST SPINS') : tr('NORMAL SPEED'));
+			// round 6 (M5): no card over the reels for turbo: the lit TURBO ticket in the bar
+			// (ToggleTag, beside the button) is the cue
+			void quiet;
 			lastTurbo = on;
 		});
 	});
@@ -133,7 +135,7 @@
 				anchor={0.5}
 				y={-TH * 0.17}
 				text={tr('DOUBLE CHANCE')}
-				style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.2, fill: 0xf1e6c8, letterSpacing: 2, stroke: { color: 0x0b0a08, width: 2 } }}
+				style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.2, fill: 0xe6e6e6, letterSpacing: 2, stroke: { color: 0x0b0a08, width: 2 } }}
 				maxWidth={TW * 0.8}
 			/>
 			<SharpText

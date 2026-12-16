@@ -118,7 +118,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		color: #f2eee4;
+		color: #eeeeee;
 		font-family: Georgia, 'Iowan Old Style', serif;
 		touch-action: manipulation;
 		padding: 10px;
@@ -129,7 +129,7 @@
 		inset: 0;
 		border: 0;
 		padding: 0;
-		background: radial-gradient(ellipse at 50% 40%, rgba(40, 38, 34, 0.55), rgba(0, 0, 0, 0.9) 75%);
+		background: radial-gradient(ellipse at 50% 40%, rgba(38, 38, 38, 0.55), rgba(0, 0, 0, 0.9) 75%);
 		backdrop-filter: blur(8px) grayscale(1);
 		-webkit-backdrop-filter: blur(8px) grayscale(1);
 		cursor: default;
@@ -175,7 +175,7 @@
 		border-radius: 50%;
 		background: var(--round) center / 100% 100% no-repeat;
 		box-shadow: none;
-		color: #f2eee4;
+		color: #eeeeee;
 		font-family: 'Limelight', serif;
 		font-size: 24px;
 		line-height: 1;
@@ -194,8 +194,8 @@
 	.rule {
 		flex: 1;
 		height: 6px;
-		border-top: 1px solid #cfcabf;
-		border-bottom: 1px solid #6f6a60;
+		border-top: 1px solid #cacaca;
+		border-bottom: 1px solid #6a6a6a;
 	}
 	h2 {
 		margin: 0;
@@ -203,7 +203,7 @@
 		font-weight: 400;
 		font-size: 30px;
 		letter-spacing: 0.14em;
-		color: #fffdf6;
+		color: #fdfdfd;
 		text-shadow: 0 2px 0 #000, 0 0 18px rgba(255, 255, 255, 0.2);
 		white-space: nowrap;
 	}
@@ -216,7 +216,7 @@
 		gap: 22px;
 		padding: 14px 10px;
 		background: linear-gradient(180deg, #1a1917, #0b0b0a);
-		box-shadow: inset 0 0 0 1px rgba(242, 238, 228, 0.45), inset 0 0 0 5px #0b0b0a, inset 0 0 0 6px rgba(242, 238, 228, 0.15);
+		box-shadow: inset 0 0 0 1px rgba(238, 238, 238, 0.45), inset 0 0 0 5px #0b0b0a, inset 0 0 0 6px rgba(238, 238, 238, 0.15);
 	}
 	.readout {
 		display: flex;
@@ -228,7 +228,7 @@
 		font-family: 'Limelight', serif;
 		font-size: 44px;
 		line-height: 1.05;
-		color: #fffdf6;
+		color: #fdfdfd;
 		text-shadow: 0 2px 0 #000, 0 0 22px rgba(255, 255, 255, 0.18);
 	}
 	.label {
@@ -236,7 +236,7 @@
 		font-family: 'Limelight', serif;
 		font-size: 12px;
 		letter-spacing: 0.2em;
-		color: #b4ad9f;
+		color: #adadad;
 	}
 	.step {
 		width: 52px;
@@ -246,7 +246,7 @@
 		border-radius: 50%;
 		background: var(--round) center / 100% 100% no-repeat;
 		box-shadow: none;
-		color: #fffdf6;
+		color: #fdfdfd;
 		font-size: 30px;
 		line-height: 1;
 		transition: transform 0.08s, background 0.12s;
@@ -276,9 +276,9 @@
 		position: relative;
 		height: 48px;
 		border-radius: 3px;
-		border: 1px solid rgba(242, 238, 228, 0.45);
-		background: linear-gradient(180deg, #1f1e1b, #0d0d0c);
-		color: #e4dfd3;
+		border: 1px solid rgba(238, 238, 238, 0.45);
+		background: linear-gradient(180deg, #1e1e1e, #0d0d0c);
+		color: #dfdfdf;
 		font-family: 'Limelight', serif;
 		font-size: 17px;
 		letter-spacing: 0.04em;
@@ -292,10 +292,10 @@
 	.chip small {
 		font-size: 10px;
 		letter-spacing: 0.22em;
-		color: #b4ad9f;
+		color: #adadad;
 	}
 	.chip:hover:not(.on) {
-		border-color: #fffdf6;
+		border-color: #fdfdfd;
 		box-shadow: 0 0 14px rgba(255, 255, 255, 0.08);
 	}
 	.chip:active {
@@ -303,12 +303,12 @@
 	}
 	.chip.on {
 		border: 0;
-		background: linear-gradient(180deg, #fffdf6, #d6d1c6 45%, #8d887d);
-		box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 #57534b, 0 0 0 1px #000, 0 0 18px rgba(255, 253, 246, 0.25);
+		background: linear-gradient(180deg, #fdfdfd, #d1d1d1 45%, #888888);
+		box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 #535353, 0 0 0 1px #000, 0 0 18px rgba(253, 253, 253, 0.25);
 		color: #0b0b0a;
 	}
 	.chip.on small {
-		color: #3a3732;
+		color: #373737;
 	}
 	.confirm {
 		height: 56px;
@@ -319,8 +319,8 @@
 		border-radius: 0;
 		background: none;
 		box-shadow: none;
-		color: #fffdf6;
-		text-shadow: 0 0 10px rgba(255, 246, 220, 0.55);
+		color: #fdfdfd;
+		text-shadow: 0 0 10px rgba(246, 246, 246, 0.55);
 		padding: 0;
 		line-height: 1;
 		font-family: 'Limelight', serif;

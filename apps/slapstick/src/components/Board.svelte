@@ -117,7 +117,7 @@
 			<WinLine />
 			<BoardBase />
 			<StickyWilds />
-			<WinLineOverlay />
+			<WinLineOverlay layer="lines" />
 			<HoldAndWin />
 		</BoardContainer>
 	</BoardContext>

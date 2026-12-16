@@ -74,7 +74,9 @@
 	let spinUntil = $state<Record<string, number>>({});
 	let nowMs = $state(0);
 	// FULL HOUSE collect: the reel values fly to the TOTAL ticket
-	type Fly = { key: string; x0: number; y0: number; tx?: number; ty?: number; t0: number; dur?: number; text: string };
+	type Fly = { key: string; x0: number; y0: number; tx?: number; ty?: number; t0: number; dur?: number; text: string; chip?: boolean };
+	// round 6 (N1): a source's value is hidden while its chip is in the air
+	let hideVal = $state<Record<string, boolean>>({});
 	// math v6: the Double Feature's light runs along its row
 	let sweep = $state<{ row: number; t0: number; from: number } | null>(null);
 	const SWEEP_MS = 520;
@@ -106,8 +108,23 @@
 	let flies = $state<Fly[]>([]);
 	// round 5b (A3): 1.0 -> 1.12 -> 1.0 in 120 ms per arrival
 	const totalBump = new Tween(1, { duration: 120, easing: cubicOut });
+	// round 6 (N1): one 1.06 punch at most every 140 ms (the hits used to stack into a shake)
+	let lastBump = 0;
+	const bump = (to = 1.06) => {
+		const now = performance.now();
+		if (now - lastBump < 140) return;
+		lastBump = now;
+		totalBump.set(to, { duration: 0 });
+		totalBump.set(1, { duration: 140 });
+	};
 	const fhSlam = new Tween(1, { duration: 240, easing: cubicOut });
 	let total = $state(0); // bet multiples shown in the TOTAL readout
+	// round 6 (N1): the TOTAL plate counts every hit over 200 ms (cubicOut), it never jumps
+	const totalEased = new Tween(0, { duration: 200, easing: cubicOut });
+	$effect(() => {
+		const v = total;
+		totalEased.set(v, { duration: still || v < totalEased.target || totalEased.target === 0 ? 0 : 200 });
+	});
 	let banner = $state('');
 	// the FULL HOUSE card is the round's big moment: drawn larger than DOUBLED!
 	let fullHouseCard = $state(false);
@@ -227,6 +244,7 @@
 	});
 	context.eventEmitter.subscribeOnMount({
 		holdShow: async ({ coins, respins: n, onRevealed }) => {
+			hideVal = {};
 			reels = [];
 			total = 0;
 			banner = '';
@@ -338,8 +356,7 @@
 					shakeCamera(5, 140);
 					await countValue(r, t.from, t.to, 460);
 					r.pulse = 0;
-					totalBump.set(1.12, { duration: 0 });
-					totalBump.set(1);
+					bump();
 				}),
 			);
 			// the book is the truth, whatever the count did
@@ -363,11 +380,12 @@
 			if (!still) {
 				const k = speed();
 				const t0 = performance.now();
-				const STEP = 60 * k;
-				flies = collected.map((c, i) => ({ key: `p${c.reel}-${c.row}`, x0: cellX(c.reel), y0: cellY(c.row), tx: cellX(reel), ty: cellY(row), t0: t0 + i * STEP, text: money(c.value) }));
+				const STEP = 110 * k;
+				flies = collected.map((c, i) => ({ key: `p${c.reel}-${c.row}`, x0: cellX(c.reel), y0: cellY(c.row), tx: cellX(reel), ty: cellY(row), t0: t0 + i * STEP, text: money(c.value), chip: true }));
 				collected.forEach((c, i) => {
 					const src = find(c.reel, c.row);
 					if (src) src.pulse = 1;
+					setTimeout(() => src && (hideVal[src.key] = true), i * STEP);
 					setTimeout(() => {
 						if (src) src.pulse = 0;
 						p.value = Math.min(value, p.value + c.value);
@@ -375,12 +393,13 @@
 						total = sumReels();
 						syncBar();
 						sfx('sfx_winlevel_small');
-						totalBump.set(1.12, { duration: 0 });
-						totalBump.set(1);
+						bump();
 					}, 350 + i * STEP);
 				});
 				await new Promise((r) => setTimeout(r, 350 + collected.length * STEP + 80));
 				flies = [];
+				// the Projectionist copies the values: its sources get theirs back
+				hideVal = {};
 			}
 			p.pulse = 0;
 			p.value = value;
@@ -416,19 +435,20 @@
 				// round 3: a full board freezes 100 ms before the wave
 				if (fullHouse) await new Promise((r) => setTimeout(r, 100));
 				const t0 = performance.now();
-				flies = ordered.map((r, i) => ({ key: r.key, x0: cellX(r.reel), y0: cellY(r.row), t0: t0 + i * 60 * speed(), text: money(r.value) }));
+				const STEP = 110 * speed();
+				flies = ordered.map((r, i) => ({ key: r.key, x0: cellX(r.reel), y0: cellY(r.row), t0: t0 + i * STEP, text: money(r.value), chip: true }));
 				for (let i = 0; i < ordered.length; i++) {
 					const r = ordered[i];
 					r.pulse = 1;
+					setTimeout(() => (hideVal[r.key] = true), i * STEP);
 					setTimeout(() => {
 						r.pulse = 0;
-						totalBump.set(1.12, { duration: 0 });
-						totalBump.set(1);
+						bump();
 						sfx('sfx_winlevel_small');
 						if (i % 3 === 1) context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
-					}, 350 + i * 60 * speed());
+					}, 350 + i * STEP);
 				}
-				await wait(350 + ordered.length * 70 + 60);
+				await wait(350 + ordered.length * STEP + 60);
 				flies = [];
 			}
 			await countTo(total, coinTotal / 100, 300);
@@ -558,7 +578,7 @@
 		/>
 		{#each slots as sl (sl.key)}
 			{@const lit = occupied.has(sl.key) ? 0 : flicker}
-			<Sprite key="hold_slot" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row)} width={REEL_PITCH * 0.96} height={SYMBOL_SIZE * 0.98} tint={occupied.has(sl.key) ? 0x77746d : 0xffffff} />
+			<Sprite key="hold_slot" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row)} width={REEL_PITCH * 0.96} height={SYMBOL_SIZE * 0.98} tint={occupied.has(sl.key) ? 0x747474 : 0xffffff} />
 			{#if (spinUntil[sl.key] ?? 0) > nowMs}
 				<!-- a blurred strip running through the slot (pre-blurred reel art) -->
 				{@const ph = (nowMs / 70 + sl.reel * 0.37 + sl.row * 0.61) % 1}
@@ -602,7 +622,7 @@
 					<Sprite key={r.kind === 'doubleFeature' ? 'sym_C_x2_plate' : 'sym_C_plate'} anchor={0.5} width={SYMBOL_SIZE * C_ART_RATIO} height={SYMBOL_SIZE * C_ART_RATIO} />
 				{/if}
 				<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.3} height={SYMBOL_SIZE * 1.3} alpha={r.flash.current * 0.9} blendMode="add" />
-				{@const vt = r.value > 0 ? money(r.value).replace(/\.00(?=\D*$)/, '') : ''}
+				{@const vt = r.value > 0 && !hideVal[r.key] ? money(r.value).replace(/\.00(?=\D*$)/, '') : ''}
 				{@const lab = kindLabel(r.kind)}
 				<Sprite key="enamel_plate_dark" visible={!!vt} anchor={0.5} y={SYMBOL_SIZE * 0.275} width={SYMBOL_SIZE * 0.9} height={SYMBOL_SIZE * 0.9 * (220 / 400) * 0.8} />
 				<Text anchor={0.5} y={SYMBOL_SIZE * 0.275} text={vt} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (vt.length > 6 ? 0.19 : vt.length > 4 ? 0.225 : 0.28), fill: 0xffffff, letterSpacing: 0.5 }} />
@@ -619,14 +639,14 @@
 		     moulding (respins left) and under its bottom one (the total) -->
 		<Container x={respinsAt.x} y={respinsAt.y} scale={(1 + bulbFlash * 0.12) * SK} visible={!stateBigWin.cardUp && !ended && hudA.current > 0.01} alpha={hudA.current}>
 			<Sprite key="enamel_plate_dark" anchor={0.5} width={TKW * 0.84} height={TKH * 1.18} />
-			<Text anchor={0.5} y={-TKH * 0.18} text="RESPINS" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
+			<Text anchor={0.5} y={-TKH * 0.18} text="RESPINS" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd2d2d2, letterSpacing: 3 }} />
 			<Text anchor={0.5} y={TKH * 0.15} scale={respinsPunch.current} text={`${respins}`} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />
 		</Container>
 		{#if total > 0 && !ended}
 			<Container x={totalAt.x} y={totalAt.y} visible={!stateBigWin.cardUp && hudA.current > 0.01} alpha={hudA.current} scale={totalBump.current * SK}>
 				<Sprite key="enamel_plate_dark" anchor={0.5} width={TKW * 0.84} height={TKH * 1.18} />
-				<Text anchor={0.5} y={-TKH * 0.18} text="TOTAL" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd8d2c4, letterSpacing: 3 }} />
-				<Text anchor={0.5} y={TKH * 0.15} text={money(total)} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * (money(total).length > 10 ? 0.3 : money(total).length > 7 ? 0.36 : 0.42), fill: 0xffffff, letterSpacing: 2 }} />
+				<Text anchor={0.5} y={-TKH * 0.18} text="TOTAL" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd2d2d2, letterSpacing: 3 }} />
+				<Text anchor={0.5} y={TKH * 0.15} text={money(totalEased.current)} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * (money(total).length > 10 ? 0.3 : money(total).length > 7 ? 0.36 : 0.42), fill: 0xffffff, letterSpacing: 2 }} />
 			</Container>
 		{/if}
 		{#each flies as f (f.key)}
@@ -635,7 +655,18 @@
 			{@const tx = f.tx ?? totalAt.x}
 			{@const ty = f.ty ?? totalAt.y}
 			{#if u > 0 && u < 1}
-				<Text anchor={0.5} x={f.x0 + (tx - f.x0) * e} y={f.y0 + (ty - f.y0) * e - Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.6} scale={1 - 0.2 * u} text={f.text} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.5, fill: 0xffffff, stroke: { color: 0x000000, width: 9, join: 'round' } }} />
+				{@const ms = nowMs - f.t0}
+				{@const fa = Math.min(1, ms / 90, ((f.dur ?? 350) - ms) / 120)}
+				{#if f.chip}
+					<!-- round 6 (N1): a small canister chip carries its value (was bare white text) -->
+					<Container x={f.x0 + (tx - f.x0) * e} y={f.y0 + (ty - f.y0) * e - Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.55} scale={1 - 0.3 * u} alpha={Math.max(0, fa)}>
+						<Sprite key="sym_C" anchor={0.5} width={SYMBOL_SIZE * 0.86} height={SYMBOL_SIZE * 0.86} />
+						<Sprite key="enamel_plate_dark" anchor={0.5} y={SYMBOL_SIZE * 0.22} width={SYMBOL_SIZE * 0.84} height={SYMBOL_SIZE * 0.84 * 0.44} />
+						<Text anchor={0.5} y={SYMBOL_SIZE * 0.22} text={f.text.replace(/\.00(?=\D*$)/, '')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * (f.text.length > 7 ? 0.22 : 0.28), fill: 0xffffff }} />
+					</Container>
+				{:else}
+					<Text anchor={0.5} alpha={Math.max(0, fa)} x={f.x0 + (tx - f.x0) * e} y={f.y0 + (ty - f.y0) * e - Math.sin(u * Math.PI) * SYMBOL_SIZE * 0.6} scale={1 - 0.2 * u} text={f.text} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.5, fill: 0xffffff, stroke: { color: 0x000000, width: 9, join: 'round' } }} />
+				{/if}
 			{/if}
 		{/each}
 		{#if banner && !stateBigWin.cardUp}
@@ -663,7 +694,7 @@
 						anchor={0.5}
 						y={-CH * 0.22}
 						text={banner}
-						style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.34 * FK, fill: 0xf2eee4, letterSpacing: 3 }}
+						style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.34 * FK, fill: 0xeeeeee, letterSpacing: 3 }}
 					/>
 				{/if}
 				{#if subArt}

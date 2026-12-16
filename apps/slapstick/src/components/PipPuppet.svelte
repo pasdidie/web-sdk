@@ -310,7 +310,7 @@
 	// Limbs are light and snappy, the body is heavier and slower. Damping
 	// kept high enough that a pose change reads as one gesture with a single
 	// soft overshoot, not a wobble (reviewers: "transitions not smooth").
-	const limb = { stiffness: 0.12, damping: 0.55 };
+	const limb = { stiffness: 0.1, damping: 0.6 }; // round 6 (N4): ~140 ms to a new pose, one soft overshoot
 	const body = { stiffness: 0.07, damping: 0.6 };
 	const lean = new Spring(IDLE.lean, body);
 	const armCrank = new Spring(IDLE.armCrank, limb);
@@ -383,7 +383,9 @@
 		// on the springs, which overshoot and settle
 		const counter = (sp: Spring<number>, to: number, k: number) => {
 			const d = to - sp.current;
-			if (Math.abs(d) > 0.05) sp.set(sp.current - d * k, { instant: true });
+			// round 6 (N4): the counter-move is itself eased from the current angle (it was
+			// an instant offset: a one-frame pose cut on every mood change)
+			if (Math.abs(d) > 0.05) sp.set(sp.current - d * k * 0.6);
 		};
 		if (changed && !still) {
 			counter(lean, pose.lean, 0.35);
@@ -440,12 +442,13 @@
 			const T = THROWS[Math.max(0, throwIx)];
 			const W = fitPose({ ...POSES.throwPie, ...T.wind });
 			const F = fitPose({ ...FOLLOW_THROUGH, ...T.follow });
-			armCrank.set(W.armCrank, { instant: true });
-			elbowCrank.set(W.elbowCrank, { instant: true });
+			// round 6 (N4): re-cock on the springs (no snap), release 70 ms later
+			armCrank.set(W.armCrank);
+			elbowCrank.set(W.elbowCrank);
 			setTimeout(() => {
 				armCrank.set(F.armCrank);
 				elbowCrank.set(F.elbowCrank);
-			}, 30);
+			}, 70);
 		},
 		// judge round 12 (portrait loss gags: "Pip barely moves"): the splat makes
 		// him jump, hat up, arms flung, then a worried look at the glass

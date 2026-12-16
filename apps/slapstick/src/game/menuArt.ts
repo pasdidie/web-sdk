@@ -36,3 +36,19 @@ export const bonusArt: Record<string, string> = {
 	super: new URL('../../assets/sprites/slapstick/menu/card_premiere_v3.webp', import.meta.url).href,
 	reels: new URL('../../assets/sprites/slapstick/menu/card_reels.webp', import.meta.url).href,
 };
+
+// round 6 (M1/N7): the HTML panels must paint fully populated on their first
+// frame. Fetch and decode every image they use once the game is up, and keep
+// the decoded elements alive so the browser does not evict them.
+const kept: HTMLImageElement[] = [];
+export const preloadMenuArt = (extra: string[] = []) => {
+	if (kept.length) return;
+	const urls = new Set([...Object.values(panelArt), ...Object.values(bonusArt), ...extra].filter(Boolean));
+	for (const src of urls) {
+		const img = new Image();
+		img.decoding = 'sync';
+		img.src = src;
+		img.decode?.().catch(() => {});
+		kept.push(img);
+	}
+};

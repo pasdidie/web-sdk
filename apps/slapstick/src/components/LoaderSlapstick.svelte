@@ -81,7 +81,7 @@
 		justify-content: center;
 		align-items: center;
 		overflow: hidden;
-		color: #f2eee4;
+		color: #eeeeee;
 		animation: flicker 0.18s steps(2) infinite;
 	}
 
@@ -89,12 +89,12 @@
 		position: relative;
 		width: 62vmin;
 		height: 62vmin;
-		background: #8a877f;
+		background: #878787;
 	}
 	.ring {
 		position: absolute;
 		border-radius: 50%;
-		border: 0.8vmin solid #f2eee4;
+		border: 0.8vmin solid #eeeeee;
 		inset: 6%;
 	}
 	.ring.inner {
@@ -102,7 +102,7 @@
 	}
 	.cross {
 		position: absolute;
-		background: #f2eee4;
+		background: #eeeeee;
 	}
 	.cross.h {
 		left: 0;
@@ -133,7 +133,7 @@
 		font-size: 34vmin;
 		line-height: 1;
 		color: #0d0d0d;
-		text-shadow: 0 0 1px #f2eee4;
+		text-shadow: 0 0 1px #eeeeee;
 	}
 
 	.title {

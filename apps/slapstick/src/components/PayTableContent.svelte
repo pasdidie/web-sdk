@@ -99,7 +99,7 @@
 		<div class="sk-card sk-feature">
 			<img class="sk-feature-art" src={iconSrc('W')} alt="Wild" />
 			<div>
-				<h2>{t("Wild — Pip's top hat")}</h2>
+				<h2>{t("Wild: Pip's top hat")}</h2>
 				<p>{t('The Wild substitutes for all symbols except Scatter and Film canister. Three Wilds on a line:')} <strong>{wild.pay}×</strong> ({cash(wild.pay)}).</p>
 				<p class="sk-note">{t('Matinee free spins: every Wild that lands adds +1 to the ENCORE multiplier for the rest of the round. Premiere: each Wild carries a multiplier; several on the same line add up.')}</p>
 				<ul class="sk-chips">
@@ -112,7 +112,7 @@
 	<div class="sk-card sk-feature">
 		<img class="sk-feature-art" src={iconSrc('S')} alt="Scatter" />
 		<div>
-			<h2>{t('Scatter — the projector')}</h2>
+			<h2>{t('Scatter: the projector')}</h2>
 			<p>{t('Lands anywhere and is not part of a line.')} <strong>3</strong> {t('Scatters start')} <strong>{FREE_SPINS_AWARDED}</strong> {t('free spins.')}</p>
 			<p class="sk-note">{t('3 Scatters during the free spins add')} +{FREE_SPINS_RETRIGGER} {t('spins.')} {t('In the Matinee they also turn the rest of the round into the Premiere (sticky Wilds, ENCORE kept).')}</p>
 		</div>

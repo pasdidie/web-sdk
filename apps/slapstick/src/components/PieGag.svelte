@@ -138,20 +138,22 @@
 		});
 
 	context.eventEmitter.subscribeOnMount({
-		pieGagPlay: async ({ positions }) => {
+		pieGagPlay: async ({ positions, lead = 0 }: any) => {
 			if (prefersReducedMotion()) {
 				positions.forEach(swapToWild);
 				await wait(300);
 				return;
 			}
-			await wait(RELEASE_DELAY_MS * (stateBet.isTurbo ? 0.5 : 1));
+			// round 6 (M4/N5): the wind-up already ran `lead` ms on the last reel's deceleration
+			await wait(Math.max(0, RELEASE_DELAY_MS * (stateBet.isTurbo ? 0.5 : 1) - lead));
+			performance.mark('sl:release');
 			const turbo = stateBet.isTurbo ? 0.4 : 1;
 			await Promise.all(
 				positions.map(async (p, i) => {
 					await wait(i * STAGGER_MS * (stateBet.isTurbo ? 0.7 : 1));
 					if (i > 0) {
 						context.eventEmitter.broadcast({ type: 'pipRethrow' } as any);
-						await wait(60);
+						await wait(110);
 					}
 					await throwOne(p);
 				}),
@@ -171,7 +173,7 @@
 		     ribbon is drawn again above the cream, so WILD stays readable -->
 		<Container x={pie.cellX} y={pie.cellY + SYMBOL_SIZE * 0.4 * pie.cellScale} scale={pie.cellScale}>
 			<Sprite anchor={0.5} key="sym_ribbon" width={SYMBOL_SIZE * 1.1} height={SYMBOL_SIZE * 0.3} />
-			<Text anchor={0.5} text={stateI18nDerived.translate('WILD')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.15, fill: 0xf2eee4, letterSpacing: 2 }} />
+			<Text anchor={0.5} text={stateI18nDerived.translate('WILD')} style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.15, fill: 0xeeeeee, letterSpacing: 2 }} />
 		</Container>
 	{/if}
 {/each}

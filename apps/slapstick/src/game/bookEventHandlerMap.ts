@@ -9,7 +9,7 @@ import { playBookEvent } from './utils';
 import { winLevelMap, type WinLevel, type WinLevelData } from './winLevelMap';
 import { stateGame, stateGameDerived } from './stateGame.svelte';
 import { shakeCamera } from './camera.svelte';
-import { stateBigWin, bigTierIndex } from './stateBigWin.svelte';
+import { stateBigWin, bigTierIndex, pieCue } from './stateBigWin.svelte';
 import type { BookEvent, BookEventOfType, BookEventContext } from './typesBookEvent';
 import type { Position } from './types';
 import config from './config';
@@ -154,6 +154,8 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// land (the anticipation of the throw), so the pie leaves his hand at the stop
 		const pieNext = bookEvents.some((e) => e.type === 'pieGag');
 		eventEmitter.broadcast({ type: 'pipMood', mood: pieNext ? 'anticipation' : 'crank' });
+		pieCue.armed = pieNext && bookEvent.gameType === 'basegame';
+		pieCue.at = 0;
 		// 2026-12-12 (user: base rhythm too fast): at normal speed the reels roll
 		// at least MIN_SPIN_MS from the press before they may start landing
 		const startedAt = stateGame.spinStartedAt;
@@ -188,6 +190,13 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_scatter_stop_3' });
 			animateSymbols({ positions: canisters });
 			await new Promise((r) => setTimeout(r, 650));
+			eventEmitter.broadcast({ type: 'audienceReact', kind: 'groan' } as any);
+		} else if (bookEvent.gameType === 'basegame' && canisters.length === 2 && !holdNext && !stateBet.isTurbo && !bookEvents.some((e) => e.type === 'winInfo' || e.type === 'pieGag' || e.type === 'canisterCollect')) {
+			// round 6 (M11): two canisters on a dead spin: they rattle in their cells and
+			// the house cranes for a moment (no wait added, no state kept)
+			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_scatter_stop_2' });
+			eventEmitter.broadcast({ type: 'audienceReact', kind: 'gasp' } as any);
+			animateSymbols({ positions: canisters });
 		}
 		eventEmitter.broadcast({ type: 'soundScatterCounterClear' });
 		// round 1 (judge B: a multiplier Wild landing in free spins got no
@@ -211,7 +220,9 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		// or Pip sees stars, or he just shrugs
 		const gag = lost ? pickLossGag() : 'none';
 		if (!lost && bookEvent.gameType === 'basegame') noteWin();
-		eventEmitter.broadcast({ type: 'pipMood', mood: gag === 'shrug' || gag === 'dizzy' ? 'shrug' : 'idle' });
+		// (a pie already leaving his hand keeps its throw pose)
+		if (!(pieCue.at > 0)) eventEmitter.broadcast({ type: 'pipMood', mood: gag === 'shrug' || gag === 'dizzy' ? 'shrug' : 'idle' });
+		pieCue.armed = false;
 		if (gag === 'dizzy') eventEmitter.broadcast({ type: 'pipDizzy' });
 		if (gag === 'boo') eventEmitter.broadcast({ type: 'audienceBoo' });
 	},
@@ -288,7 +299,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			// total; the card then counts the whole win from $0 through every tier
 			// and the bar mirrors it (winBase + card), so nothing ever goes down.
 			// Small / medium wins keep their plaque amounts and the climbing bar.
-			stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount, multiplier: win.meta.multiplier, quiet: bigNext };
+			stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount, multiplier: win.meta.multiplier, quiet: bigNext || subBet };
 			stateGame.winLine = win.positions;
 			running += amount;
 			if (!bigNext) stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, winBase + running);
@@ -297,10 +308,33 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			await wait(ms);
 		};
 
-		if (wins.length === 1) {
+		if (stateBet.isTurbo && !bigNext) {
+			// round 6 (M3): turbo tells a win under the big-win threshold in ~0.5 s:
+			// every line lit at once with its plaque, the bar takes the total
+			const all = _.uniqBy(wins.flatMap((w) => w.positions), (p) => `${p.reel}-${p.row}`);
+			stateBet.winBookEventAmount = winBase + spinTotal;
+			if (wins.length === 1) {
+				stateGame.winLineData = { lineIndex: wins[0].meta.lineIndex, amount: lineAmount(wins[0]), multiplier: wins[0].meta.multiplier, quiet: subBet };
+				stateGame.winLine = wins[0].positions;
+			} else {
+				stateGame.winAllLines = wins.map((w) => w.positions);
+				stateGame.winBanner = spinTotal;
+			}
+			eventEmitter.broadcast({ type: 'boardShow' });
+			playCells(all);
+			await wait(480);
+			for (const p of all) {
+				const sym = symAt(p);
+				sym.oncomplete = () => {};
+				sym.symbolState = 'postWinStatic';
+			}
+			pending.clear();
+			stateGame.winAllLines = [];
+			stateGame.winBanner = 0;
+		} else if (wins.length === 1) {
 			const win = wins[0];
 			const amount = lineAmount(win);
-			stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount, multiplier: win.meta.multiplier, quiet: bigNext };
+			stateGame.winLineData = { lineIndex: win.meta.lineIndex, amount, multiplier: win.meta.multiplier, quiet: bigNext || subBet };
 			stateGame.winLine = win.positions;
 			if (!bigNext) {
 				stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, winBase + amount);
@@ -620,6 +654,14 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		const variant = isBig ? stateBigWin.variant++ : 0;
 		if (isBig) stateBigWin.barTotal = Math.min(capped(Infinity), roundTotalBefore(bookEvents, (bookEvent as any).index) + amount);
 
+		// round 6 (M3): a win under 5x the bet has no count-up ceremony: its plaque
+		// came with the highlight and the bar already reads it. Turbo: the same
+		// for every win under the big-win threshold.
+		if (!isBig && !stateGame.holdActive && (amount < 5 * BOOK_AMOUNT_MULTIPLIER || stateBet.isTurbo)) {
+			stateBigWin.from = 0;
+			stateBet.winBookEventAmount = Math.max(stateBet.winBookEventAmount, Math.min(capped(Infinity), roundTotalBefore(bookEvents, (bookEvent as any).index) + amount));
+			return;
+		}
 		eventEmitter.broadcast({ type: 'winShow' });
 		if (isBig) eventEmitter.broadcast({ type: 'pipMood', mood: 'winBig' });
 		else if (winLevelData?.type === 'medium') eventEmitter.broadcast({ type: 'pipMood', mood: quiet ? 'winSmall' : 'winMedium' });
@@ -791,8 +833,11 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 	},
 	pieGag: async (bookEvent: BookEventOfType<'pieGag'>) => {
 		performance.mark('sl:pie');
-		eventEmitter.broadcast({ type: 'pipMood', mood: 'throwPie' });
-		await eventEmitter.broadcastAsync({ type: 'pieGagPlay', positions: bookEvent.positions });
+		// round 6 (M4): the wind-up normally started on the last reel's deceleration
+		const lead = pieCue.at > 0 ? performance.now() - pieCue.at : -1;
+		pieCue.at = 0;
+		if (lead < 0 || lead > 600) eventEmitter.broadcast({ type: 'pipMood', mood: 'throwPie' });
+		await eventEmitter.broadcastAsync({ type: 'pieGagPlay', positions: bookEvent.positions, lead: lead < 0 || lead > 600 ? 0 : lead } as any);
 	},
 	// v2: Premiere free spins. New Wilds lock in place for the rest of the round.
 	stickyWilds: async (bookEvent: BookEventOfType<'stickyWilds'>) => {

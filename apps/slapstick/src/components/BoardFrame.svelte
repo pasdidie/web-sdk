@@ -39,7 +39,7 @@
 	);
 
 	const glowStrength = new Tween(0, { easing: sineInOut, duration: 600 });
-	const glow = new GlowFilter({ color: 0xf2eee4, outerStrength: 0, innerStrength: 0, distance: 18 });
+	const glow = new GlowFilter({ color: 0xeeeeee, outerStrength: 0, innerStrength: 0, distance: 18 });
 	onDestroy(() => glow.destroy());
 	$effect(() => {
 		glow.outerStrength = glowStrength.current;
@@ -54,7 +54,7 @@
 {#if context.stateLayoutDerived.layoutType() !== 'portrait'}
 	<!-- round 5b (B3): black masking over the painted cinema screen beside the
 	     narrower frame, like a real screen's side masking -->
-	<Rectangle anchor={0.5} x={board.x} y={board.y} width={FRAME_GEOM.visibleH * 1.475 * board.scale} height={FRAME_GEOM.visibleH * 0.985 * board.scale} backgroundColor={0x080808} />
+	<Rectangle anchor={0.5} x={board.x} y={board.y} width={FRAME_GEOM.visibleW * 0.97 * board.scale} height={FRAME_GEOM.visibleH * 0.97 * board.scale} backgroundColor={0x080808} />
 {/if}
 <Rectangle
 	anchor={0.5}
@@ -74,7 +74,7 @@
 		y={board.y}
 		width={REEL_PITCH * 0.94 * board.scale}
 		height={board.height * 1.02 * board.scale}
-		tint={0x6c6c6c}
+		tint={0x444444}
 	/>
 {/each}
 

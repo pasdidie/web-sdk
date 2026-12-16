@@ -11,6 +11,7 @@ import { stateLayoutDerived } from './stateLayout';
 import { STAGES, PORTRAIT_BASE, artToMain } from './stage';
 import { winLevelMap } from './winLevelMap';
 import { eventEmitter } from './eventEmitter';
+import { pieCue } from './stateBigWin.svelte';
 import {
 	SYMBOL_SIZE,
 	BOARD_SIZES,
@@ -48,7 +49,15 @@ const board = _.range(BOARD_DIMENSIONS.x).map((reelIndex) => {
 		initialSymbolState: INITIAL_SYMBOL_STATE,
 		onReelStopping: () => {
 			// each reel lands with a small knock of the projector
-			shakeCamera(stateBet.isTurbo ? 2.5 : 1.6, 180);
+			shakeCamera(stateBet.isTurbo ? 2.5 : 2, 180);
+			// round 6 (M4): the last reel is decelerating and a pie is in the book:
+			// Pip's wind-up starts NOW so the release lands on the stop
+			if (reelIndex === BOARD_DIMENSIONS.x - 1 && pieCue.armed) {
+				pieCue.armed = false;
+				pieCue.at = performance.now();
+				performance.mark('sl:wind');
+				eventEmitter.broadcast({ type: 'pipMood', mood: 'throwPie' });
+			}
 			eventEmitter.broadcast({
 				type: 'soundOnce',
 				// one stop sample per reel (judge: all three reels sounded the same);

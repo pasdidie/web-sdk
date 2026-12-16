@@ -10,21 +10,23 @@
  * titles, silver hairlines. No colour (monochrome film).
  */
 :root {
-	--sk-ink: #f2eee4;
-	--sk-dim: #b4ad9f;
-	--sk-faint: #7d776c;
-	--sk-silver: #cfcabf;
-	--sk-silver-hi: #fffdf6;
-	--sk-silver-lo: #6f6a60;
+	--sk-ink: #eeeeee;
+	--sk-dim: #adadad;
+	--sk-faint: #787878;
+	--sk-silver: #cacaca;
+	--sk-silver-hi: #fdfdfd;
+	--sk-silver-lo: #6a6a6a;
 	--sk-black: #0a0a0a;
-	--sk-line: rgba(242, 238, 228, 0.22);
-	--sk-line-strong: rgba(242, 238, 228, 0.5);
+	--sk-line: rgba(238, 238, 238, 0.22);
+	--sk-line-strong: rgba(238, 238, 238, 0.5);
 	--sk-title: 'Limelight', 'Cinzel', serif;
 	--sk-body: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
 }
 
+/* round 6 (M1): panels are opaque from their first painted frame, the entrance
+   is a scale only (no opacity ramp, no per-card stagger) */
 @keyframes sk-in {
-	from { opacity: 0; transform: scale(0.95); }
+	from { transform: scale(0.97); }
 	to { opacity: 1; transform: none; }
 }
 @keyframes sk-flicker {
@@ -43,7 +45,7 @@
 /* ------------------------------------------------------------ popup chrome */
 :root .pop-up-wrap .blur-layer {
 	background:
-		radial-gradient(ellipse at 50% 40%, rgba(16, 15, 14, 0.8), rgba(0, 0, 0, 0.92) 75%);
+		radial-gradient(ellipse at 50% 40%, #100f0e, #000 75%);
 	/* round 5 (P2): no backdrop-filter. Blurring a live WebGL canvas every frame
 	   starved the panel's own entrance (it hung half faded for ~1.8 s on captures) */
 	backdrop-filter: none;
@@ -67,7 +69,7 @@
 	color: var(--sk-ink);
 	border-radius: 50%;
 	border: 2px solid var(--sk-silver);
-	background: radial-gradient(circle at 50% 35%, #2a2926, #050505 70%);
+	background: radial-gradient(circle at 50% 35%, #292929, #050505 70%);
 	box-shadow: 0 0 0 3px #0a0a0a, 0 0 0 4px var(--sk-silver-lo), 0 6px 14px rgba(0, 0, 0, 0.6);
 	display: flex;
 	align-items: center;
@@ -93,7 +95,7 @@
 	background: radial-gradient(120% 50% at 50% 0%, rgba(255, 255, 255, 0.07), transparent 60%), #0b0b0a;
 	background-clip: padding-box;
 	box-shadow: 0 30px 70px rgba(0, 0, 0, 0.75);
-	animation: sk-in 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+	animation: sk-in 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
 }
 /* ------------------------------------------------------------ info panel */
 :root .ui-popup-standard-content-wrap:has(.sk-panel) {
@@ -161,7 +163,7 @@
 :root .sk-panel-body::-webkit-scrollbar { width: 10px; }
 :root .sk-panel-body::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); border-radius: 10px; }
 :root .sk-panel-body::-webkit-scrollbar-thumb {
-	background: linear-gradient(90deg, #8d887d, #fffdf6 50%, #8d887d);
+	background: linear-gradient(90deg, #888888, #fdfdfd 50%, #888888);
 	border-radius: 10px;
 	border: 2px solid #0b0b0a;
 }
@@ -205,7 +207,7 @@
 	margin: 0 0 0.85rem;
 	padding: 0.9rem 1.1rem;
 	background: linear-gradient(180deg, #171615, #0c0c0b);
-	box-shadow: inset 0 0 0 1px var(--sk-line), inset 0 0 0 4px #0b0b0a, inset 0 0 0 5px rgba(242, 238, 228, 0.08);
+	box-shadow: inset 0 0 0 1px var(--sk-line), inset 0 0 0 4px #0b0b0a, inset 0 0 0 5px rgba(238, 238, 238, 0.08);
 }
 :root .sk-feature {
 	display: grid;
@@ -232,7 +234,7 @@
 	/* round 4 art: a painted ticket stub (was a thin-bordered box) */
 	padding: 0.3rem 1.15rem;
 	font-size: 0.86rem;
-	color: #14130f;
+	color: #131313;
 	background: var(--sk-chip) center / 100% 100% no-repeat;
 }
 
@@ -250,12 +252,10 @@
 	padding: 0.8rem 0.5rem 0.7rem;
 	text-align: center;
 	background: linear-gradient(180deg, #181716, #0b0b0a);
-	box-shadow: inset 0 0 0 1px var(--sk-line), inset 0 0 0 4px #0b0b0a, inset 0 0 0 5px rgba(242, 238, 228, 0.08);
-	animation: sk-in 0.4s ease-out both;
-	animation-delay: calc(var(--i, 0) * 45ms);
+	box-shadow: inset 0 0 0 1px var(--sk-line), inset 0 0 0 4px #0b0b0a, inset 0 0 0 5px rgba(238, 238, 238, 0.08);
 	transition: transform 0.2s, box-shadow 0.2s;
 }
-:root .sk-pay-card.sk-high { box-shadow: inset 0 0 0 1px var(--sk-line-strong), inset 0 0 0 4px #0b0b0a, inset 0 0 0 5px rgba(242, 238, 228, 0.16), 0 0 18px rgba(255, 255, 255, 0.05); }
+:root .sk-pay-card.sk-high { box-shadow: inset 0 0 0 1px var(--sk-line-strong), inset 0 0 0 4px #0b0b0a, inset 0 0 0 5px rgba(238, 238, 238, 0.16), 0 0 18px rgba(255, 255, 255, 0.05); }
 :root .sk-pay-card:hover { transform: translateY(-3px); }
 :root .sk-pay-card img { width: min(108px, 22vw); height: min(108px, 22vw); object-fit: contain; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.7)); }
 /* round 3 art (art director: typed-web paytable): each symbol sits on the
@@ -297,7 +297,7 @@
 	background: #1d1c1a;
 }
 :root .sk-line-grid span.on {
-	background: radial-gradient(circle, #fffdf6 0 32%, #a9a397 36% 100%);
+	background: radial-gradient(circle, #fdfdfd 0 32%, #a3a3a3 36% 100%);
 	box-shadow: 0 0 6px rgba(255, 255, 255, 0.45);
 }
 
@@ -343,7 +343,7 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: radial-gradient(circle at 50% 35%, #2a2926, #050505 70%);
+	background: radial-gradient(circle at 50% 35%, #292929, #050505 70%);
 	box-shadow: 0 0 0 1.5px var(--sk-silver);
 }
 :root .sk-ctl-icon img { width: 68%; height: 68%; object-fit: contain; }
@@ -429,7 +429,7 @@
 	width: 100% !important;
 	height: 100% !important;
 	border-radius: 999px;
-	background: linear-gradient(180deg, #fffdf6, #cfcabf 45%, #7a756b) !important;
+	background: linear-gradient(180deg, #fdfdfd, #cacaca 45%, #757575) !important;
 	box-shadow: 0 0 0 1px #000, 0 3px 8px rgba(0, 0, 0, 0.6);
 }
 :root .ui-popup-standard-content-wrap:has(input.range) .button-wrap .base-button-content span {
@@ -470,7 +470,7 @@
 	height: 24px;
 	border-radius: 50%;
 	background: var(--sk-knob) center / contain no-repeat;
-	box-shadow: -1000px 0 0 988px rgba(242, 238, 228, 0.22);
+	box-shadow: -1000px 0 0 988px rgba(238, 238, 238, 0.22);
 }
 :root .ui-popup-standard-content-wrap:has(input.range) input.range::-moz-range-track {
 	height: 24px;
@@ -479,7 +479,7 @@
 }
 :root .ui-popup-standard-content-wrap:has(input.range) input.range::-moz-range-progress {
 	height: 24px;
-	background: rgba(242, 238, 228, 0.32);
+	background: rgba(238, 238, 238, 0.32);
 }
 :root .ui-popup-standard-content-wrap:has(input.range) input.range::-moz-range-thumb {
 	width: 24px;
@@ -518,7 +518,7 @@
 	background:
 		radial-gradient(circle at 0 50%, #0b0b0a 0 7px, transparent 7.5px),
 		radial-gradient(circle at 100% 50%, #0b0b0a 0 7px, transparent 7.5px),
-		linear-gradient(180deg, #fffdf6, #cfcabf 55%, #9a958a) !important;
+		linear-gradient(180deg, #fdfdfd, #cacaca 55%, #959595) !important;
 	box-shadow: 0 0 16px rgba(255, 255, 255, 0.25);
 }
 :root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) .grid .base-button-content span {
@@ -543,8 +543,8 @@
 :root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) .ui-modal-button-wrap .rectangle {
 	height: 100% !important;
 	border-radius: 3px !important;
-	background: linear-gradient(180deg, #fffdf6, #d6d1c6 45%, #8d887d) !important;
-	box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 #57534b, 0 0 0 1px #000, 0 8px 20px rgba(0, 0, 0, 0.6);
+	background: linear-gradient(180deg, #fdfdfd, #d1d1d1 45%, #888888) !important;
+	box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 #535353, 0 0 0 1px #000, 0 8px 20px rgba(0, 0, 0, 0.6);
 	transition: filter 0.15s;
 }
 :root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) .ui-modal-button-wrap .button:hover .rectangle { filter: brightness(1.08); }

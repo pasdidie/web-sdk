@@ -119,10 +119,10 @@
 	const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 	// round 1 (judge B): the number punches on every new tier
-	const amtPunch = new Tween(1, { duration: 250, easing: backOut });
+	const amtPunch = new Tween(1, { duration: 220, easing: backOut });
 	const enterTier = (i: number) => {
 		if (i > tier && tier >= 0 && !prefersReducedMotion()) {
-			amtPunch.set(1.35, { duration: 0 });
+			amtPunch.set(1.12, { duration: 0 });
 			amtPunch.set(1);
 		}
 		tier = i;
@@ -191,9 +191,10 @@
 		// a repeat card opens on its tier: its count starts at that tier's
 		// threshold, never "SENSATIONAL! $1.00"
 		const repeatFloor = repeat ? (TIERS[finalIdx]?.from ?? 0) * BOOK_AMOUNT_MULTIPLIER : 0;
-		const from = grandFinale
-			? Math.min(total, BOOK_AMOUNT_MULTIPLIER)
-			: Math.min(total, Math.max(BOOK_AMOUNT_MULTIPLIER, repeatFloor, stateBigWin.from || 0));
+		// round 6 (M3: "BRAVO! $1.00 / 1x BET" read as a celebration of a 1x win):
+		// the count opens on the first tier's threshold, never under it
+		const tierFloor = TIERS[0].from * BOOK_AMOUNT_MULTIPLIER;
+		const from = grandFinale ? Math.min(total, tierFloor) : Math.min(total, Math.max(tierFloor, repeatFloor, stateBigWin.from || 0));
 		const fx = from / BOOK_AMOUNT_MULTIPLIER;
 		stateBigWin.from = 0;
 		// the card opens on the tier the starting amount is already in
@@ -510,7 +511,7 @@
 		const x = mainL.width / 2;
 		const y = mainL.height / 2 + (0.535 - 0.5) * H;
 		return { on: portrait && finMax, x, y, W, H, // round 5 (P1c): larger lettering in the upper half, Pip dances under it (Game.svelte pipPlacement)
-		width: (0.4 * W * 0.8) / (0.62 * 1.35), captionY: y + 0.155 * H, textDy: -0.16 * H };
+		width: (0.4 * W * 0.68) / (0.62 * 1.35), captionY: y + 0.225 * H, textDy: -0.172 * H }; // round 6 (M7): the digits keep ~12 px inside the bulbs
 	});
 	// the finale plate's width: covers the visible canvas around the card panel
 	const gfW = $derived.by(() => {
@@ -597,7 +598,7 @@
 							anchor={0.5}
 							y={SYMBOL_SIZE * 0.86}
 							text={`${betX >= 100 ? Math.floor(betX).toLocaleString('en-US') : betX.toFixed(1).replace(/\.0$/, '')}× ${t('BET')}`}
-							style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.26, fill: 0xd8d2c4, letterSpacing: 3 }}
+							style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.26, fill: 0xd2d2d2, letterSpacing: 3 }}
 						/>
 					{/if}
 					{#if tierData?.alias === 'max' && sweep >= 0}
@@ -625,7 +626,7 @@
 		{#if flash.current > 0.01}
 			<!-- round 1 (judge B: the finale opened on a white flash over a ghost of the
 			     bar): a blackout that opens on the card, like an iris -->
-			<CanvasSizeRectangle backgroundColor={finale ? 0x050505 : 0xfffaf0} backgroundAlpha={flash.current} />
+			<CanvasSizeRectangle backgroundColor={finale ? 0x050505 : 0xfafafa} backgroundAlpha={flash.current} />
 		{/if}
 	{:else if winLevelData && !smallGone}
 		<!-- judge round 15 (a frameless "$2.00" floating over the symbols): the

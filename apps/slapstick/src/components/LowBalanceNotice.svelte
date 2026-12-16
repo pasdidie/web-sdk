@@ -59,12 +59,12 @@
 		padding: 0.7em 1.6em 0.8em;
 		min-width: min(78vw, 22em);
 		max-width: 90vw;
-		background: radial-gradient(ellipse at center, #1a1714 0%, #070605 100%);
-		border: 2px solid #cfcabf;
-		outline: 1px solid rgba(242, 238, 228, 0.35);
+		background: radial-gradient(ellipse at center, #181818 0%, #070605 100%);
+		border: 2px solid #cacaca;
+		outline: 1px solid rgba(238, 238, 238, 0.35);
 		outline-offset: 4px;
 		box-shadow: 0 0 0 6px #0a0a0a, 0 10px 30px rgba(0, 0, 0, 0.7);
-		color: #f2eee4;
+		color: #eeeeee;
 		text-align: center;
 		font-size: clamp(12px, 2.1vmin, 20px);
 		animation: sk-lowbal-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both,
@@ -78,18 +78,18 @@
 		font-family: 'Limelight', 'Cinzel', serif;
 		font-size: 1.45em;
 		letter-spacing: 0.12em;
-		color: #fffdf6;
-		text-shadow: 0 0 8px rgba(255, 253, 246, 0.35);
+		color: #fdfdfd;
+		text-shadow: 0 0 8px rgba(253, 253, 253, 0.35);
 	}
 	.rule {
 		width: 60%;
 		height: 1px;
-		background: linear-gradient(90deg, transparent, #cfcabf, transparent);
+		background: linear-gradient(90deg, transparent, #cacaca, transparent);
 	}
 	.sub {
 		font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
 		font-style: italic;
-		color: #b4ad9f;
+		color: #adadad;
 	}
 	@keyframes sk-lowbal-in {
 		from {

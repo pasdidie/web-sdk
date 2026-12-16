@@ -17,7 +17,7 @@ export const ANIMATION_CONFIG = {
 		scaleFrom: 1,
 		scaleTo: 1.14,
 		loopDurationMs: 600,
-		glowColor: 0xf2eee4,
+		glowColor: 0xeeeeee,
 		glowOuterStrength: 2.2,
 		glowInnerStrength: 1,
 		// PixiJS GlowFilter defaults to quality 0.1 (few gradient samples) --
@@ -68,12 +68,12 @@ export const ANIMATION_CONFIG = {
 		spinBlur: 4, // light extra smear at full speed: the strip itself is pre-blurred (pass D)
 		blurInMs: 160,
 		blurOutMs: 90,
-		landSquash: 0.12, // round 5b (A6) // peak squash of a column as it lands (fraction of its height)
+		landSquash: 0.18, // round 6 (N2) // round 5b (A6) // peak squash of a column as it lands (fraction of its height)
 		landSquashSeconds: 0.45,
 	},
 	winLine: {
 		drawMs: 300,
-		color: 0xf2eee4,
+		color: 0xeeeeee,
 		width: 5,
 		shadowWidth: 11,
 	},

@@ -132,13 +132,13 @@
 </script>
 
 {#if open || confirming}
-	<div class="overlay" style="z-index: {confirming ? zIndex.dialog : zIndex.modal}" transition:fade={{ duration: 150 }}>
+	<div class="overlay" style="z-index: {confirming ? zIndex.dialog : zIndex.modal}" out:fade={{ duration: 120 }}>
 		<button class="scrim" aria-label="close" onclick={confirming ? back : close}></button>
 
 		{#if open}
 			<OnHotkey hotkey="Escape" onpress={close} />
 			<div class="fit" use:fitToViewport>
-			<section class="panel" style="--frame: url({panelArt.frame}); --btn: url({panelArt.button}); --btn2: url({panelArt.btnSecondary}); --btn1: url({panelArt.btnPrimary}); --round: url({panelArt.btnRound}); --roundp: url({panelArt.btnRoundPressed}); --n: {Math.max(1, buys.length)}" in:scale={{ start: 0.95, duration: 200, easing: cubicOut }}>
+			<section class="panel" style="--frame: url({panelArt.frame}); --btn: url({panelArt.button}); --btn2: url({panelArt.btnSecondary}); --btn1: url({panelArt.btnPrimary}); --round: url({panelArt.btnRound}); --roundp: url({panelArt.btnRoundPressed}); --n: {Math.max(1, buys.length)}" in:scale={{ start: 0.97, duration: 160, opacity: 1, easing: cubicOut }}>
 				<button class="x" aria-label="close" onclick={close}>×</button>
 
 				<header>
@@ -204,7 +204,7 @@
 		{#if confirming && selected}
 			<OnHotkey hotkey="Escape" onpress={back} />
 			<div class="fit" use:fitToViewport>
-			<section class="panel confirm" style="--frame: url({panelArt.frame}); --btn: url({panelArt.button}); --btn2: url({panelArt.btnSecondary}); --btn1: url({panelArt.btnPrimary}); --round: url({panelArt.btnRound}); --roundp: url({panelArt.btnRoundPressed})" in:scale={{ start: 0.94, duration: 220, easing: cubicOut }}>
+			<section class="panel confirm" style="--frame: url({panelArt.frame}); --btn: url({panelArt.button}); --btn2: url({panelArt.btnSecondary}); --btn1: url({panelArt.btnPrimary}); --round: url({panelArt.btnRound}); --roundp: url({panelArt.btnRoundPressed})" in:scale={{ start: 0.97, duration: 160, opacity: 1, easing: cubicOut }}>
 				<header>
 					<span class="rule"></span>
 					<h2>{selected.text.title}</h2>
@@ -236,7 +236,7 @@
 		align-items: center;
 		justify-content: center;
 		font-family: 'Limelight', serif; /* pass E: the game's Art Deco face, no generic serif */
-		color: #f2eee4;
+		color: #eeeeee;
 		touch-action: manipulation;
 		padding: 10px;
 		box-sizing: border-box;
@@ -247,7 +247,7 @@
 		border: 0;
 		padding: 0;
 		/* round 5 (P2): an opaque dim, no backdrop-filter over the live canvas */
-		background: radial-gradient(ellipse at 50% 40%, rgba(16, 15, 14, 0.8), rgba(0, 0, 0, 0.92) 75%);
+		background: radial-gradient(ellipse at 50% 40%, #100f0e, #000 75%);
 		cursor: default;
 	}
 	button {
@@ -285,7 +285,7 @@
 		gap: 16px;
 		filter: drop-shadow(0 26px 44px rgba(0, 0, 0, 0.8));
 		scrollbar-width: thin;
-		scrollbar-color: #cfcabf transparent;
+		scrollbar-color: #cacaca transparent;
 	}
 	.x {
 		position: absolute;
@@ -298,7 +298,7 @@
 		border-radius: 50%;
 		background: var(--round) center / 100% 100% no-repeat;
 		box-shadow: none;
-		color: #f2eee4;
+		color: #eeeeee;
 		font-family: 'Limelight', serif;
 		font-size: 24px;
 		line-height: 1;
@@ -319,8 +319,8 @@
 	.rule {
 		flex: 1;
 		height: 6px;
-		border-top: 1px solid #cfcabf;
-		border-bottom: 1px solid #6f6a60;
+		border-top: 1px solid #cacaca;
+		border-bottom: 1px solid #6a6a6a;
 	}
 	h2 {
 		margin: 0;
@@ -328,7 +328,7 @@
 		font-weight: 400;
 		font-size: 34px;
 		letter-spacing: 0.14em;
-		color: #fffdf6;
+		color: #fdfdfd;
 		text-shadow: 0 2px 0 #000, 0 0 18px rgba(255, 255, 255, 0.2);
 		white-space: nowrap;
 	}
@@ -344,16 +344,16 @@
 		display: flex;
 		flex-direction: column;
 		background: linear-gradient(180deg, #181716, #0b0b0a);
-		box-shadow: inset 0 0 0 1px rgba(242, 238, 228, 0.35), inset 0 0 0 5px #0b0b0a, inset 0 0 0 6px rgba(242, 238, 228, 0.12);
+		box-shadow: inset 0 0 0 1px rgba(238, 238, 238, 0.35), inset 0 0 0 5px #0b0b0a, inset 0 0 0 6px rgba(238, 238, 238, 0.12);
 		padding: 6px;
 		transition: transform 0.18s, box-shadow 0.18s;
 	}
 	.tile:hover:not(.locked) {
 		transform: translateY(-3px);
-		box-shadow: inset 0 0 0 1px rgba(255, 253, 246, 0.8), inset 0 0 0 5px #0b0b0a, inset 0 0 0 6px rgba(242, 238, 228, 0.25), 0 0 24px rgba(255, 255, 255, 0.08);
+		box-shadow: inset 0 0 0 1px rgba(253, 253, 253, 0.8), inset 0 0 0 5px #0b0b0a, inset 0 0 0 6px rgba(238, 238, 238, 0.25), 0 0 24px rgba(255, 255, 255, 0.08);
 	}
 	.tile.premium {
-		box-shadow: inset 0 0 0 2px #fffdf6, inset 0 0 0 6px #0b0b0a, inset 0 0 0 7px rgba(242, 238, 228, 0.4), 0 0 26px rgba(255, 255, 255, 0.1);
+		box-shadow: inset 0 0 0 2px #fdfdfd, inset 0 0 0 6px #0b0b0a, inset 0 0 0 7px rgba(238, 238, 238, 0.4), 0 0 26px rgba(255, 255, 255, 0.1);
 	}
 	.art {
 		position: relative;
@@ -376,7 +376,7 @@
 		left: 0;
 		bottom: 0;
 		padding: 4px 12px 3px;
-		background: #f2eee4;
+		background: #eeeeee;
 		color: #0b0b0a;
 		font-family: 'Limelight', serif;
 		font-size: 18px;
@@ -391,11 +391,11 @@
 		transform: rotate(35deg);
 		text-align: center;
 		background: #0b0b0a;
-		color: #fffdf6;
+		color: #fdfdfd;
 		font-family: 'Limelight', serif;
 		font-size: 11px;
 		letter-spacing: 0.14em;
-		box-shadow: 0 0 0 1px #cfcabf;
+		box-shadow: 0 0 0 1px #cacaca;
 	}
 	.body {
 		display: flex;
@@ -411,7 +411,7 @@
 		font-weight: 400;
 		font-size: 24px;
 		letter-spacing: 0.08em;
-		color: #fffdf6;
+		color: #fdfdfd;
 	}
 	.body p {
 		margin: 0;
@@ -419,13 +419,13 @@
 		font-size: 15px;
 		line-height: 1.35;
 		letter-spacing: 0.03em;
-		color: #d8d2c4;
+		color: #d2d2d2;
 	}
 	.price {
 		margin-top: 2px;
 		font-family: 'Limelight', serif;
 		font-size: 32px;
-		color: #fffdf6;
+		color: #fdfdfd;
 	}
 	.buy {
 		margin-top: 4px;
@@ -436,8 +436,8 @@
 		border-image: var(--btn) 52 60 fill / 14px 20px stretch;
 		background: none;
 		box-shadow: none;
-		color: #fffdf6;
-		text-shadow: 0 0 10px rgba(255, 246, 220, 0.55);
+		color: #fdfdfd;
+		text-shadow: 0 0 10px rgba(246, 246, 246, 0.55);
 		padding: 0;
 		line-height: 1;
 		font-family: 'Limelight', serif;
@@ -454,7 +454,7 @@
 	.buy:disabled {
 		filter: brightness(0.55) grayscale(1);
 		text-shadow: none;
-		color: #9a958a;
+		color: #959595;
 		font-size: 13px;
 		letter-spacing: 0.08em;
 	}
@@ -469,18 +469,18 @@
 		gap: 14px;
 		padding: 8px 14px 8px 8px;
 		background: linear-gradient(180deg, #151413, #0b0b0a);
-		box-shadow: inset 0 0 0 1px rgba(242, 238, 228, 0.3);
+		box-shadow: inset 0 0 0 1px rgba(238, 238, 238, 0.3);
 		transition: box-shadow 0.25s, background 0.25s;
 	}
 	.ante.on {
-		background: linear-gradient(90deg, rgba(255, 253, 246, 0.12), #0b0b0a 65%);
-		box-shadow: inset 0 0 0 1px #fffdf6, 0 0 18px rgba(255, 255, 255, 0.08);
+		background: linear-gradient(90deg, rgba(253, 253, 253, 0.12), #0b0b0a 65%);
+		box-shadow: inset 0 0 0 1px #fdfdfd, 0 0 18px rgba(255, 255, 255, 0.08);
 	}
 	.ante-art {
 		width: 96px;
 		aspect-ratio: 16 / 10;
 		object-fit: cover;
-		box-shadow: 0 0 0 1px rgba(242, 238, 228, 0.35);
+		box-shadow: 0 0 0 1px rgba(238, 238, 238, 0.35);
 	}
 	.ante-text {
 		flex: 1;
@@ -493,7 +493,7 @@
 	.ante-text p {
 		margin: 2px 0 0;
 		font-size: 13px;
-		color: #b4ad9f;
+		color: #adadad;
 	}
 	/* round 2 art: the painted projector switch (two aligned paintings cross-faded) */
 	.switch {
@@ -540,10 +540,10 @@
 		font-family: 'Limelight', serif;
 		font-size: 13px;
 		letter-spacing: 0.1em;
-		color: #7d776c;
+		color: #787878;
 	}
 	.switch.on .lbl {
-		color: #fffdf6;
+		color: #fdfdfd;
 	}
 
 	/* ---------------------------------------------------------- footer */
@@ -553,13 +553,13 @@
 		justify-content: center;
 		gap: 12px;
 		padding-top: 12px;
-		border-top: 1px solid rgba(242, 238, 228, 0.25);
+		border-top: 1px solid rgba(238, 238, 238, 0.25);
 	}
 	.amount-label {
 		font-family: 'Limelight', serif;
 		font-size: 14px;
 		letter-spacing: 0.16em;
-		color: #b4ad9f;
+		color: #adadad;
 		margin-right: 4px;
 	}
 	.amount {
@@ -567,7 +567,7 @@
 		text-align: center;
 		font-family: 'Limelight', serif;
 		font-size: 24px;
-		color: #fffdf6;
+		color: #fdfdfd;
 	}
 	.step {
 		width: 40px;
@@ -577,7 +577,7 @@
 		border-radius: 50%;
 		background: var(--round) center / 100% 100% no-repeat;
 		box-shadow: none;
-		color: #fffdf6;
+		color: #fdfdfd;
 		font-size: 24px;
 		line-height: 1;
 	}
@@ -603,7 +603,7 @@
 		flex: none;
 		width: 200px;
 		padding: 5px;
-		box-shadow: inset 0 0 0 1px rgba(242, 238, 228, 0.4);
+		box-shadow: inset 0 0 0 1px rgba(238, 238, 238, 0.4);
 	}
 	.thumb img {
 		display: block;
@@ -619,7 +619,7 @@
 		margin: 0;
 		font-size: 15px;
 		line-height: 1.45;
-		color: #e4dfd3;
+		color: #dfdfdf;
 	}
 	.price.big {
 		font-size: 40px;
@@ -627,7 +627,7 @@
 	}
 	.note {
 		font-size: 13px;
-		color: #b4ad9f;
+		color: #adadad;
 		letter-spacing: 0.08em;
 	}
 	.actions {
@@ -647,7 +647,7 @@
 		border-image: var(--btn2) 50 70 fill / 12px 18px stretch;
 		border-radius: 0;
 		background: none;
-		color: #e4dfd3;
+		color: #dfdfdf;
 		font-family: 'Limelight', serif;
 		font-size: 16px;
 		letter-spacing: 0.14em;
@@ -681,35 +681,132 @@
 		.tile {
 			flex-direction: row;
 		}
-		.art {
-			width: 42%;
-			aspect-ratio: auto;
-		}
 		.body {
 			flex: 1;
 			padding: 6px 4px 4px 10px;
 		}
+		.body h3 {
+			font-size: 19px;
+		}
 		.body p {
 			min-height: 0;
-			font-size: 12px;
+			font-size: 14.5px;
+			line-height: 1.25;
+			color: #e7e7e7;
 		}
 		.price {
-			font-size: 22px;
+			font-size: 27px;
+			line-height: 1.1;
 		}
 		.buy {
 			height: 40px;
 			font-size: 16px;
 		}
+		.art {
+			width: 34%;
+			aspect-ratio: auto;
+		}
 		.ante-art {
 			display: none;
+		}
+		.ante-text h3 {
+			font-size: 17px;
+		}
+		.ante-text p {
+			font-size: 14.5px;
+			color: #d2d2d2;
 		}
 		.confirm-body {
 			flex-direction: column;
 		}
 	}
-	@media (max-height: 560px) {
+	/* round 6 (M2): a short landscape stage (Stake's 920x520 frame). The panel is
+	   laid out at its real size instead of being shrunk to ~0.55: slim frame, a
+	   poster strip, copy at 13 px, the price the largest thing on the card. */
+	@media (min-height: 421px) and (max-height: 640px) and (min-aspect-ratio: 4 / 3) {
+		.panel {
+			border-width: 36px;
+			border-image-width: 36px;
+			padding: 0 4px;
+			gap: 8px;
+		}
+		h2 {
+			font-size: 22px;
+		}
+		.tiles {
+			gap: 10px;
+		}
+		.tile {
+			padding: 5px;
+		}
 		.art {
-			aspect-ratio: 16 / 7;
+			aspect-ratio: 16 / 5;
+		}
+		.mult {
+			font-size: 15px;
+			padding: 3px 9px 2px;
+		}
+		.body {
+			padding: 6px 8px 5px;
+			gap: 3px;
+		}
+		.body h3 {
+			font-size: 19px;
+		}
+		.body p {
+			min-height: 2.5em;
+			font-size: 13px;
+			line-height: 1.25;
+			color: #e7e7e7;
+		}
+		.price {
+			margin-top: 0;
+			font-size: 30px;
+			line-height: 1.1;
+		}
+		.buy {
+			margin-top: 2px;
+			height: 40px;
+			font-size: 17px;
+		}
+		.buy:disabled {
+			font-size: 13px;
+		}
+		.ante {
+			padding: 4px 12px 4px 6px;
+			gap: 10px;
+		}
+		.ante-art {
+			width: 64px;
+		}
+		.ante-text h3 {
+			font-size: 16px;
+		}
+		.ante-text p {
+			font-size: 13px;
+			color: #d2d2d2;
+		}
+		.switch {
+			width: 58px;
+			height: 46px;
+			padding: 0;
+		}
+		.sw {
+			width: 58px;
+			height: 45px;
+		}
+		.lbl {
+			left: auto;
+			right: 64px;
+			bottom: 14px;
+			font-size: 13px;
+		}
+		footer {
+			padding-top: 6px;
+		}
+		.step {
+			width: 34px;
+			height: 34px;
 		}
 	}
 	/* pass G2 (judge round 3, Stake popout S 400x225: the cards overflowed the

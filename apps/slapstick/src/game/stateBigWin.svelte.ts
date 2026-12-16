@@ -114,3 +114,6 @@ export const pipHand = { x: NaN, y: NaN };
 /** big-win tier aliases in order (Win.svelte TIERS uses the same order) */
 export const BIG_TIERS = ['big', 'superwin', 'mega', 'epic', 'max'] as const;
 export const bigTierIndex = (alias: string | undefined) => BIG_TIERS.indexOf(alias as (typeof BIG_TIERS)[number]);
+
+/** round 6 (M4): a pie is in this spin's book (armed by reveal); `at` = when Pip's wind-up started on the last reel's deceleration */
+export const pieCue = { armed: false, at: 0 };

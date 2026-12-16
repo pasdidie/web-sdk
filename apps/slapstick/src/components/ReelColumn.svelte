@@ -12,6 +12,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { BlurFilter } from 'pixi.js';
 	import { Container } from 'pixi-svelte';
+	import { stateBet } from 'state-shared';
 
 	import type { Reel } from '../game/stateGame.svelte';
 	import { BOARD_SIZES, SYMBOL_SIZE } from '../game/constants';
@@ -86,7 +87,7 @@
 			cancelAnimationFrame(dipFrame);
 			const start = performance.now();
 			const tick = (ts: number) => {
-				const u = (ts - start) / 70;
+				const u = (ts - start) / 110; // round 6 (N2): ~7 frames, reads as a wind-up
 				if (u >= 1) {
 					dip = 0;
 					return;
@@ -103,13 +104,18 @@
 	onDestroy(() => cancelAnimationFrame(dipFrame));
 	onDestroy(() => cancelAnimationFrame(frame));
 
-	const squash = $derived(landT < 0 ? 0 : cfg.landSquash * Math.exp(-landT * 9) * Math.sin(landT * 26));
+	// round 6 (N2): one squash lobe (~120 ms) decaying exp(-6t), no rubbery
+	// second swing; the SDK's linear bounce-back gets a backOut tail (the strip
+	// passes its rest line by ~2.5 % of a symbol and settles, ~180 ms in all)
+	const turboK = $derived(stateBet.isTurbo ? 0.55 : 1);
+	const squash = $derived(landT < 0 || landT * 26 > Math.PI ? 0 : cfg.landSquash * turboK * Math.exp(-landT * 6) * Math.sin(landT * 26));
+	const settle = $derived(landT < 0 || landT > 0.12 ? 0 : -SYMBOL_SIZE * 0.025 * turboK * Math.sin((landT / 0.12) * Math.PI) * (1 - landT / 0.12));
 	const columnX = $derived(getSymbolX(props.reelIndex));
 </script>
 
 <Container
 	x={columnX}
-	y={BOARD_SIZES.height / 2 - dip * SYMBOL_SIZE * 0.06}
+	y={BOARD_SIZES.height / 2 - dip * SYMBOL_SIZE * 0.09 + settle}
 	pivot={{ x: columnX, y: BOARD_SIZES.height / 2 }}
 	scale={{ x: 1 + squash * 0.5, y: 1 - squash }}
 	{filters}

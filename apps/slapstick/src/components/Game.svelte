@@ -23,6 +23,10 @@
 	import { UI, UiGameName, setMetalTextTheme, setUiSkin } from 'components-ui-pixi';
 	import { GameVersion, Modals } from 'components-ui-html';
 	import PayTableContent from './PayTableContent.svelte';
+	import BoardContainer from './BoardContainer.svelte';
+	import WinLineOverlay from './WinLineOverlay.svelte';
+	import { preloadMenuArt } from '../game/menuArt';
+	import assets from '../game/assets';
 	import GameRulesContent from './GameRulesContent.svelte';
 
 	import { getContext } from '../game/context';
@@ -79,7 +83,7 @@
 	// buttons' black centre, bigger +/- glyphs.
 	setMetalTextTheme({
 		fontFamily: 'Limelight, Cinzel, serif',
-		colorStops: [0xffffff, 0xf2eee4, 0xd2cdc2],
+		colorStops: [0xffffff, 0xeeeeee, 0xcdcdcd],
 		strokeColor: 0x0d0d0d,
 		fontWeight: '400',
 		buttonTextWidth: 0.6,
@@ -161,14 +165,14 @@
 				// round 5 (P1c): THE GRAND FINALE panel (Win.svelte pfin: 1080x1920
 				// painting covering the canvas): he dances inside it, under the amount
 				const H = ((1.02 * Math.max(visibleW, ((canvas.height / main.scale) * 1080) / 1920)) * 1920) / 1080;
-				return { x: main.width / 2, y: main.height / 2 + 0.175 * H, height: 0.235 * H, showCamera: false };
+				return { x: main.width / 2, y: main.height / 2 + 0.215 * H, height: 0.29 * H, showCamera: false }; // round 6 (M7): Pip ~1.25x (the room under MAX WIN), he fills the panel's black
 			}
 			const frameBottom = board.y + FRAME_GEOM.visibleH * 0.5 * board.scale;
 			const deskTop = toMainY(canvas.height - canvas.width * 0.44);
 			// feet on the floor just above the desk (the painted auditorium floor
 			// runs under it), head under the frame
 			// round 5 (P1a): boots clear of the bar's rim
-			const y = deskTop - 20 / main.scale;
+			const y = deskTop - 40 / main.scale; // round 6 (M7): 20 px higher, off the crowd's hats
 			// pass H2: the rig's hat top sits ~6 % under its nominal height, so
 			// the whole gap is used (hat brim up to the frame's lower moulding)
 			// round 5 (P1a): a little under the frame, his hat no longer under the cards' captions
@@ -250,7 +254,7 @@
 		const frameHalf = FRAME_GEOM.visibleW * 0.5 * board.scale;
 		const cameraRight = x + (PIP_CAMERA.x + 180) * u;
 		// the camera may tuck a little in front of the frame's outer moulding
-		const showCamera = !phoneLandscape && cameraRight < board.x - frameHalf + 70;
+		const showCamera = !phoneLandscape && cameraRight < board.x - frameHalf + 100; // round 6 (M9): the bigger frame comes closer, the camera stays
 		// judge round 8 (wide shot: Pip ~35 % of the height, standing in front of
 		// the left proscenium box, "découpé posé"): as the camera pulls back he
 		// walks to his mark on the house stage floor, inside the arch, and keeps
@@ -265,7 +269,7 @@
 			const wx = x + (hx - x) * w;
 			const wh = height + (hh - height) * w;
 			const camR = wx + (PIP_CAMERA.x + 180) * (wh / 1000);
-			return { x: wx, y: feetY + (hy - feetY) * w, height: wh, showCamera: showCamera && camR < board.x - frameHalf + 70 };
+			return { x: wx, y: feetY + (hy - feetY) * w, height: wh, showCamera: showCamera && camR < board.x - frameHalf + 100 };
 		}
 		return { x, y: feetY, height, showCamera };
 	});
@@ -352,10 +356,13 @@
 	};
 	// lazy assets keep arriving after the start: a few passes over the first minute
 	onMount(() => {
+		// round 6 (M1): menu, paytable and rules art decoded before any panel opens
+		const A = assets as any;
+		const idle = setTimeout(() => preloadMenuArt(['sym_H1', 'sym_H2', 'sym_H3', 'sym_L1', 'sym_L2', 'sym_L3', 'sym_C', 'sym_W_body', 'sym_S_body', 'prop_pie', 'icon_spin', 'icon_increase', 'icon_autoSpin', 'icon_turbo', 'icon_soundOn', 'icon_settings', 'icon_info', 'icon_menu'].map((k) => A[k]?.src)), 1500);
 		mipPass();
 		const id = setInterval(mipPass, 3000);
 		const stop = setTimeout(() => clearInterval(id), 60000);
-		return () => (clearInterval(id), clearTimeout(stop));
+		return () => (clearInterval(id), clearTimeout(stop), clearTimeout(idle));
 	});
 
 	// pass C: loading screen -> game through the main curtain (was a black iris).
@@ -495,6 +502,10 @@
 		<MainContainer>
 			<Audience visible={!curtainState.active && (houseCam.t <= 0 || context.stateLayoutDerived.layoutType() === 'portrait')} />
 		</MainContainer>
+		<!-- round 6: line-win plaques over the front row's hats -->
+		<MainContainer>
+			<BoardContainer><WinLineOverlay layer="plaque" /></BoardContainer>
+		</MainContainer>
 
 		<!-- scene changes: the main curtain closes over the stage, BEHIND Pip
 		     (he stands downstage and reacts), in front of the board -->
@@ -517,7 +528,7 @@
 			{#if context.stateLayoutDerived.layoutType() === 'desktop' && context.stateGame.gameType !== 'freegame' && !curtainState.active && !stateBigWin.active && !stateBigWin.cardUp && !stateBigWin.outroUp && houseCam.t <= 0}
 				{@const board = context.stateGameDerived.boardLayout()}
 				<!-- stage right of the screen frame (its outer edge is ~1.03 board heights from the centre) -->
-				<MaxWinPlaque x={board.x + board.height * 1.03 * board.scale + 112} y={board.y - board.height * 0.15} width={190} />
+				<MaxWinPlaque x={board.x + (FRAME_GEOM.visibleW / 2) * board.scale + 128} y={board.y - board.height * 0.15} width={208} />
 			{/if}
 		</MainContainer>
 		</Container>

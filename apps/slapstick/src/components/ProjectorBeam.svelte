@@ -77,9 +77,9 @@
 		c.width = c.height = 16;
 		const g = c.getContext('2d')!;
 		const r = g.createRadialGradient(8, 8, 0, 8, 8, 8);
-		r.addColorStop(0, 'rgba(255,246,224,1)');
-		r.addColorStop(0.55, 'rgba(255,246,224,0.9)');
-		r.addColorStop(1, 'rgba(255,246,224,0)');
+		r.addColorStop(0, 'rgba(246, 246, 246,1)');
+		r.addColorStop(0.55, 'rgba(246, 246, 246,0.9)');
+		r.addColorStop(1, 'rgba(246, 246, 246,0)');
 		g.fillStyle = r;
 		g.fillRect(0, 0, 16, 16);
 		return PIXI.Texture.from(c);

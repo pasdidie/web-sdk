@@ -78,7 +78,7 @@
 	const captionStyle = $derived({
 		fontFamily: 'Limelight, serif',
 		fontSize: props.labelSize,
-		fill: 0xf4efe2,
+		fill: 0xefefef,
 		letterSpacing: Math.round(props.labelSize * 0.12),
 		stroke: { color: 0x0b0a08, width: Math.max(2, props.labelSize * 0.16) },
 	});

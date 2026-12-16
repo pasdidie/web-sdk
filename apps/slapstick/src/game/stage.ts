@@ -29,8 +29,11 @@ type Stage = {
 };
 
 export const STAGES: Record<'basegame' | 'freegame', Stage> = {
-	basegame: { screen: { x0: 388, y0: 168, x1: 990, y1: 550 }, floorY: 611, pipX: 196, cameraX: 288, frameBox: { x0: 356, y0: 138, x1: 1022, y1: 568 } },
-	freegame: { screen: { x0: 357, y0: 248, x1: 1020, y1: 628 }, floorY: 692, pipX: 146, cameraX: 243, frameBox: { x0: 352, y0: 236, x1: 1026, y1: 660 } },
+	// round 6 (M9: the board was 35 % of a 920 px canvas): the frame grows to the
+	// arch's inner pillars and from under the arch crest to the floor line (the
+	// board is ~42 % of the canvas width); Pip and his camera step stage-left
+	basegame: { screen: { x0: 388, y0: 168, x1: 990, y1: 550 }, floorY: 611, pipX: 150, cameraX: 240, frameBox: { x0: 336, y0: 96, x1: 1042, y1: 590 } },
+	freegame: { screen: { x0: 357, y0: 248, x1: 1020, y1: 628 }, floorY: 692, pipX: 134, cameraX: 226, frameBox: { x0: 336, y0: 196, x1: 1042, y1: 688 } },
 };
 
 /** background-art px -> main-layout coordinates (landscape / desktop) */

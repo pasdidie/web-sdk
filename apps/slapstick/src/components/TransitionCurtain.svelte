@@ -313,9 +313,9 @@
 			const a0 = -Math.PI / 2;
 			const a1 = a0 + Math.PI * 2 * Math.min(1, leaderT);
 			leader.moveTo(0, 0).arc(0, 0, r * 1.02, a0, a1).lineTo(0, 0).fill({ color: 0x000000, alpha: 0.55 });
-			leader.circle(0, 0, r).stroke({ color: 0xe9e4d8, width: Math.max(1.5, ch * 0.012), alpha: 0.8 });
-			leader.circle(0, 0, r * 0.8).stroke({ color: 0xe9e4d8, width: Math.max(1, ch * 0.007), alpha: 0.6 });
-			leader.moveTo(-cw * 0.4, 0).lineTo(cw * 0.4, 0).moveTo(0, -ch * 0.42).lineTo(0, ch * 0.42).stroke({ color: 0xe9e4d8, width: Math.max(1, ch * 0.006), alpha: 0.45 });
+			leader.circle(0, 0, r).stroke({ color: 0xe4e4e4, width: Math.max(1.5, ch * 0.012), alpha: 0.8 });
+			leader.circle(0, 0, r * 0.8).stroke({ color: 0xe4e4e4, width: Math.max(1, ch * 0.007), alpha: 0.6 });
+			leader.moveTo(-cw * 0.4, 0).lineTo(cw * 0.4, 0).moveTo(0, -ch * 0.42).lineTo(0, ch * 0.42).stroke({ color: 0xe4e4e4, width: Math.max(1, ch * 0.006), alpha: 0.45 });
 			leader.moveTo(0, 0).lineTo(Math.cos(a1) * r * 1.02, Math.sin(a1) * r * 1.02).stroke({ color: 0xffffff, width: Math.max(2, ch * 0.014), alpha: 0.9 });
 			// two or three scratches flicker down the print
 			for (let i = 0; i < 3; i++) {
@@ -346,7 +346,7 @@
 			last = now;
 			// rod: eased travel
 			const u = Math.min(1, (now - rodStart) / rodDur);
-			rodT = rodFrom + (target - rodFrom) * (target < rodFrom ? 1 - (1 - u) ** 3 : easeInOut(u));
+			rodT = rodFrom + (target - rodFrom) * easeInOut(u); // round 6 (N6): easeInOutCubic both ways (opening was cubicOut: a snap)
 			// rows follow the rod: stiff at the top, soft and late at the hem.
 			// pass E: integrated in 4 ms sub-steps (semi-implicit). One 50 ms
 			// Euler step on the stiff top rows diverged at low frame rates (slow

@@ -109,7 +109,7 @@
 		<Text
 			anchor={0.5}
 			text={t(SPECIAL_LABELS[props.rawSymbol.name] ?? '')}
-			style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.15, fill: 0xf2eee4, letterSpacing: 2 }}
+			style={{ fontFamily: 'Limelight, serif', fontSize: SYMBOL_SIZE * 0.15, fill: 0xeeeeee, letterSpacing: 2 }}
 		/>
 	</Container>
 {/if}

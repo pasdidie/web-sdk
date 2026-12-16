@@ -98,6 +98,8 @@
 		// round 5b: the pose being left stays under the new one while it fades in (90 ms)
 		ghost: PIXI.Sprite;
 		fadeT0: number;
+		fadeDur?: number;
+		nextAct?: number;
 		riseT0: number; // when he rose into a clap / cheer / boo
 		beat: number;
 	};
@@ -106,7 +108,7 @@
 		const sprite = new PIXI.Sprite(PIXI.Texture.EMPTY);
 		// in the dark of the house, lit from the stage: a step under the painting's
 		// own values (the nearest seats darker still)
-		sprite.tint = house ? 0xb2aea6 : NEAR.includes(k) ? 0xbcb8b0 : 0xd2cec6;
+		sprite.tint = house ? 0xaeaeae : NEAR.includes(k) ? 0xb8b8b8 : 0xcecece;
 		return {
 			k,
 			near: NEAR.includes(k),
@@ -187,6 +189,7 @@
 			c.ghost.tint = c.sprite.tint;
 			c.ghost.visible = true;
 			c.fadeT0 = time;
+			c.fadeDur = 0.12;
 		}
 		if (pose !== 'calm' && c.shown === 'calm') c.riseT0 = time;
 		c.beat = -1;
@@ -235,7 +238,9 @@
 			return { ok: ok && roomH > 26, room: roomH, left: deskLeft, deskTop, frameBottom, frameRight: deskRight, deskRight, boardX: board.x, boardY: board.y, boardScale: board.scale };
 		}
 		// far row: the heads rise over the footlights, up to the foot of the frame
-		const room = deskTop - frameBottom + FRAME_GEOM.visibleH * 0.035 * board.scale;
+		// round 6 (M9/M12): the bigger frame leaves less floor: the hats may rise over
+		// its bottom moulding (9 % of the frame), never over the bottom row's cells
+		const room = deskTop - frameBottom + FRAME_GEOM.visibleH * 0.025 * board.scale;
 		// from Pip's side (the stage zone's left edge) to the frame's right foot
 		const left = Math.max(toMainX(0), stateBigWin.zone.left - 6);
 		return { ok: ok && room > 34, room, left, deskTop, frameBottom, frameRight, deskRight, boardX: board.x, boardY: board.y, boardScale: board.scale };
@@ -262,7 +267,7 @@
 		}
 		if ((p as any).portrait) {
 			// seven seats across the phone
-			const sP = Math.max(0.05, p.room / (H_REF * 0.9));
+			const sP = Math.max(0.05, p.room / (H_REF * 0.9)) * 0.82; // round 6 (M7): a lower, smaller front row, clear of Pip's boots and the sign
 			const seats = [0, 2, 3, 5, 7, 8, 9];
 			const row = chars.filter((c) => seats.includes(c.k)).sort((a, b) => a.k - b.k);
 			for (const c of chars) c.sprite.visible = seats.includes(c.k);
@@ -523,6 +528,38 @@
 				c.pop = 0.6;
 			}
 		}
+		// round 6 (N3): every spectator has his own bit of business every 4 to 6 s
+		// (a head turn, a hat tip, a nudge to the neighbour): the row is never a still strip
+		if (!still && !cheering && lean === 0) {
+			for (let i = 0; i < chars.length; i++) {
+				const c = chars[i];
+				if (c.nextAct === undefined) c.nextAct = time + Math.random() * 5;
+				if (time < c.nextAct || c.shown !== 'calm') continue;
+				c.nextAct = time + 4 + Math.random() * 2;
+				const r = Math.random();
+				if (r < 0.4) {
+					c.actRot = (Math.random() < 0.5 ? -1 : 1) * 0.13;
+					c.actDx = 0;
+					c.actUntil = time + 0.9 + Math.random() * 0.8;
+				} else if (r < 0.7) {
+					// hat tip: a nod forward and back
+					c.actRot = (c.x < p.boardX ? 1 : -1) * 0.08;
+					c.actDx = 0;
+					c.actUntil = time + 0.45;
+					c.pop = 0.5;
+				} else {
+					const n = chars[i + 1] && !chars[i + 1].near === !c.near ? chars[i + 1] : chars[i - 1];
+					c.actRot = n && n.x > c.x ? 0.16 : -0.16;
+					c.actDx = n && n.x > c.x ? 0.07 : -0.07;
+					c.actUntil = time + 1.1 + Math.random() * 0.6;
+					if (n && n.shown === 'calm') {
+						n.actRot = -c.actRot * 0.7;
+						n.actDx = -c.actDx * 0.5;
+						n.actUntil = time + 0.25 + 1.0;
+					}
+				}
+			}
+		}
 		for (const c of chars) {
 			if (!c.sprite.texture || c.sprite.texture === PIXI.Texture.EMPTY) show(c, 'calm');
 			// pose changes: a swap with a little squash, never a hard cut
@@ -539,7 +576,7 @@
 			const h = H_REF * c.s;
 			let rotT = time < c.actUntil ? c.actRot : 0;
 			let dx = time < c.actUntil ? c.actDx * h : 0;
-			let dyT = Math.sin(time * c.speed * 2 + c.phase) * 0.02 * h;
+			let dyT = Math.sin(time * c.speed * 2 + c.phase) * 0.035 * h; // round 6 (N3): breathing 0.035 h
 			let dyNow = 0; // timed moves (lean, slump), added after the smoothing
 			let rotNow = 0;
 			let sx = 1;
@@ -554,19 +591,32 @@
 			if (c.shown === 'clap') {
 				// hands flutter at ~6 Hz, the shoulders bob with them
 				// two hand frames at 6 Hz (apart / together), raised over the hat line
-				const beat = Math.floor((time * 12 * turbo + c.phase * 3) % 2);
-				sx *= beat ? 0.88 : 1.05;
-				sy *= beat ? 1.07 : 0.98;
-				dyNow -= (beat ? 0.05 : 0) * h;
+				// round 6 (N3: a binary pulse at 12 Hz read as a strobe): one sine at 6 Hz
+				// drives the squeeze and the bob, nothing switches
+				const sn = Math.sin((time * 6 * turbo + c.phase) * Math.PI * 2);
+				sx *= 1 - 0.065 * sn;
+				sy *= 1 + 0.045 * sn;
+				dyNow -= 0.028 * h * (0.5 + 0.5 * sn);
 				rotT += 0.04 * Math.sin(time * 3 + c.phase);
 			} else if (c.shown === 'cheer') {
 				// round 5b: a real jump (was 0.09 h), and the arms alternate between the two
 				// raised paintings at 6 Hz
-				const beat = Math.floor((time * 12 * turbo + c.phase * 3) % 2);
+				// round 6 (N3): the two raised paintings alternate at 6 Hz, each change a
+				// 130 ms cross-fade (was a hard toggle at 12 Hz)
+				const beat = Math.floor((time * 6 * turbo + c.phase * 1.5) % 2);
 				if (beat !== c.beat) {
+					const first = c.beat < 0;
 					c.beat = beat;
 					const r2 = frameTex(c.k, beat ? 'clap' : 'cheer');
-					if (r2 && FRAMES[`${c.k}_clap`] && FRAMES[`${c.k}_cheer`]) {
+					if (r2 && FRAMES[`${c.k}_clap`] && FRAMES[`${c.k}_cheer`] && c.sprite.texture !== r2.t) {
+						if (!first && !c.ghost.visible) {
+							c.ghost.texture = c.sprite.texture;
+							c.ghost.anchor.copyFrom(c.sprite.anchor);
+							c.ghost.tint = c.sprite.tint;
+							c.ghost.visible = true;
+							c.fadeT0 = time;
+							c.fadeDur = 0.13;
+						}
 						c.sprite.texture = r2.t;
 						c.sprite.anchor.set(r2.f.ax / r2.f.w, r2.f.ay / r2.f.h);
 					}
@@ -603,13 +653,28 @@
 				const out = since >= WIND;
 				const K = out ? KID.throw : KID.windup;
 				const t = out ? kidT : kidW;
-				if (c.sprite.texture !== t) {
-					c.sprite.texture = t;
-					c.sprite.anchor.set(K.ax / t.width, K.ay / t.height);
-					c.pop = 1;
+				// round 6 (N4: he appeared standing): 120 ms seated lean first, then he
+				// RISES from his seat (220 ms backOut from behind the desk), cross-faded
+				const LEAN = 0.12;
+				if (since < LEAN) {
+					rotT = 0.09 * (since / LEAN);
+					dyNow += 0.03 * h * (since / LEAN);
+				} else {
+					if (c.sprite.texture !== t) {
+						c.ghost.texture = c.sprite.texture;
+						c.ghost.anchor.copyFrom(c.sprite.anchor);
+						c.ghost.tint = c.sprite.tint;
+						c.ghost.visible = true;
+						c.fadeT0 = time;
+						c.fadeDur = 0.1;
+						c.sprite.texture = t;
+						c.sprite.anchor.set(K.ax / t.width, K.ay / t.height);
+					}
+					const ur = Math.min(1, (since - LEAN) / 0.22);
+					dyNow += (1 - easeOutBack(ur)) * 0.34 * h;
+					// he rocks back with the tomato, then snaps forward with the throw
+					rotT = out ? 0.1 * (1 - easeOut(Math.min(1, (since - WIND) / 0.2))) - 0.04 : -0.07 * easeOut(Math.min(1, (since - LEAN) / (WIND - LEAN)));
 				}
-				// he rocks back with the tomato, then snaps forward with the throw
-				rotT = out ? 0.1 * (1 - easeOut(Math.min(1, (since - WIND) / 0.2))) - 0.04 : -0.07 * easeOut(Math.min(1, since / WIND));
 				if (out && !thrown) {
 					thrown = true;
 					throwTomato(new PIXI.Point(c.x + (K.hx - K.ax) * c.s, c.y + (K.hy - K.ay) * c.s));
@@ -646,7 +711,7 @@
 					if (v >= 1) throwT0 = -1;
 				}
 			}
-			c.rot += (rotT - c.rot) * Math.min(1, dt * (c.k === THROWER && throwT0 >= 0 ? 22 : 7));
+			c.rot += (rotT - c.rot) * Math.min(1, dt * (c.k === THROWER && throwT0 >= 0 ? 9 : 7));
 			c.dy += (dyT - c.dy) * Math.min(1, dt * 16);
 			// the swap's squash: down on the change, a small overshoot up
 			if (c.pop > 0.01) {
@@ -664,7 +729,7 @@
 			c.sprite.rotation = c.rot + rotNow;
 			c.sprite.scale.set(c.s * sx, c.s * sy);
 			if (c.ghost.visible) {
-				const f = (time - c.fadeT0) / 0.09;
+				const f = (time - c.fadeT0) / (c.fadeDur || 0.09);
 				if (f >= 1) {
 					c.ghost.visible = false;
 					c.sprite.alpha = 1;

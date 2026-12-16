@@ -200,43 +200,43 @@
 	<ul class="sk-controls">
 		<li>
 			<span class="sk-ctl-icon"><img src={art('icon_spin')} alt="" /></span>
-			<span><strong>{social() ? t('Spin') : t('Bet')}</strong> — {social()
+			<span><strong>{social() ? t('Spin') : t('Bet')}</strong>: {social()
 				? t('starts a round at the amount shown.')
 				: t('places your wager and spins the reels.')}</span>
 		</li>
 		<li>
 			<span class="sk-ctl-icon"><img src={art('icon_increase')} alt="" /></span>
-			<span><strong>+ / −</strong> — {t('raises or lowers the amount for the next spin.')}</span>
+			<span><strong>+ / −</strong>: {t('raises or lowers the amount for the next spin.')}</span>
 		</li>
 		<li>
 			<span class="sk-ctl-icon"><img src={art('icon_autoSpin')} alt="" /></span>
-			<span><strong>{t('Auto Spin')}</strong> — {t('repeats spins automatically at the current amount, after you confirm how many in the menu it opens.')}</span>
+			<span><strong>{t('Auto Spin')}</strong>: {t('repeats spins automatically at the current amount, after you confirm how many in the menu it opens.')}</span>
 		</li>
 		<li>
 			<span class="sk-ctl-icon"><img src={art('icon_turbo')} alt="" /></span>
-			<span><strong>{t('Turbo')}</strong> — {t('speeds up the spin and win animations.')}</span>
+			<span><strong>{t('Turbo')}</strong>: {t('speeds up the spin and win animations.')}</span>
 		</li>
 		<li>
 			<span class="sk-ctl-icon"><img src={bonusArt.bonus} alt="" style="border-radius: 50%; width: 80%; height: 80%; object-fit: cover;" /></span>
-			<span><strong>{social() ? t('Bonus') : t('Buy Bonus')}</strong> — {t('opens the bonus menu: switch Double Chance on or off, or start the Matinee, Silver Reels or the Premiere after a confirmation showing the cost.')}</span>
+			<span><strong>{social() ? t('Play Bonus') : t('Buy Bonus')}</strong>: {t('opens the bonus menu: switch Double Chance on or off, or start the Matinee, Silver Reels or the Premiere after a confirmation showing the cost.')}</span>
 		</li>
 		<li>
 			<span class="sk-ctl-icon"><img src={art('icon_soundOn')} alt="" /></span>
-			<span><strong>{t('Sound')}</strong> — {t('mutes or restores all audio, including bonus and big-win screens.')}</span>
+			<span><strong>{t('Sound')}</strong>: {t('mutes or restores all audio, including bonus and big-win screens.')}</span>
 		</li>
 		<li>
 			<span class="sk-ctl-icon"><img src={art('icon_settings')} alt="" /></span>
-			<span><strong>{t('Settings')}</strong> — {t('opens display and audio options.')}</span>
+			<span><strong>{t('Settings')}</strong>: {t('opens display and audio options.')}</span>
 		</li>
 		<li>
 			<span class="sk-ctl-icon"><img src={art('icon_info')} alt="" /></span>
-			<span><strong>{t('Info')}</strong> — {social()
+			<span><strong>{t('Info')}</strong>: {social()
 				? t('opens this rules screen and the win table.')
 				: t('opens this rules screen and the paytable.')}</span>
 		</li>
 		<li>
 			<span class="sk-ctl-icon"><img src={art('icon_menu')} alt="" /></span>
-			<span><strong>{t('Menu')}</strong> — {social()
+			<span><strong>{t('Menu')}</strong>: {social()
 				? t('opens the side menu (rules, win table, settings, sound).')
 				: t('opens the side menu (rules, paytable, settings, sound).')}</span>
 		</li>
@@ -244,7 +244,7 @@
 			<!-- pass G2 (judge round 3: a Unicode "⛶" glyph among painted icons;
 			     the game has no fullscreen button, it goes fullscreen on the first tap) -->
 			<span class="sk-ctl-icon"></span>
-			<span><strong>{t('Fullscreen')}</strong> — {t('on phones and tablets the game switches to fullscreen when you tap the title screen.')}</span>
+			<span><strong>{t('Fullscreen')}</strong>: {t('on phones and tablets the game switches to fullscreen when you tap the title screen.')}</span>
 		</li>
 	</ul>
 
