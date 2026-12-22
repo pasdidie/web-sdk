@@ -311,6 +311,7 @@ export class Scene {
 		this.frameFallback.resize(BOARD_W * p.board.s + 34, BOARD_H * p.board.s + 34);
 		this.mascot.root.position.set(p.mascot.x, p.mascot.y);
 		this.mascot.setHeight(p.mascot.h);
+		this.mawH = p.mascot.h;
 		{
 			// roaming room between spins: the visible stage right of the frame (left of it when Maw sits left),
 			// never over the board; in fish units around his post
@@ -378,6 +379,11 @@ export class Scene {
 		this.mascot.speed = this.hooks.speed();
 		// Maw's lure lights the painted glints and opens the anemones near it
 		this.bg.setLight(this.mascot.root.alpha > 0.5 && this.mascot.root.visible ? this.mascot.lurePoint() : null, 0.7 + this.mascot.excitement * 0.6);
+		{
+			const m = this.mascot.root;
+			const shown = m.alpha > 0.5 && m.visible;
+			this.bg.setBody(shown ? this.mascot.centreGlobal() : null, shown ? this.mascot.lurePoint() : null, this.mawH * m.worldTransform.a, 0.6 + this.mascot.excitement);
+		}
 		this.bg.update(real);
 		this.board.update(real);
 		this.mascot.update(real);
@@ -584,6 +590,7 @@ export class Scene {
 		this.mascot.excitement = this.inFreeSpins ? 0.5 : 0.1;
 	}
 
+	private mawH = 400;
 	async winInfo(ev: { totalWin: number; wins: WinEntry[] }) {
 		this.mascot.flare(0.7);
 		const sizes = ev.wins.map((w) => w.positions.length);

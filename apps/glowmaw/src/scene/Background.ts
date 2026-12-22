@@ -110,7 +110,16 @@ export class Background {
 			a.tint = COLORS.violet;
 			a.alpha = 0;
 		}
-		this.root.addChild(this.snow.container, this.near, this.bubbles.container, this.tintLayer, this.tintTop, this.vignette, this.auraLow, this.aura);
+		// Maw sits IN the water: a soft occlusion patch behind him, the glow of his skin and of his lure on the scene
+		// (juries 3 and 4: "pasted on the background, no shadow, no light from him on the rocks")
+		for (const [sp, tint, blend] of [[this.bodyShade, 0x01060c, 'normal'], [this.bodyGlow, 0x3fd9f5, 'add'], [this.lurePool, 0xff5cc4, 'add']] as const) {
+			sp.texture = fx.softGlow();
+			sp.anchor.set(0.5);
+			sp.tint = tint;
+			sp.blendMode = blend;
+			sp.alpha = 0;
+		}
+		this.root.addChild(this.snow.container, this.bodyShade, this.bodyGlow, this.lurePool, this.near, this.bubbles.container, this.tintLayer, this.tintTop, this.vignette, this.auraLow, this.aura);
 		this.vignette.anchor.set(0.5);
 		// taps on the open water (anything above it that is interactive takes its own taps first)
 		this.root.eventMode = 'static';
@@ -285,6 +294,33 @@ export class Background {
 		this.gust.v += dir * 140 * strength * (this.reduced ? 0.3 : 1);
 	}
 	/** Maw's lure (global px), strength 0..~2; call every frame */
+	private bodyShade = new PIXI.Sprite();
+	private bodyGlow = new PIXI.Sprite();
+	private lurePool = new PIXI.Sprite();
+	/** where Maw's body and lure are (global), his height on screen, and how lit his lure is */
+	setBody(body: PIXI.PointData | null, lure: PIXI.PointData | null, h = 300, k = 1) {
+		const on = body && lure ? 1 : 0;
+		for (const sp of [this.bodyShade, this.bodyGlow, this.lurePool]) sp.visible = !!on || sp.alpha > 0.01;
+		const f = 0.12;
+		if (!body || !lure) {
+			for (const sp of [this.bodyShade, this.bodyGlow, this.lurePool]) sp.alpha += (0 - sp.alpha) * f;
+			return;
+		}
+		const b = this.root.toLocal(body);
+		const l = this.root.toLocal(lure);
+		const sc = h / (this.root.scale.x || 1);
+		this.bodyShade.position.set(b.x + sc * 0.06, b.y + sc * 0.16);
+		this.bodyShade.width = sc * 2.5;
+		this.bodyShade.height = sc * 1.5;
+		this.bodyShade.alpha += (0.62 - this.bodyShade.alpha) * f;
+		this.bodyGlow.position.set(b.x, b.y - sc * 0.05);
+		this.bodyGlow.width = sc * 2.9;
+		this.bodyGlow.height = sc * 2.0;
+		this.bodyGlow.alpha += (0.16 - this.bodyGlow.alpha) * f;
+		this.lurePool.position.set(l.x, l.y);
+		this.lurePool.width = this.lurePool.height = sc * (1.1 + 0.35 * k);
+		this.lurePool.alpha += (0.2 + 0.14 * k - this.lurePool.alpha) * f;
+	}
 	setLight(global: PIXI.PointData | null, k = 1) {
 		if (!global || !this.planesOn) {
 			this.light.k = 0;
