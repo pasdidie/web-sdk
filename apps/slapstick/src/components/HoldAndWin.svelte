@@ -502,9 +502,8 @@
 				await countTo(total, amount / 100, 2200);
 				await wait(700);
 				// round 9 (A2: an empty board with RESPINS / TOTAL still up after the card):
-				// the card, the canisters and the plates leave together (170 ms), the
-				// curtain call follows
-				if (!still) await show.set(0, { duration: 170, easing: cubicOut });
+				// the plates leave with the card and the canisters dim, the curtain call
+				// follows (the layer itself stays: under it lie the base reels)
 				ended = true;
 				fullHouseCard = false;
 				context.eventEmitter.broadcast({ type: 'pipMood', mood: 'winMedium' } as any);
