@@ -655,3 +655,14 @@
 	:root .sk-pay-grid .sk-mult small { font-size: 12px; }
 	:root .sk-pay-grid .sk-cash, :root .sk-cash { font-size: 13px; }
 }
+/* round 10 (R4: measured at 390x844: controls 7 px, mode names 8.4 px, card titles
+   9.2 px, section heads 10.4 px; the root font is scaled down on a phone): px floors */
+@media (max-width: 640px) {
+	:root .sk-controls li { font-size: 13px; line-height: 1.35; }
+	:root .sk-mode strong { font-size: 15px; }
+	:root .sk-mode dl { font-size: 13px; }
+	:root .sk-feature h2, :root .sk-feature h3 { font-size: 15px; }
+	:root .sk-panel-body h2.sk-section { font-size: 16px; }
+	:root .sk-panel-body p, :root .sk-panel-body li { font-size: max(13px, 1em); }
+	:root .sk-chips li { font-size: 12px; }
+}

@@ -30,7 +30,7 @@
 	import { onMount } from 'svelte';
 	import { Tween } from 'svelte/motion';
 	import { moneyWatch, moneyReset } from '../game/moneyWatch';
-	import { backOut, cubicOut, quadIn } from 'svelte/easing';
+	import { backOut, cubicIn, cubicOut, quadIn } from 'svelte/easing';
 	import { BaseSprite, Container, Rectangle, Sprite, Text } from 'pixi-svelte';
 	import { FRAME_GEOM } from '../game/stateGame.svelte';
 	import { stateBet } from 'state-shared';
@@ -255,6 +255,20 @@
 	};
 
 	let lastDim = $state(false);
+	// round 10 (R0): the canisters dim only under a card (FULL HOUSE / DOUBLED! or
+	// the end card); once it leaves they come back to full light in 180 ms (they
+	// used to stay at 0.28 / 0.08 after the end: an empty dark board)
+	const canA = new Tween(1, { duration: 180, easing: cubicOut });
+	$effect(() => {
+		const dim = portrait ? 0.08 : 0.28;
+		const under = (banner && bannerPop.target > 0 && !stateBigWin.cardUp) || (ended && stateBigWin.outroUp);
+		canA.target = under ? dim : lastDim ? 0.6 : 1;
+	});
+	// the RESPINS plate fades with the end (it popped out in one frame)
+	const plateA = new Tween(1, { duration: 200, easing: cubicOut });
+	$effect(() => {
+		plateA.target = ended ? 0 : 1;
+	});
 	// round 3b: RESPINS / TOTAL step out while the curtain travels (they hung over the closing cloth)
 	const hudA = new Tween(1, { duration: 180 });
 	$effect(() => {
@@ -274,6 +288,7 @@
 			// 3-2-1 leader, the billing card, the Silver Reels screen is set up
 			// behind the cloth and revealed when it opens
 			let revealed: Promise<void> | undefined;
+			let landing: Promise<void> | undefined;
 			await context.eventEmitter.broadcastAsync({
 				type: 'transition',
 				countdown: false,
@@ -289,6 +304,8 @@
 				// round 3b: the camera pulls back as the cloth parts, one gesture
 				onOpening: () => {
 					revealed = onRevealed?.();
+					// round 10 (R3): the first canisters drop while the cloth parts
+					landing = wait(380).then(() => land(coins));
 				},
 			} as any);
 			context.eventEmitter.broadcast({ type: 'boardFrameGlowShow' } as any);
@@ -296,10 +313,10 @@
 			// reels land while the camera is still pulling back to the house
 			if (!revealed) revealed = onRevealed?.();
 			context.eventEmitter.broadcast({ type: 'pipMood', mood: 'watch' } as any);
-			await wait(250);
-			await land(coins);
+			if (!landing) landing = wait(250).then(() => land(coins));
+			await landing;
 			await revealed;
-			await wait(300);
+			await wait(200);
 		},
 		holdRespin: async ({ newCoins, respinsLeft }) => {
 			// Pip leans in and watches every respin
@@ -317,7 +334,8 @@
 				// round 4: from 7 of 9 filled the respin runs 600 ms longer and the house leans in
 				const tense = reels.length >= 7 && !stateBet.isTurbo;
 				if (tense) context.eventEmitter.broadcast({ type: 'audienceReact', kind: 'gasp' } as any);
-				const run = stateBet.isTurbo ? 260 : last ? 1200 : 620 + (tense ? 600 : 0);
+				// round 10 (R3): 480 ms runs (was 620), the gap between respins ~0.5 s
+				const run = stateBet.isTurbo ? 260 : last ? 1200 : 480 + (tense ? 600 : 0);
 				const step = (stateBet.isTurbo ? 60 : 120) * (last ? 1.4 : 1);
 				const next: Record<string, number> = {};
 				empty.forEach((sl, i) => (next[sl.key] = t0 + run + i * step + (empty.length === 1 ? 400 : 0)));
@@ -348,7 +366,7 @@
 				respinsPunch.set(1, { duration: 250, easing: backOut });
 			}
 			respins = respinsLeft;
-			await wait(newCoins.length ? 260 : 160);
+			await wait(newCoins.length ? 220 : 60);
 		},
 		holdDouble: async ({ reel, row, targets }) => {
 			const src = find(reel, row);
@@ -501,13 +519,25 @@
 				await wait(360);
 				await countTo(total, amount / 100, 2200);
 				await wait(700);
-				// round 9 (A2: an empty board with RESPINS / TOTAL still up after the card):
-				// the plates leave with the card and the canisters dim, the curtain call
-				// follows (the layer itself stays: under it lie the base reels)
+				// round 10 (R0: the card left in one frame on an empty dark board, ~1 s
+				// before the curtain): the card is pulled up (220 ms cubicIn) while the
+				// canisters come back to full light; the curtain call starts at once
+				// (finalWin), so the board is never empty on screen
 				ended = true;
-				fullHouseCard = false;
-				context.eventEmitter.broadcast({ type: 'pipMood', mood: 'winMedium' } as any);
+				context.eventEmitter.broadcast({ type: 'pipGesture', kind: 'bow' } as any);
 				stateBigWin.holdTold = amount;
+				total = Math.max(total, amount / 100);
+				if (still) {
+					banner = '';
+					fullHouseCard = false;
+				} else
+					void bannerPop.set(0, { duration: 220, easing: cubicIn }).then(() => {
+						if (!ended) return;
+						banner = '';
+						bannerSub = '';
+						fullHouseCard = false;
+					});
+				return;
 			}
 			total = Math.max(total, amount / 100);
 			await wait(still ? 0 : 250);
@@ -620,6 +650,12 @@
 				{@const ember = still ? 0.5 : 0.5 + 0.5 * Math.sin((nowMs / 800) * Math.PI * 2 + sl.reel * 1.3 + sl.row * 2.1)}
 				<Sprite key="sym_S_aura" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row)} width={SYMBOL_SIZE * 0.82} height={SYMBOL_SIZE * 0.82} alpha={0.14 + 0.16 * ember} blendMode="add" />
 			{/if}
+			{#if spinning && !still}
+				<!-- round 10 (R3: an identical board for ~1 s between respins): a lamp band
+				     runs down every spinning cell (the film passing the gate), out of step -->
+				{@const band = (nowMs / 210 + sl.reel * 0.29 + sl.row * 0.47) % 1}
+				<BaseSprite texture={halo} anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row) + (band - 0.5) * SYMBOL_SIZE * 0.9} width={REEL_PITCH * 0.9} height={SYMBOL_SIZE * 0.42} alpha={0.42 * Math.sin(band * Math.PI)} blendMode="add" />
+			{/if}
 			{#if lit > 0}
 				<BaseSprite texture={halo} anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row)} width={SYMBOL_SIZE * 1.1} height={SYMBOL_SIZE * 1.1} alpha={0.35 * lit} blendMode="add" />
 			{/if}
@@ -638,7 +674,7 @@
 			{@const y = cellY(r.row)}
 			<!-- judge round 13: the reels step back under a FULL HOUSE / DOUBLED! card
 			     (their value strips peeked round its edges) -->
-			<Container {x} y={y + r.drop.current * SYMBOL_SIZE + (r.slam.current - 1) * SYMBOL_SIZE * 0.5} scale={{ x: r.slam.current * (1 + r.pulse * 0.12), y: (2 - r.slam.current) * (1 + r.pulse * 0.12) }} alpha={((banner || ended) && !stateBigWin.cardUp ? (portrait ? 0.08 : 0.28) : lastDim ? 0.6 : 1)}>
+			<Container {x} y={y + r.drop.current * SYMBOL_SIZE + (r.slam.current - 1) * SYMBOL_SIZE * 0.5} scale={{ x: r.slam.current * (1 + r.pulse * 0.12), y: (2 - r.slam.current) * (1 + r.pulse * 0.12) }} alpha={canA.current}>
 				{#if r.kind === 'doubleFeature' || r.kind === 'projectionist' || r.kind === 'major'}
 					<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 1.5} alpha={0.55 + 0.25 * Math.sin(time * 5)} blendMode="add" />
 				{/if}
@@ -675,7 +711,7 @@
 		<!-- judge round 8 ("RESPINS" and "TOTAL" unreadable at 920x520): both on
 		     the painted ticket of the free spins counter, hung over the frame's top
 		     moulding (respins left) and under its bottom one (the total) -->
-		<Container x={respinsAt.x} y={respinsAt.y} scale={(1 + bulbFlash * 0.12) * SK} visible={!stateBigWin.cardUp && !ended && hudA.current > 0.01} alpha={hudA.current}>
+		<Container x={respinsAt.x} y={respinsAt.y} scale={(1 + bulbFlash * 0.12) * SK} visible={!stateBigWin.cardUp && plateA.current > 0.01 && hudA.current > 0.01} alpha={hudA.current * plateA.current}>
 			<Sprite key="enamel_plate_dark" anchor={0.5} width={TKW * 0.84} height={TKH * 1.18} />
 			<Text anchor={0.5} y={-TKH * 0.18} text="RESPINS" style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.3, fill: 0xd2d2d2, letterSpacing: 3 }} />
 			<Text anchor={0.5} y={TKH * 0.15} scale={respinsPunch.current * (Object.keys(spinUntil).length && !still ? 1 + 0.08 * Math.abs(Math.sin(nowMs / 160)) : 1)} text={`${respins}`} style={{ fontFamily: 'Limelight, serif', fontSize: TKH * 0.42, fill: 0xffffff, letterSpacing: 2 }} />

@@ -158,7 +158,11 @@
 			// a polite round still gets a small paper burst from the frame (no shower)
 			if (belowCost) burstKey++;
 		}, 1100);
-		const b = setTimeout(() => (bulbMode = 'gala'), 1700);
+		// round 10 (R2d): a third beat, Pip presents the card to the house (no loop on the hold)
+		const b = setTimeout(() => {
+			bulbMode = 'gala';
+			context.eventEmitter.broadcast({ type: 'pipGesture', kind: 'present' } as any);
+		}, 1700);
 		return () => {
 			clearTimeout(a);
 			clearTimeout(b);

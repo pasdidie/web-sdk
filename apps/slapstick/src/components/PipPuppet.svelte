@@ -412,6 +412,27 @@
 		if (next === 'winSmall' && !still && !cardOver && (tipT < 0 || tipT > TIP_LIFT_END)) tipT = 0;
 		clearTimeout(revertTimer);
 		if (next === 'throwPie') {
+			// round 10 (R2c: the portrait wind-up did not read at 390 px): on a phone the
+			// arm is driven straight up and back over 130 ms (eased, no spring lag) and
+			// the body leans away, so the wind-up and the snap read at that size
+			if (tall && !still) {
+				const sp: [Spring<number>, number][] = [
+					[armCrank, 3.25],
+					[elbowCrank, 1.45],
+					[lean, 0.24],
+					[hatTilt, 0.28],
+				];
+				const from = sp.map(([x]) => x.current);
+				const t0 = performance.now();
+				const f = () => {
+					if (token !== poseToken) return;
+					const u = Math.min(1, (performance.now() - t0) / 130);
+					const k = 1 - (1 - u) ** 2;
+					sp.forEach(([x, v], i) => x.set(from[i] + (v - from[i]) * k, { instant: true }));
+					if (u < 1) requestAnimationFrame(f);
+				};
+				requestAnimationFrame(f);
+			}
 			revertTimer = setTimeout(() => {
 				const FT = fitPose({ ...FOLLOW_THROUGH, ...THROWS[Math.max(0, throwIx)].follow, holdMs: 520 });
 				setHead(FT.head);

@@ -13,7 +13,7 @@
 	// true while the main curtain is travelling or shut: stage furniture that
 	// stands in front of it (the max-win plaque) steps away meanwhile
 	// covered: from the moment the cloth is shut until it is 60 % open again (round 7, T3a)
-	export const curtainState = $state({ active: false, closed: false, covered: false, /** round 8 (P3): the closing cloth is past 55 %, the board fades out */ closing: false, /** round 8 (P3): the board's own alpha (Board.svelte), the crowd waits for 1 */ boardA: 1 });
+	export const curtainState = $state({ active: false, closed: false, covered: false, /** round 8 (P3): the closing cloth is past 55 %, the board fades out */ closing: false, /** round 10: the cloth is parting on the new scene */ opening: false, /** round 8 (P3): the board's own alpha (Board.svelte), the crowd waits for 1 */ boardA: 1 });
 </script>
 
 <script lang="ts">
@@ -412,6 +412,8 @@
 	};
 
 	onMount(() => {
+		// dev only: the Pixi app for in-page measurements (stripped from production)
+		if (import.meta.env.DEV) (globalThis as any).__pixiApp = () => app.stateApp.pixiApplication;
 		let raf = 0;
 		let last = performance.now();
 		const tick = (now: number) => {
@@ -710,6 +712,7 @@
 		await wait(brisk ? 120 : title === 'THE END' ? 180 : 300);
 		sfx('sfx_slide_up');
 		curtainState.closed = false;
+		curtainState.opening = true;
 		call.onOpening?.();
 		// the cloth parts in ~0.7 s (cubicOut), the hem follows and overshoots
 		moveRod(0, still ? 1 : brisk ? 460 : 700);
@@ -728,6 +731,7 @@
 		curtainState.closed = false;
 		curtainState.covered = false;
 		curtainState.closing = false;
+		curtainState.opening = false;
 		hemFrozen = -1;
 		props.onfinish();
 	};

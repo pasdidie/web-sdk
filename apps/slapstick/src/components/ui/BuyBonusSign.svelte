@@ -36,7 +36,14 @@
 	const sizes = { width: W, height: H };
 	// judge round 10 (BUY BONUS looked live during Silver Reels): a Silver Reels
 	// round flips the sign to its show face too
+	// round 10: the sign keeps the name of the show that is ending (it read FREE
+	// SPINS for ~0.8 s at the end of Silver Reels, once holdActive went false)
 	const hold = $derived(stateGame.holdActive);
+	let holdLabel = $state(false);
+	$effect(() => {
+		if (stateGame.holdActive) holdLabel = true;
+		else if (stateGame.gameType === 'freegame') holdLabel = false;
+	});
 	const fs = $derived(stateUi.freeSpinCounterShow || hold);
 	const disabled = $derived(!stateXstateDerived.isIdle() || fs);
 	// flip: 0 = BUY BONUS face, 1 = FREE SPINS face; the face swaps at the edge-on point
@@ -109,7 +116,7 @@
 			{#if showFs}
 				<!-- pass I: the count itself hangs over the screen (FreeSpinCounter); the
 				     sign only says which show is playing, no duplicate count -->
-				<Text anchor={0.5} y={-15} text={stateI18nDerived.translate(hold ? 'SILVER REELS' : 'FREE SPINS')} style={{ align: 'center', ...metalTextStyle(hold ? 21 : 24, { fontWeight: '700' }), letterSpacing: 3 }} />
+				<Text anchor={0.5} y={-15} text={stateI18nDerived.translate(holdLabel ? 'SILVER REELS' : 'FREE SPINS')} style={{ align: 'center', ...metalTextStyle(holdLabel ? 21 : 24, { fontWeight: '700' }), letterSpacing: 3 }} />
 				<Text anchor={0.5} y={18} text={stateI18nDerived.translate('NOW SHOWING')} style={{ align: 'center', ...metalTextStyle(22, { fontWeight: '600' }), letterSpacing: 1 }} />
 			{:else if active}
 				<!-- judge round 2: "DISABLE" did not say what it turns off -->

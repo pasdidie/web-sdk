@@ -812,11 +812,15 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			const winLevelData = winLevelMap[endLevel];
 			const under = belowCost([bookEvent as BookEvent]);
 			stateBet.winBookEventAmount = amount;
-			await eventEmitter.broadcastAsync({ type: 'uiHide' });
 			// round 3 (motion judge: FULL HOUSE, DOUBLED!, then a third card with the
 			// same amount): when the full-house card already told this total, no end card
 			const holdTold = stateBigWin.holdTold;
 			stateBigWin.holdTold = 0;
+			// round 10 (R0: ~1 s of empty board between FULL HOUSE and the curtain):
+			// after the FULL HOUSE card the bar fades while the curtain already closes
+			const fhTold = holdTold > 0 && Math.abs(holdTold - amount) < 1;
+			if (fhTold && !capTold) void eventEmitter.broadcastAsync({ type: 'uiHide' });
+			else await eventEmitter.broadcastAsync({ type: 'uiHide' });
 			if (!capTold && !(holdTold > 0 && Math.abs(holdTold - amount) < 1)) {
 			cardTotal = amount;
 			eventEmitter.broadcast({ type: 'freeSpinOutroShow' });

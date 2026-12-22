@@ -104,7 +104,11 @@
 	// board stays hidden until the curtain is 60 % open, then comes in over 200 ms
 	const boardIn = new Tween(1, { duration: 200 });
 	$effect(() => {
-		if (curtainState.covered) boardIn.set(0, { duration: 0 });
+		// round 10 (R3: a black board ~0.6 s at the Silver Reels entry): the Silver
+		// Reels plate shows as soon as the cloth starts to part (the reels lie under it)
+		// (every feature: the base / free spins board too, it showed black for ~0.5 s)
+		if (curtainState.opening) boardIn.set(1, { duration: context.stateGame.holdActive ? 0 : 160 });
+		else if (curtainState.covered) boardIn.set(0, { duration: 0 });
 		else if (curtainState.closing) boardIn.set(0, { duration: 120 });
 		else boardIn.target = 1;
 	});
@@ -117,7 +121,7 @@
 
 {#if show}
 	<!-- round 1: hidden while the curtain is fully closed (ribbons peeked under its hem) -->
-	<Container visible={!curtainState.covered} alpha={boardIn.current}>
+	<Container visible={!curtainState.covered || curtainState.opening} alpha={boardIn.current}>
 	<BoardContext animate={false}>
 		<BoardContainer>
 			<BoardMask />

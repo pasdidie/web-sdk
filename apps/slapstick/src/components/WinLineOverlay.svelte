@@ -80,7 +80,7 @@
 	const endAge = $derived(line && reached >= line.total - 0.5 ? elapsed - DRAW_MS : -1);
 
 	let lastLineAmount = -1;
-	$effect(() => moneyWatch('plaque.line', count.current));
+	$effect(() => void (plaques && moneyWatch('plaque.line', count.current))); // round 10: only the instance that draws the plaques (two instances shared the key)
 	// count-up of the line win once the light reaches the end
 	const count = new Tween(0, { duration: 450, easing: cubicOut });
 	$effect(() => {
@@ -162,7 +162,7 @@
 			});
 		} else bannerCount.set(0, { duration: 0 });
 	});
-	$effect(() => moneyWatch('plaque.lineWins', bannerCount.current));
+	$effect(() => void (plaques && moneyWatch('plaque.lineWins', bannerCount.current)));
 	const t = stateI18nDerived.translate;
 </script>
 

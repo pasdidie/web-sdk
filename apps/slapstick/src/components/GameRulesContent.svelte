@@ -43,7 +43,7 @@
 		},
 		{
 			name: 'Premiere',
-			text: 'free spins where every Wild stays locked in place until the end of the round.',
+			text: 'free spins: every Wild sticks with ×2, ×3 or ×5 until the last spin.',
 			cost: config.betModes.super.cost,
 			rtp: pct(config.betModes.super.rtp),
 			maxWin: config.betModes.super.max_win,
