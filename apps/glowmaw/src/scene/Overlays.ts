@@ -755,7 +755,7 @@ export class FsPanel {
 		this.title.text = FS_TITLE[kind];
 		this.big.visible = true;
 		this.amount.text.visible = false;
-		this.big.text = `${spins}`;
+		this.big.text = '1'; // the count runs up from 1 (it flashed the final value first)
 		this.sub.text = 'FREE SPINS';
 		this.hint.text = hint ?? FS_HINT[kind];
 		await this.open();
@@ -889,13 +889,13 @@ export class Transition {
 		});
 		this.dark.alpha = 1;
 		await o.midpoint();
-		await sleep(160);
+		await sleep(50); // 160 left ~0.5 s of black on the sheets (jury 4)
 		at = o.openAt();
 		await anim.tween({ duration: o.openMs ?? 760, ease: ease.inOutSine }, (t) => {
 			at = o.openAt();
 			r = rMin + (R - rMin) * t;
 			draw();
-			this.dark.alpha = Math.max(0, 1 - t / 0.34) ** 2;
+			this.dark.alpha = Math.max(0, 1 - t / 0.2) ** 2;
 			o.onOpen?.(t);
 		});
 		this.dark.alpha = 0;

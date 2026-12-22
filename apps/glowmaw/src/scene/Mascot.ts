@@ -117,7 +117,224 @@ class Flex {
 }
 
 type Gaze = { x: number; y: number; until: number; prio: number };
-type Playing = { clip: Clip; name: string; t: number; w: number; out: number; ev: number; target: PIXI.Point | null; done: () => void };
+type Playing = { clip: Clip; name: string; t: number; w: number; out: number; ev: number; target: PIXI.Point | null; max: number; done: () => void };
+
+/** jaw hinge (rad): the painted mouth gapes, so the REST pose shuts it most of the way; opening is then an event */
+const JAW_REST = 0.42;
+const JAW_WIDE = 0.27;
+/** how far into the board a win bite may carry the mouth (rig units): to the frame's edge, never over the grid */
+const BITE_REACH = 90;
+
+/** n alternating keys around `rest` (+-a) every dt seconds from t0, full strength all along (chatter, wriggle) */
+const shake = (t0: number, n: number, a: number, dt: number, rest = 0): Key[] => {
+	const k: Key[] = [[t0, rest]];
+	for (let i = 0; i < n; i++) k.push([t0 + (i + 1) * dt, rest + (i % 2 ? -a : a)]);
+	k.push([t0 + (n + 1) * dt, rest]);
+	return k;
+};
+
+/**
+ * Base-game acting, pass 9 (2026-12-22): these replace the MawClips entries of the same name. The old ones moved
+ * the body by 2 to 5 % of its length and never shut the mouth, so at game size Maw read as a drifting prop.
+ * Every beat now changes the SILHOUETTE (squash / stretch 12 to 17 %, rotations 9 to 19 degrees, jaw from shut to
+ * wide) and stays inside ~350 ms where it sits in front of play. Spin clips end on the spinWatch pose, so the
+ * hand-over to the loop is a hold, not a dip back to rest.
+ */
+const ACT: Record<string, Clip> = {
+	/** "GO." He gulps a breath (rears, mouth wide), then snaps at the board: the bite sends the reels */
+	spinPress: {
+		dur: 0.48,
+		fadeIn: 0.03,
+		fadeOut: 0.14,
+		ch: {
+			x: [[0, 0], [0.11, 42, 'outCubic'], [0.21, -78, 'inCubic'], [0.33, -20, 'outCubic'], [0.48, -34]],
+			rot: [[0, 0], [0.11, 13, 'outCubic'], [0.21, -12, 'inCubic'], [0.31, -3, 'outCubic'], [0.48, -10]],
+			sx: [[0, 1], [0.11, 0.85, 'outCubic'], [0.21, 1.17, 'inCubic'], [0.3, 0.95, 'outCubic'], [0.4, 1.02], [0.48, 1.04]],
+			sy: [[0, 1], [0.11, 1.13, 'outCubic'], [0.21, 0.87, 'inCubic'], [0.3, 1.05, 'outCubic'], [0.4, 0.99], [0.48, 0.97]],
+			bend: [[0, 0], [0.11, 0.9, 'outCubic'], [0.21, -0.8, 'inCubic'], [0.34, 0.3], [0.48, 0]],
+			tail: [[0.08, 0], [0.16, 34], [0.25, -30], [0.36, 14], [0.48, 0]],
+			jaw: [[0, 0], [0.1, 1.05, 'outCubic'], [0.17, 1.05], [0.22, -0.7, 'inCubic'], [0.32, 0.3, 'outCubic'], [0.48, -0.3]],
+			eye: [[0, 0], [0.08, 1], [0.4, 1], [0.48, 0.7]],
+			fin: [[0, 0], [0.2, 1.5], [0.48, 1.2]],
+		},
+		ev: [[0.2, 'chomp'], [0.2, 'kick:-320:60'], [0.21, 'flare:0.8'], [0.22, 'bubbles:6']],
+	},
+	/** QUICK speed and a variant: a sharp "go!" nod with a snap, no travel */
+	spinNod: {
+		dur: 0.32,
+		fadeIn: 0.03,
+		fadeOut: 0.1,
+		ch: {
+			rot: [[0, 0], [0.08, 11, 'outCubic'], [0.17, -15, 'inCubic'], [0.25, -4, 'outCubic'], [0.32, -10]],
+			y: [[0, 0], [0.08, -18, 'outCubic'], [0.17, 16, 'inCubic'], [0.32, 6]],
+			sx: [[0, 1], [0.08, 0.9, 'outCubic'], [0.17, 1.12, 'inCubic'], [0.25, 0.97], [0.32, 1.04]],
+			sy: [[0, 1], [0.08, 1.09, 'outCubic'], [0.17, 0.9, 'inCubic'], [0.25, 1.03], [0.32, 0.97]],
+			tail: [[0.06, 0], [0.13, 36], [0.2, -32], [0.27, 12], [0.32, 0]],
+			jaw: [[0, 0], [0.08, 0.9, 'outCubic'], [0.17, -0.6, 'inCubic'], [0.32, -0.3]],
+			eye: [[0, 0], [0.06, 1], [0.26, 1], [0.32, 0.7]],
+		},
+		ev: [[0.16, 'chomp'], [0.16, 'kick:-220:40'], [0.18, 'bubbles:4']],
+	},
+	/** variant: he winds the reels up himself, a corkscrew that flings the lure at the board */
+	spinWhip: {
+		dur: 0.5,
+		fadeIn: 0.03,
+		fadeOut: 0.14,
+		ch: {
+			x: [[0, 0], [0.13, 36, 'outCubic'], [0.25, -70, 'inCubic'], [0.38, -20, 'outCubic'], [0.5, -34]],
+			rot: [[0, 0], [0.13, 19, 'outCubic'], [0.27, -20, 'inCubic'], [0.38, 2, 'outCubic'], [0.5, -10]],
+			bend: [[0, 0], [0.13, 1.1, 'outCubic'], [0.25, -1.1, 'inCubic'], [0.37, 0.4], [0.5, 0]],
+			tail: [[0.1, 0], [0.18, 42], [0.26, -42], [0.36, 18], [0.5, 0]],
+			sx: [[0, 1], [0.13, 0.88, 'outCubic'], [0.25, 1.14, 'inCubic'], [0.36, 0.96], [0.5, 1.04]],
+			sy: [[0, 1], [0.13, 1.1, 'outCubic'], [0.25, 0.89, 'inCubic'], [0.36, 1.04], [0.5, 0.97]],
+			pec: [[0, 0], [0.13, 28], [0.25, -30], [0.5, 0]],
+			jaw: [[0, 0], [0.13, 0.7, 'outCubic'], [0.25, -0.5, 'inCubic'], [0.5, -0.3]],
+			eye: [[0, 0], [0.1, 1], [0.42, 1], [0.5, 0.7]],
+		},
+		ev: [[0.24, 'kick:-420:-140'], [0.24, 'flare:1.4'], [0.26, 'spark:10'], [0.27, 'bubbles:6']],
+	},
+	/** reels running: stalking. Stretched toward the board nose down, jaw clamped, head nodding with the reels */
+	spinWatch: {
+		dur: 1.2,
+		loop: true,
+		fadeIn: 0.16,
+		fadeOut: 0.3,
+		ch: {
+			x: [[0, -34], [0.6, -22], [1.2, -34]],
+			y: [[0, 6], [0.3, -16], [0.6, 6], [0.9, -16], [1.2, 6]],
+			rot: [[0, -10], [0.3, -5], [0.6, -10], [0.9, -5], [1.2, -10]],
+			sx: [[0, 1.04], [1.2, 1.04]],
+			sy: [[0, 0.97], [1.2, 0.97]],
+			tail: [[0, 26], [0.3, -26], [0.6, 26], [0.9, -26], [1.2, 26]],
+			bend: [[0, 0.25], [0.3, -0.25], [0.6, 0.25], [0.9, -0.25], [1.2, 0.25]],
+			pec: [[0, 16], [0.3, -18], [0.6, 16], [0.9, -18], [1.2, 16]],
+			jaw: [[0, -0.3], [1.2, -0.3]],
+			eye: [[0, 0.7], [1.2, 0.7]],
+			fin: [[0, 1.2], [1.2, 1.2]],
+		},
+	},
+	/** scatter tease: "don't slip away": reared back, fins clutched, whole body shivering, teeth chattering */
+	tease: {
+		dur: 0.9,
+		loop: true,
+		fadeIn: 0.2,
+		fadeOut: 0.25,
+		ch: {
+			x: [[0, 44], [0.9, 44]],
+			rot: [[0, 11], [0.45, 8], [0.9, 11]],
+			y: shake(0, 11, 13, 0.075),
+			sx: [[0, 0.9], [0.9, 0.9]],
+			sy: [[0, 1.1], [0.9, 1.1]],
+			bend: [[0, 0.6], [0.45, 0.5], [0.9, 0.6]],
+			jaw: shake(0, 11, 0.25, 0.075, -0.1),
+			tail: shake(0, 11, 14, 0.075),
+			pec: [[0, -24], [0.9, -24]],
+			eye: [[0, 1], [0.9, 1]],
+		},
+	},
+	/** a pearl / orb landed: "what was THAT?" He jolts back, gasps, then cranes toward it */
+	spot: {
+		dur: 0.5,
+		fadeIn: 0.03,
+		fadeOut: 0.16,
+		ch: {
+			x: [[0, 0], [0.1, 40, 'outCubic'], [0.3, -16, 'inOutCubic'], [0.5, -22]],
+			rot: [[0, 0], [0.1, 12, 'outCubic'], [0.3, -5, 'inOutCubic'], [0.5, -8]],
+			sx: [[0, 1], [0.1, 0.88, 'outCubic'], [0.26, 1.05], [0.4, 1.02], [0.5, 1.04]],
+			sy: [[0, 1], [0.1, 1.12, 'outCubic'], [0.26, 0.96], [0.4, 0.99], [0.5, 0.97]],
+			bend: [[0, 0], [0.1, 0.6, 'outCubic'], [0.3, -0.2], [0.5, 0]],
+			jaw: [[0, 0], [0.1, 0.9, 'outCubic'], [0.3, 0.6], [0.5, -0.2]],
+			pec: [[0, 0], [0.1, -30, 'outCubic'], [0.3, 10], [0.5, 0]],
+			tail: [[0, 0], [0.1, -20], [0.22, 24], [0.36, -10], [0.5, 0]],
+			eye: [[0, 1], [0.5, 1]],
+		},
+		ev: [[0.04, 'kick:260:-160'], [0.06, 'spark:8'], [0.12, 'bubbles:3']],
+	},
+	/**
+	 * a win: "MINE." 100 ms wind-up away from the swarm (coiled, jaw gaping, eye wide), a stretched dart whose
+	 * mouth stops at the board's edge (BITE_REACH), the jaw slams shut with a recoil and a worry of the head, then
+	 * an eased swim home: back at his post by 0.68 s, so he never sits on the winning symbols or the amount
+	 */
+	biteWin: {
+		dur: 0.72,
+		fadeIn: 0.03,
+		fadeOut: 0.14,
+		ch: {
+			reach: [[0, 0], [0.1, -0.3, 'outCubic'], [0.22, 1, 'inQuad'], [0.3, 0.8, 'outCubic'], [0.38, 0.84], [0.68, 0, 'inOutCubic'], [0.72, 0]],
+			jaw: [[0, 0], [0.09, 1.25, 'outCubic'], [0.19, 1.25], [0.23, -0.9, 'inCubic'], [0.4, -0.6], [0.52, 0.3], [0.62, -0.5], [0.72, -0.3]],
+			rot: [[0, 0], [0.1, 9, 'outCubic'], [0.2, 0, 'inCubic'], [0.24, 0], [0.3, 9, 'outCubic'], [0.37, -7], [0.45, 4], [0.55, 0]],
+			sx: [[0, 1], [0.1, 0.85, 'outCubic'], [0.21, 1.17, 'inQuad'], [0.29, 0.92, 'outCubic'], [0.4, 1.03], [0.55, 1]],
+			sy: [[0, 1], [0.1, 1.13, 'outCubic'], [0.21, 0.86, 'inQuad'], [0.29, 1.08, 'outCubic'], [0.4, 0.98], [0.55, 1]],
+			bend: [[0, 0], [0.1, 0.8, 'outCubic'], [0.22, -0.7, 'inQuad'], [0.4, 0.25], [0.6, 0]],
+			tail: [[0.08, 0], [0.16, 36], [0.24, -34], [0.36, 16], [0.55, 0]],
+			eye: [[0, 0], [0.07, 1], [0.5, 1], [0.72, 0.3]],
+			fin: [[0, 0], [0.2, 1.6], [0.72, 1.2]],
+		},
+		ev: [[0.23, 'chomp'], [0.23, 'sfx:sfx_maw_chomp'], [0.24, 'spark:16'], [0.25, 'bubbles:9'], [0.26, 'kick:220:-80']],
+	},
+	/** the amount is up: he chews his catch with relish (cheeks bulging on every bite), wriggles, the lure pulses */
+	chew: {
+		dur: 1.7,
+		fadeIn: 0.14,
+		fadeOut: 0.35,
+		ch: {
+			jaw: [[0, -0.5], [0.12, 0.5], [0.24, -0.6, 'inCubic'], [0.38, 0.45], [0.5, -0.6, 'inCubic'], [0.66, 0.4], [0.8, -0.6, 'inCubic'], [1.0, 0.3], [1.16, -0.5, 'inCubic'], [1.4, 0.15], [1.7, 0]],
+			sy: [[0, 1], [0.12, 0.98], [0.24, 1.08], [0.38, 0.98], [0.5, 1.08], [0.66, 0.98], [0.8, 1.07], [1.0, 0.99], [1.16, 1.05], [1.7, 1]],
+			sx: [[0, 1], [0.12, 1.02], [0.24, 0.95], [0.38, 1.02], [0.5, 0.95], [0.66, 1.02], [0.8, 0.96], [1.0, 1.01], [1.16, 0.97], [1.7, 1]],
+			rot: [[0, 0], [0.2, 8], [0.45, -7], [0.7, 8], [0.95, -6], [1.2, 5], [1.45, -2], [1.7, 0]],
+			y: [[0, 0], [0.3, -22], [0.6, 8], [0.9, -18], [1.2, 5], [1.7, 0]],
+			bend: [[0, 0], [0.2, 0.35], [0.45, -0.35], [0.7, 0.3], [0.95, -0.25], [1.2, 0.2], [1.7, 0]],
+			tail: [[0, 0], [0.15, 28], [0.4, -28], [0.65, 26], [0.9, -24], [1.15, 18], [1.4, -10], [1.7, 0]],
+			pec: [[0, 0], [0.2, -26], [0.4, 22], [0.6, -26], [0.8, 22], [1.0, -20], [1.2, 14], [1.7, 0]],
+			lid: [[0, 0], [0.3, 0.4], [1.3, 0.4], [1.7, 0]],
+			fin: [[0, 1.3], [1.4, 1.3], [1.7, 0]],
+		},
+		ev: [[0.05, 'expr:laugh:1500'], [0.24, 'flare:0.9'], [0.26, 'bubbles:3'], [0.5, 'flare:0.7'], [0.8, 'flare:0.9'], [0.82, 'bubbles:3'], [1.16, 'flare:0.7']],
+	},
+	/** second tumble: head thrown back, a greedy gulp of the falling pieces */
+	gulp: {
+		dur: 0.6,
+		fadeIn: 0.04,
+		fadeOut: 0.14,
+		ch: {
+			jaw: [[0, 0], [0.1, 1.1, 'outCubic'], [0.2, -0.7, 'inCubic'], [0.34, 0.3], [0.46, -0.4], [0.6, 0]],
+			lunge: [[0, 0], [0.1, 36, 'outCubic'], [0.2, -40, 'inCubic'], [0.4, 0, 'outCubic'], [0.6, 0]],
+			rot: [[0, 0], [0.1, 11, 'outCubic'], [0.2, -8, 'inCubic'], [0.36, 3], [0.6, 0]],
+			sy: [[0, 1], [0.1, 0.93, 'outCubic'], [0.22, 1.12, 'inCubic'], [0.4, 0.97], [0.6, 1]],
+			sx: [[0, 1], [0.1, 1.05, 'outCubic'], [0.22, 0.92, 'inCubic'], [0.4, 1.02], [0.6, 1]],
+			tail: [[0, 0], [0.12, 26], [0.24, -24], [0.4, 10], [0.6, 0]],
+			eye: [[0, 0], [0.08, 1], [0.5, 1], [0.6, 0]],
+		},
+		ev: [[0.2, 'chomp'], [0.2, 'flare:1'], [0.22, 'bubbles:5']],
+	},
+	/** third tumble and beyond: he cannot believe it. Puffed up, shaking with greed, teeth chattering, fins rubbing */
+	greedy: {
+		dur: 1.0,
+		fadeIn: 0.06,
+		fadeOut: 0.18,
+		ch: {
+			// (puffs taller rather than longer, and a step toward the board: the tail stays inside the screen)
+			x: [[0, 0], [0.1, -22], ...tremble(0.1, 9, 20, 0.08, -22).slice(1, -1), [0.9, -22], [1.0, 0]],
+			rot: [[0, 0], [0.15, 12, 'outCubic'], [0.5, 7], [0.85, 11], [1.0, 0]],
+			sx: [[0, 1], [0.15, 1.06, 'outBack'], [0.85, 1.04], [1.0, 1]],
+			sy: [[0, 1], [0.15, 1.12, 'outBack'], [0.85, 1.08], [1.0, 1]],
+			pec: shake(0.1, 9, 34, 0.08),
+			tail: shake(0.1, 9, 30, 0.08),
+			jaw: [[0, 0], [0.15, 0.85, 'outCubic'], ...shake(0.15, 7, 0.3, 0.08, 0.6).slice(1, -1), [0.85, 0.7], [1.0, 0]],
+			eye: [[0, 1], [0.9, 1], [1.0, 0]],
+			fin: [[0, 1.5], [0.85, 1.5], [1.0, 0]],
+		},
+		ev: [[0.02, 'expr:laugh:1000'], [0.2, 'spark:8'], [0.2, 'flare:1.2'], [0.5, 'bubbles:5'], [0.6, 'flare:1.2']],
+	},
+};
+/** quick tremble keys that die away: n shakes of +-a every dt seconds starting at t0 */
+function tremble(t0: number, n: number, a: number, dt: number, rest = 0): Key[] {
+	const k: Key[] = [[t0, rest]];
+	for (let i = 0; i < n; i++) k.push([t0 + (i + 1) * dt, rest + (i % 2 ? -a : a) * (1 - i / (n + 1))]);
+	k.push([t0 + (n + 1) * dt, rest]);
+	return k;
+}
+const clipOf = (name: string): Clip | undefined => ACT[name] ?? CLIPS[name];
 const CH: Ch[] = ['x', 'y', 'rot', 'sx', 'sy', 'bend', 'tail', 'pec', 'jaw', 'reach', 'lunge', 'eye', 'lid', 'fin'];
 const REST: Partial<Record<Ch, number>> = { sx: 1, sy: 1 };
 const easeOf = (n?: string) => ((n && (ease as Record<string, (t: number) => number>)[n]) || ease.inOutQuad);
@@ -186,7 +403,7 @@ export class Mascot {
 	private now = 0;
 	private t = 0;
 	private lastDt = 16;
-	jawOpen = 0; // 0 rest (art), 1 wide, <0 shut
+	jawOpen = 0; // 0 rest (nearly shut, JAW_REST), ~0.55 the painted gape, 1 wide, <0 clamped shut
 	private jawTarget = 0;
 	private jawHoldUntil = 0;
 	private jawV = 0;
@@ -625,12 +842,17 @@ export class Mascot {
 		this.comeHome(true);
 		this.spinning = true;
 		this.teased = false;
+		const seq = ++this.spinSeq;
 		if (this.reduced || !this.built || this.speed >= 2) {
-			// turbo / reduced: a quick coil on the springs only, no acted clip
-			this.sy.v -= 1.6;
-			this.sx.v += 1.3;
-			this.oy.v += 140;
-			this.tilt.v -= 0.4;
+			// turbo / reduced: a quick coil on the springs only, no acted clip (was 5 % / 1 degree: invisible)
+			const a = this.reduced ? 0.5 : 1;
+			this.sy.v -= 2.8 * a;
+			this.sx.v += 2.4 * a;
+			this.oy.v += 300 * a;
+			this.ox.v -= 420 * a;
+			this.tilt.v -= 1.7 * a;
+			this.jawPulse(0.7, 90);
+			this.kickRope(-220 * a, 40 * a);
 			this.busy(500);
 			return;
 		}
@@ -639,9 +861,17 @@ export class Mascot {
 		let pick = pool[(Math.random() * pool.length) | 0];
 		if (pool.length > 1 && pick === this.lastSpinClip) pick = pool.find((n) => n !== pick)!;
 		this.lastSpinClip = pick;
-		// then lean in and watch the reels run
-		void this.play(pick).then(() => {
-			if (this.spinning && !this.isPlaying('tease')) void this.play('spinWatch');
+		// then lean in and watch the reels run: the loop fades in under the clip's own fade-out (a hold, no dip to rest)
+		void this.play(pick);
+		this.follow(pick, 'spinWatch', () => this.spinning && this.spinSeq === seq);
+	}
+	private spinSeq = 0;
+	/** when `from` reaches its fade-out, cross-fade into `to` (unless something else took over meanwhile) */
+	private follow(from: string, to: string, ok: () => boolean = () => true) {
+		const c = clipOf(from);
+		if (!c) return;
+		this.later(Math.max(0, (c.dur - (c.fadeOut ?? 0.2)) * 1000 - 20), () => {
+			if (this.isPlaying(from) && !this.playing.some((p) => !p.out && p.name !== from) && ok()) void this.play(to);
 		});
 	}
 	/** a spin that paid nothing: at most one reaction in three (never in turbo), alternating moods */
@@ -657,8 +887,13 @@ export class Mascot {
 	/** a tumble chain keeps paying: step 1 = gulp, 2+ = greedy wriggle */
 	cascade(step: number) {
 		if (!this.built || this.reduced || this.speed >= 2) return;
-		if (step <= 0) return;
-		void this.play(step === 1 ? 'gulp' : 'greedy', { keep: true });
+		this.flare(0.8 + Math.min(0.8, step * 0.3));
+		if (step <= 0) {
+			// first hold: he is still chewing the catch (bite -> chew); start it if the bite was skipped
+			if (!this.clipPlaying) void this.play('chew');
+			return;
+		}
+		void this.play(step === 1 ? 'gulp' : 'greedy');
 	}
 	/** the player changed the bet (dir) to `level` 0..1 of the range */
 	betChanged(dir: number, level: number) {
@@ -705,10 +940,22 @@ export class Mascot {
 			this.eyeWideTarget = 1;
 			this.lidTarget = 0;
 			this.swim = 1.8;
-			this.jawPulse(0.45, 400);
+			// the jolt that starts the tease: head thrown back, body swelling, lure flung up
+			const a = this.reduced ? 0.4 : 1;
+			this.ox.v += 260 * a;
+			this.tilt.v += 1.4 * a;
+			this.sy.v += 1.6 * a;
+			this.sx.v -= 1.2 * a;
+			this.flare(1.1);
+			this.kickRope(200 * a, -140 * a);
+			if (this.reduced || !this.built) this.jawPulse(0.7, 400);
 		} else {
-			this.tilt.v -= 0.25;
-			this.oy.v += 40;
+			// every reel that lands: a nod toward it (was 1 degree)
+			const a = this.reduced ? 0.4 : this.speed >= 2 ? 0.6 : 1;
+			this.tilt.v -= 1.1 * a;
+			this.oy.v += 110 * a;
+			this.sy.v -= 0.8 * a;
+			this.sx.v += 0.6 * a;
 		}
 		this.busy(strong ? 1500 : 400);
 	}
@@ -733,7 +980,14 @@ export class Mascot {
 	bite(at: PIXI.PointData) {
 		this.lookAt(at, 1100, 3);
 		this.comeHome(true);
-		void this.play('bite', { target: at });
+		this.flare(1);
+		if (this.reduced || !this.built) {
+			this.jawPulse(0.8, 140);
+			return;
+		}
+		void this.play('biteWin', { target: at, maxReach: BITE_REACH });
+		// then he chews it while the amount is on screen (not in turbo: the hold is too short)
+		if (this.speed < 2) this.follow('biteWin', 'chew', () => !this.spinning);
 	}
 	spotted(at: PIXI.PointData, strength = 1) {
 		this.legacy?.spotted(at, strength);
@@ -741,7 +995,19 @@ export class Mascot {
 		this.flare(0.6 + 0.4 * strength);
 		this.eyeWideTarget = 1;
 		this.later(500, () => (this.eyeWideTarget = 0));
-		this.oy.v -= 60;
+		if (strength >= 0.5 && this.built && !this.reduced && this.speed < 2) {
+			// acted recoil (once per ~0.3 s: pearls landing in a row re-flare the lure, they do not restart the jolt)
+			if (!this.playing.some((p) => p.name === 'spot' && p.t < 0.3) && !this.isPlaying('tease')) {
+				void this.play('spot');
+				this.follow('spot', 'spinWatch', () => this.spinning);
+			}
+		} else {
+			const a = (this.reduced ? 0.4 : 1) * (0.5 + strength);
+			this.oy.v -= 130 * a;
+			this.ox.v += 160 * a;
+			this.tilt.v += 0.9 * a;
+			this.sy.v += 0.9 * a;
+		}
 		this.busy(700);
 	}
 	happy(level = 0.5, at?: PIXI.PointData) {
@@ -849,14 +1115,15 @@ export class Mascot {
 	 * Play an authored clip (MawClips.ts). A new clip fades the others out; `target` (global) is where `reach`
 	 * channels lunge the mouth. Resolves when the clip ends (loops resolve when stopped).
 	 */
-	play(name: string, opts: { target?: PIXI.PointData; keep?: boolean } = {}): Promise<void> {
-		const clip = CLIPS[name];
+	play(name: string, opts: { target?: PIXI.PointData; keep?: boolean; maxReach?: number } = {}): Promise<void> {
+		const clip = clipOf(name);
 		if (!clip || this.legacy || !this.built || this.reduced) return Promise.resolve();
 		this.wake();
-		if (!opts.keep) for (const p of this.playing) p.out = Math.min(p.out || 1e9, clip.fadeIn ?? 0.12);
+		// the clip being replaced never leaves faster than 0.12 s, however sharp the new one's attack: no pose pop
+		if (!opts.keep) for (const p of this.playing) p.out = Math.min(p.out || 1e9, Math.max(0.12, clip.fadeIn ?? 0.12));
 		if (!clip.loop) this.busy(clip.dur * 1000 + 200);
 		return new Promise((done) =>
-			this.playing.push({ clip, name, t: 0, w: 0, out: 0, ev: 0, target: opts.target ? new PIXI.Point(opts.target.x, opts.target.y) : null, done }),
+			this.playing.push({ clip, name, t: 0, w: 0, out: 0, ev: 0, target: opts.target ? new PIXI.Point(opts.target.x, opts.target.y) : null, max: opts.maxReach ?? 560, done }),
 		);
 	}
 	/** fade a clip (or every clip) out */
@@ -936,7 +1203,7 @@ export class Mascot {
 						let vx = loc.x - (MOUTH.x - P0.x);
 						let vy = loc.y - (MOUTH.y - P0.y);
 						const len = Math.hypot(vx, vy);
-						const max = 560;
+						const max = p.max;
 						if (len > max) {
 							vx *= max / len;
 							vy *= max / len;
@@ -1320,8 +1587,9 @@ export class Mascot {
 		const jt = this.jawTarget + (c.jaw - this.jawTarget) * this.cJawW;
 		this.jawV += ((jt - this.jawOpen) * 420 - this.jawV * 26) * Math.min(s, 0.034);
 		this.jawOpen += this.jawV * Math.min(s, 0.034);
-		const ja = this.jawOpen >= 0 ? this.jawOpen * 0.27 : this.jawOpen * 0.07;
-		this.jaw.rotation = -ja;
+		// 0 = rest, shut most of the way (JAW_REST closes the painted gape); 1 = wide; below 0 the teeth lock
+		const jo = this.jawOpen;
+		this.jaw.rotation = clamp(jo >= 0 ? JAW_REST - jo * (JAW_REST + JAW_WIDE) : JAW_REST - jo * 0.3, -0.4, 0.56);
 		this.jaw.x = META._jawPivot.x - P0.x + this.lunge;
 		this.mouthL.x = META.mouth.x - P0.x + this.lunge * 0.6;
 
@@ -1496,6 +1764,11 @@ export class Mascot {
 		if (this.gaze && this.gaze.until > this.now) {
 			gx = this.gaze.x;
 			gy = this.gaze.y;
+		} else if (this.spinning) {
+			// reels running: the eye rides up and down the board in front of him
+			this.root.toGlobal(this.tmp2.set(-900 * Math.sign(this.faceDrawn || 1), Math.sin(this.now * 0.007) * 300), this.idleGaze);
+			gx = this.idleGaze.x;
+			gy = this.idleGaze.y;
 		} else if (this.now - this.pointerSeen < 2500) {
 			gx = this.pointer.x;
 			gy = this.pointer.y;
@@ -1527,6 +1800,8 @@ export class Mascot {
 		this.pupilS.position.set(tx2, ty2);
 		const dil = 1 + this.eyeWide * 0.25 - this.excitement * 0.12;
 		this.pupilS.scale.set((META.pupil.w / (this.pupilS.texture.width || 1)) * dil * (1 - Math.abs(gx2) * 0.12), (META.pupil.h / (this.pupilS.texture.height || 1)) * dil);
+		// a wide eye BULGES (the pupil alone does not read at game size)
+		this.eye.scale.set(1 + this.eyeWide * 0.14);
 		const lid = clamp(Math.max(this.lidLevel, this.blink));
 		const E = META._eye;
 		const lh = E.ry * 2 + 6;

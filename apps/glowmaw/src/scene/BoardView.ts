@@ -831,10 +831,26 @@ export class BoardView {
 		c.scale.set(0);
 		this.topLayer.addChild(c);
 		this.labels.push(c);
-		anim.tween({ duration: 440, delay: this.turbo ? 0 : 90, ease: ease.outBackBig }, (k) => {
-			c.scale.set(k);
-			flare.alpha = 1 - 0.55 * Math.min(1, k);
-		});
+		// the amount rolls up while the label pops, then the label keeps beating until it flies off
+		const full = this.hooks.formatWin(w.win);
+		anim
+			.tween({ duration: 440, delay: this.turbo ? 0 : 90, ease: ease.outBackBig }, (k) => {
+				if (c.destroyed) return;
+				c.scale.set(k);
+				flare.alpha = 1 - 0.55 * Math.min(1, k);
+				amount.text = k >= 0.98 ? full : this.hooks.formatWin(w.win * Math.min(1, Math.max(0, k)));
+			})
+			.then(() => {
+				if (c.destroyed) return;
+				amount.text = full;
+				const t0 = performance.now();
+				const stop = anim.onFrame(() => {
+					if (c.destroyed || !this.labels.includes(c)) return stop();
+					const u = (performance.now() - t0) / 1000;
+					amount.scale.set(1 + 0.07 * Math.sin(u * 11));
+					flare.alpha = 0.45 + 0.3 * Math.sin(u * 11);
+				});
+			});
 	}
 
 	clearWins() {

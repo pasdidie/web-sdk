@@ -103,7 +103,7 @@ const UI = {
 	buy: 0xffb22e,
 	buyHi: 0xffc85a,
 	buyText: 0x1a0d00,
-	fs: 0xff5cc4,
+	fs: 0xffc2ec,
 };
 
 const flat = (text: string, size: number, fill: number = UI.value, weight = '800', spacing = 0) => {
@@ -476,9 +476,10 @@ export class Readout extends PIXI.Container {
 	align: 'left' | 'center' = 'center';
 	constructor(title: string, public maxW = 190, private size = 28, chevron = false) {
 		super();
-		this.title = capLabel(title, Math.round(size * 0.56));
+		// short labels never go under 22 px (12.6 px in the 920 px Stake player)
+		this.title = capLabel(title, title.length <= 9 ? Math.max(22, Math.round(size * 0.56)) : Math.round(size * 0.56));
 		this.value = flat('', size, UI.value, '800');
-		this.title.y = -size * 0.52;
+		this.title.y = -size * 0.52 - (title.length <= 9 ? Math.max(0, 22 - size * 0.56) * 0.5 : 0);
 		this.value.y = size * 0.32;
 		this.addChild(this.title, this.value);
 		if (chevron) {
@@ -863,8 +864,8 @@ export class UiBar {
 	private barRect: Rect | null = null;
 	private t = 0;
 	private spin = new SpinButton(58);
-	private plus = new RoundButton('plus', 21);
-	private minus = new RoundButton('minus', 21);
+	private plus = new RoundButton('plus', 23);
+	private minus = new RoundButton('minus', 23);
 	private turbo = new RoundButton('speed0', 23);
 	private auto = new RoundButton('auto', 23);
 	private menu = new RoundButton('menu', 22, 'ghost');
@@ -1063,29 +1064,30 @@ export class UiBar {
 			// ---- portrait (900x1600 stage): features row, spin row, readout pill ----
 			G.position.set(0, 0);
 			G.scale.set(1);
-			const top = 1430;
-			const h = 140;
+			const top = 1436;
+			const h = 152;
 			const cy = top + h / 2;
 			this.rects.push({ x: 22, y: top, w: 856, h, r: 26 });
-			this.betInset = { x: 360, y: top + 16, w: 180, h: h - 32, r: 18, inset: true };
+			this.betInset = { x: 398, y: top + 16, w: 188, h: h - 32, r: 18, inset: true };
 			this.rects.push(this.betInset);
 			for (const r of [this.balance, this.win, this.bet, this.fsLeft]) r.setAlign('center');
 			P(this.menu, 72, cy, 1.5);
 			this.seps.push({ x: 122, y0: cy - 34, y1: cy + 34 });
-			P(this.balance, 228, cy, 1.1);
-			P(this.bet, 450, cy, 1.2);
-			P(this.fsLeft, 450, cy, 1.2);
-			P(this.win, 656, cy, 1.1);
-			this.seps.push({ x: 762, y0: cy - 34, y1: cy + 34 });
-			P(this.sound, 808, cy - 32, 1.3);
-			P(this.info, 808, cy + 32, 1.3);
+			// phone: readouts enlarged so labels reach ~13 px at 390 px wide (juries 2 and 3)
+			P(this.balance, 258, cy, 1.35);
+			P(this.bet, 492, cy, 1.5);
+			P(this.fsLeft, 492, cy, 1.3);
+			P(this.win, 678, cy, 1.35);
+			this.seps.push({ x: 766, y0: cy - 34, y1: cy + 34 });
+			P(this.sound, 816, cy - 36, 1.45);
+			P(this.info, 816, cy + 36, 1.45);
 			// spin row: autoplay, -, SPIN (hero), +, turbo
 			const sy = 1330;
-			P(this.auto, 104, sy, 1.35);
-			P(this.minus, 268, sy, 1.5);
-			P(this.spin, 450, sy, 1.25);
-			P(this.plus, 632, sy, 1.5);
-			P(this.turbo, 796, sy, 1.35);
+			P(this.auto, 96, sy, 1.7);
+			P(this.minus, 262, sy, 1.75);
+			P(this.spin, 450, sy - 6, 1.36);
+			P(this.plus, 638, sy, 1.75);
+			P(this.turbo, 804, sy, 1.7);
 			this.buy.resize(300, 76);
 			this.ante.resize(320, 76);
 			P(this.buy, 186, 1210);

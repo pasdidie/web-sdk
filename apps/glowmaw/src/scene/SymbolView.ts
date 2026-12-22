@@ -49,6 +49,7 @@ export class SymbolView {
 	squashX = 1;
 	squashY = 1;
 	pop = 1; // multiplicative scale used by animations
+	private holdT = -1; // ms since the win pop settled (-1: not held)
 	stretch = 0; // motion stretch while falling
 	bounceY = 0; // small hop after landing
 	exX = 0; // explode motion offsets / spin
@@ -100,6 +101,7 @@ export class SymbolView {
 		this.winT = -1;
 		this.idleT = -1;
 		this.pop = 1;
+		this.holdT = -1;
 		this.root.alpha = 1;
 		const style = SYMBOL_STYLE[raw.name] ?? SYMBOL_STYLE.L5;
 		let key = `sym_${raw.name}`;
@@ -187,7 +189,10 @@ export class SymbolView {
 			this.shine.visible = false;
 			this.shineMask.alpha = k < 1 && !this.winAnim ? 0.32 * Math.sin(k * Math.PI) : 0;
 		} else this.shineMask.alpha = 0;
-		const sc = idleS * this.pop;
+		// lit winners keep throbbing through the hold: a still lit board read as a freeze (juries 2 and 3)
+		if (this.holdT >= 0) this.holdT += dt;
+		const throb = this.holdT >= 0 ? 0.055 * Math.sin(this.holdT * 0.0125) * Math.min(1, this.holdT / 120) : 0;
+		const sc = idleS * (this.pop + throb);
 		const st = 1 + this.stretch;
 		this.body.scale.set((sc * this.squashX * wsx) / Math.sqrt(st), sc * this.squashY * st * wsy);
 		this.body.rotation = rot + this.exRot;
@@ -297,6 +302,7 @@ export class SymbolView {
 			this.pop = 1 + 0.12 * ease.outCubic(t) + 0.12 * Math.sin(Math.min(1, t * 1.6) * Math.PI);
 		});
 		this.pop = 1.12;
+		this.holdT = 0;
 	}
 
 	get artTexture() {
@@ -309,6 +315,7 @@ export class SymbolView {
 	 * jets away, the jelly contracts then bursts, the sea dragon darts off, the star spins out.
 	 */
 	async explode(style: ExplodeStyle = 'pop') {
+		this.holdT = -1;
 		this.highlight = 1;
 		switch (style) {
 			case 'shatter':
@@ -374,6 +381,7 @@ export class SymbolView {
 	}
 
 	clearHighlight() {
+		this.holdT = -1;
 		this.highlight = 0;
 		this.hot = 0;
 		this.winT = -1;
