@@ -759,8 +759,18 @@ export class FsPanel {
 		this.sub.text = 'FREE SPINS';
 		this.hint.text = hint ?? FS_HINT[kind];
 		await this.open();
-		anim.tween({ duration: 700, ease: ease.outElastic }, (t) => this.big.scale.set(this.k * (0.2 + 0.8 * t)));
-		await this.hold(autoplay ? 2200 : 3200);
+		// the count runs up to the award and keeps breathing: the panel read as a frozen loading screen (jury 2)
+		anim.tween({ duration: 700, ease: ease.outQuad }, (t) => {
+			this.big.text = `${Math.max(1, Math.round(spins * t))}`;
+			this.big.scale.set(this.k * (0.2 + 0.8 * ease.outElastic(t)));
+		});
+		const t0 = performance.now();
+		const stopPulse = anim.onFrame(() => {
+			const u = (performance.now() - t0) / 1000;
+			if (u > 0.75) this.big.scale.set(this.k * (1 + 0.06 * Math.sin((u - 0.75) * 5.2)));
+		});
+		await this.hold(autoplay ? 1500 : 2100);
+		stopPulse();
 		await this.close();
 	}
 	async retrigger(extra: number) {

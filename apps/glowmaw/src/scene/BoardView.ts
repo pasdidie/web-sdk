@@ -765,7 +765,7 @@ export class BoardView {
 		await Promise.all(pops);
 		// short hold on the lit swarm + label, then the labels fly into the win banner
 		// long enough for the authored win clips (AI-video sheets) to land their main beat
-		await sleep(this.turbo ? 220 : 820);
+		await sleep(this.turbo ? 220 : 620);
 	}
 
 	/** Swarm value labels fly into the win banner (target in topLayer coordinates). */

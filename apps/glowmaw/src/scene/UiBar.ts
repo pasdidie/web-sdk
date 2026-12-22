@@ -97,7 +97,7 @@ const UI = {
 	inset: 0x000000,
 	insetAlpha: 0.42,
 	edge: 0xffffff,
-	label: 0x8b98a8,
+	label: 0xa9e6f2,
 	accent: COLORS.cyan,
 	value: 0xffffff,
 	buy: 0xffb22e,
@@ -309,7 +309,7 @@ export class RoundButton extends Pressable {
 		this.art.visible = this.useArt;
 		this.drawDisc();
 		const onArt = this.useArt;
-		drawIcon(this.glyph, this.icon, this.r * (this.variant === 'ghost' ? 1.25 : onArt ? 0.95 : 1.05), this.active ? (onArt ? UI.accent : 0x04131a) : UI.value, 0.85);
+		drawIcon(this.glyph, this.icon, this.r * (this.variant === 'ghost' ? 1.25 : onArt ? 0.95 : 1.05), this.active ? (onArt ? UI.accent : 0x04131a) : UI.value, onArt ? 1.25 : 0.85);
 	}
 	private drawDisc() {
 		const r = this.r;
@@ -476,7 +476,7 @@ export class Readout extends PIXI.Container {
 	align: 'left' | 'center' = 'center';
 	constructor(title: string, public maxW = 190, private size = 28, chevron = false) {
 		super();
-		this.title = capLabel(title, Math.round(size * 0.5));
+		this.title = capLabel(title, Math.round(size * 0.56));
 		this.value = flat('', size, UI.value, '800');
 		this.title.y = -size * 0.52;
 		this.value.y = size * 0.32;
@@ -711,7 +711,7 @@ export class AnteToggle extends Pressable {
 			this.top.anchor.set(0, 0.5);
 			this.bottom.anchor.set(0, 0.5);
 			this.top.style.fontSize = h * 0.27;
-			this.bottom.style.fontSize = h * 0.18;
+			this.bottom.style.fontSize = h * 0.2;
 			this.top.position.set(lx, -h * 0.12);
 			this.bottom.position.set(lx, h * 0.18);
 			for (const t of [this.top, this.bottom]) {
@@ -733,7 +733,7 @@ export class AnteToggle extends Pressable {
 			this.top.anchor.set(0, 0.5);
 			this.bottom.anchor.set(0, 0.5);
 			this.top.style.fontSize = h * 0.27;
-			this.bottom.style.fontSize = h * 0.18;
+			this.bottom.style.fontSize = h * 0.2;
 			this.top.position.set(lx, -h * 0.12);
 			this.bottom.position.set(lx, h * 0.2);
 			for (const t of [this.top, this.bottom]) {
@@ -760,12 +760,19 @@ export class AnteToggle extends Pressable {
 	setActive(a: boolean) {
 		if (a === this.active) return;
 		this.active = a;
+		if (this.rawBottom) this.bottom.text = this.label();
 		this.redraw();
 	}
+	private rawBottom = '';
+	/** the state is written out (ON / OFF): a pink glow alone did not read as a switch (jury 2) */
+	private label() {
+		return `${this.active ? 'ON' : 'OFF'} · ${this.rawBottom}`;
+	}
 	setText(top: string, bottom: string) {
-		if (this.top.text === top && this.bottom.text === bottom) return;
+		if (this.top.text === top && this.rawBottom === bottom) return;
 		this.top.text = top;
-		this.bottom.text = bottom;
+		this.rawBottom = bottom;
+		this.bottom.text = this.label();
 		this.redraw();
 	}
 	update(dt = 16) {
@@ -1153,7 +1160,7 @@ export class UiBar {
 		this.msgTab.position.copyFrom(this.msg.position);
 		this.msgTab.scale.copyFrom(this.msg.scale);
 		// popups / FS intro-outro: the whole bar steps back
-		const dimTo = s.dim ? 0.4 : 1;
+		const dimTo = s.dim ? 0.7 : 1; // 0.4 made the readouts unreadable under panels (jury 2)
 		this.group.alpha += (dimTo - this.group.alpha) * 0.2;
 		for (const b of [this.plus, this.minus, this.turbo, this.auto, this.menu, this.sound, this.info]) b.update(dt);
 		this.spin.update(dt);

@@ -483,7 +483,7 @@
 	.m-port .stage { font-size: 15px; }
 
 	h2 { margin: 0; text-align: center; font-weight: 900; font-style: italic; letter-spacing: 0.08em; font-size: 1.75em; line-height: 1.15; color: #9ffcf3; text-shadow: 0 0 14px rgba(63, 245, 230, 0.9); }
-	h3 { margin: 0; font-size: 1.25em; line-height: 1.1; letter-spacing: 0.05em; font-weight: 900; font-style: italic; color: #ffd27a; text-shadow: 0 0 10px rgba(255, 184, 74, 0.7); }
+	h3 { margin: 0; font-size: 1.25em; line-height: 1.1; letter-spacing: 0.05em; font-weight: 900; font-style: italic; color: #9ffcf3; text-shadow: 0 0 10px rgba(63, 245, 230, 0.75); }
 	h4 { margin: 0.5em 0 0.15em; font-weight: 800; letter-spacing: 0.12em; font-size: 0.9em; color: #8fe9ff; }
 	p, li, td { text-wrap: pretty; margin: 0; font-size: 1em; line-height: 1.4; font-weight: 600; color: #d4ecf4; }
 	.lead { text-align: center; }
