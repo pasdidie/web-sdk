@@ -610,7 +610,7 @@ export class FsPanel {
 	private halo = new PIXI.Sprite(fx.glow());
 	private rays = new PIXI.Sprite(fx.rays());
 	private plaque = new Plaque(COLORS.magenta);
-	private title = makeText('', 62, { gold: true, glow: COLORS.magenta });
+	private title = makeText('', 62, { glow: COLORS.cyan, strokeWidth: 8 });
 	private big = makeText('', 150, { gold: true, glow: COLORS.amber });
 	private sub = makeText('', 30, { weight: '800', glow: COLORS.magenta });
 	private hint = makeText('', 22, { weight: '700', italic: false, glow: COLORS.cyan });

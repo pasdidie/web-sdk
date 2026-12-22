@@ -549,10 +549,10 @@ export class BuyButton extends Pressable {
 		super();
 		this.halo.anchor.set(0.5);
 		this.halo.blendMode = 'add';
-		this.halo.tint = 0xffb84a;
+		this.halo.tint = 0x6ff5ff;
 		this.aura.anchor.set(0.5);
 		this.aura.blendMode = 'add';
-		this.aura.tint = 0xffa53a;
+		this.aura.tint = 0xff7fd6;
 		this.addChild(this.halo, this.aura, this.plate);
 		if (hasArt('ui2_buy')) {
 			const mk = () => new PIXI.NineSliceSprite({ texture: tex('ui2_buy'), leftWidth: 170, rightWidth: 170, topHeight: 90, bottomHeight: 90 });
@@ -560,7 +560,7 @@ export class BuyButton extends Pressable {
 			// vector mask (a nine-slice sprite as mask breaks the WebGPU batcher)
 			this.sweep = new Sweep(null, 4300, 0.32);
 			this.addChild(this.art, this.sweep);
-			for (const t of [this.top, this.bottom]) t.style.stroke = { color: 0x3a1600, width: 5, join: 'round' };
+			for (const t of [this.top, this.bottom]) t.style.stroke = { color: 0x06222e, width: 5, join: 'round' };
 		} else for (const t of [this.top, this.bottom]) t.style.fill = UI.buyText;
 		this.addChild(this.top, this.bottom);
 		this.redraw();
