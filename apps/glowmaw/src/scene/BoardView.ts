@@ -796,8 +796,8 @@ export class BoardView {
 	private addLabel(w: WinEntry) {
 		const c = new PIXI.Container();
 		const tint = SYMBOL_STYLE[w.symbol]?.tint ?? COLORS.cyan;
-		const amount = makeText(this.hooks.formatWin(w.win), 58, { gold: true, glow: tint, strokeWidth: 9 });
-		amount.y = -14;
+		const amount = makeText(this.hooks.formatWin(w.win), 76, { gold: true, glow: tint, strokeWidth: 10 });
+		amount.y = -24;
 		const count = makeText(`${w.positions.length} ×`, 26, { glow: tint, strokeWidth: 5 });
 		const icon = new PIXI.Sprite(tex(`sym_${w.symbol}`, w.symbol));
 		icon.anchor.set(0.5);

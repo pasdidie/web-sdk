@@ -865,9 +865,9 @@ export class UiBar {
 	private info = new RoundButton('info', 22, 'ghost');
 	// review 6 (bar): values 34 design px (27 px at 1280), labels 17
 	private balance = new Readout('BALANCE', 205, 34);
-	private bet = new Readout('BET', 150, 34, true);
+	private bet = new Readout('BET', 150, 40, true);
 	private win = new Readout('WIN', 108, 34);
-	private fsLeft = new Readout('FREE SPINS LEFT', 150, 34);
+	private fsLeft = new Readout('FREE SPINS LEFT', 150, 40);
 	private lastWin = '';
 	private buy = new BuyButton();
 	private ante = new AnteToggle();
@@ -910,7 +910,6 @@ export class UiBar {
 			this.barGlow.anchor.set(0.5);
 			this.barGlow.blendMode = 'add';
 			this.barGlow.tint = UI.accent;
-			if (hasArt('ui2_toggle')) this.betArt = new PIXI.NineSliceSprite({ texture: tex('ui2_toggle'), leftWidth: 150, rightWidth: 150, topHeight: 100, bottomHeight: 100 });
 			this.group.addChild(this.barGlow, this.barArt, this.barSweep);
 			if (this.betArt) this.group.addChild(this.betArt);
 		}
@@ -960,6 +959,13 @@ export class UiBar {
 				continue;
 			}
 			if (p.inset) {
+				// jury 2: one flat strip, no box inside the bar; a hairline separates the bet block
+				const fs = !!this.fsShown;
+				g.moveTo(p.x, p.y + 12).lineTo(p.x, p.y + p.h - 12).stroke({ color: UI.edge, width: 1.5, alpha: 0.14 });
+				if (fs) g.roundRect(p.x + 8, p.y, p.w - 16, p.h, p.r).fill({ color: UI.fs, alpha: 0.1 });
+				continue;
+			}
+			if (p.inset) {
 				const fs = !!this.fsShown;
 				g.roundRect(p.x, p.y, p.w, p.h, p.r).fill({ color: UI.inset, alpha: UI.insetAlpha });
 				// free spins: the well takes a faint magenta glass tint (a hard pink outline read as a plain box)
@@ -991,8 +997,8 @@ export class UiBar {
 			const cy = 826;
 			const top = 776;
 			const h = 100;
-			this.rects.push({ x: 206, y: top, w: 908, h, r: 26 });
-			this.betInset = { x: 786, y: top + 10, w: 318, h: h - 20, r: 16, inset: true };
+			this.rects.push({ x: 206, y: top, w: 880, h, r: 26 });
+			this.betInset = { x: 770, y: top + 10, w: 306, h: h - 20, r: 16, inset: true };
 			this.rects.push(this.betInset);
 			P(this.menu, 258, cy, 1.3);
 			P(this.sound, 316, cy, 1.3);
@@ -1003,14 +1009,14 @@ export class UiBar {
 			this.fsLeft.setAlign('center');
 			P(this.balance, 432, cy);
 			P(this.win, 664, cy);
-			P(this.minus, 826, cy, 1.3);
-			P(this.bet, 946, cy);
-			P(this.fsLeft, 946, cy);
-			P(this.plus, 1066, cy, 1.3);
-			P(this.spin, 1196, cy);
+			P(this.minus, 812, cy, 1.3);
+			P(this.bet, 924, cy);
+			P(this.fsLeft, 924, cy);
+			P(this.plus, 1036, cy, 1.3);
+			P(this.spin, 1214, cy);
 			// clear of the spin ring (art radius ~80) with an even gap: the coral rings no longer touch
-			P(this.turbo, 1330, cy - 40, 1.3);
-			P(this.auto, 1330, cy + 40, 1.3);
+			P(this.turbo, 1350, cy - 40, 1.3);
+			P(this.auto, 1350, cy + 40, 1.3);
 			let gs = 1;
 			let gx = 0;
 			let gy = 0;
@@ -1062,10 +1068,10 @@ export class UiBar {
 			P(this.balance, 228, cy, 1.1);
 			P(this.bet, 450, cy, 1.2);
 			P(this.fsLeft, 450, cy, 1.2);
-			P(this.win, 668, cy, 1.1);
-			this.seps.push({ x: 772, y0: cy - 34, y1: cy + 34 });
-			P(this.sound, 826, cy - 32, 1.3);
-			P(this.info, 826, cy + 32, 1.3);
+			P(this.win, 656, cy, 1.1);
+			this.seps.push({ x: 762, y0: cy - 34, y1: cy + 34 });
+			P(this.sound, 808, cy - 32, 1.3);
+			P(this.info, 808, cy + 32, 1.3);
 			// spin row: autoplay, -, SPIN (hero), +, turbo
 			const sy = 1330;
 			P(this.auto, 104, sy, 1.35);

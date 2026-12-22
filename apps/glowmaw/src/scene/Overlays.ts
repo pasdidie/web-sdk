@@ -203,7 +203,9 @@ export class LureMeter {
 	set(v: number) {
 		this.lure = v;
 		// an unlit lure until the first orb is swallowed: "×0" read as a zero multiplier
-		this.value.text = v > 0 ? `×${v}` : '';
+		// an unlit lure reads ×1 (dim): the empty black ring looked like a broken asset (jury 2)
+		this.value.text = v > 0 ? `×${v}` : '×1';
+		this.value.tint = v > 0 ? 0xffffff : 0x8f86a8;
 		const w = this.value.width / this.value.scale.x;
 		this.value.scale.set(Math.min(1, 150 / w));
 	}
