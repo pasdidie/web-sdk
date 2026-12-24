@@ -29,63 +29,128 @@
 
 	const root = new PIXI.Container();
 	root.zIndex = 50;
-	const lineGfx = new PIXI.Graphics();
-	lineGfx.blendMode = 'add';
 	const ringLayer = new PIXI.Container();
 	const particles = new ParticleSystem(150);
-	root.addChild(lineGfx, ringLayer, particles.container);
+	root.addChild(ringLayer, particles.container);
 	parent.addToParent(root);
 
 	const tex = (key: string) => getFxTexture(app.stateApp.loadedAssets, key);
 	const reelBottom = SYMBOL_SIZE * BOARD_DIMENSIONS.y;
 
-	// ---- win lines --------------------------------------------------------
-	type ActiveLine = { points: FxPoint[]; age: number; durationMs: number };
+	// ---- win lines: a run of molten metal --------------------------------
+	// The line is painted forge fire (fx_molten from the FX sheet when loaded,
+	// else the Gemini fx_flame) stamped along the payline, laid along its
+	// tangent: a white-hot head runs from the board's left edge through every
+	// winning cell, the band behind it cools from straw to ember to dull red,
+	// and each cell flares when the head reaches it. No vector strokes.
+	type Stamp = { sprite: PIXI.Sprite; d: number; seed: number };
+	type ActiveLine = {
+		pts: FxPoint[];
+		cum: number[];
+		total: number;
+		nodeAt: number[];
+		lit: boolean[];
+		stamps: Stamp[];
+		age: number;
+		durationMs: number;
+	};
 	let lines: ActiveLine[] = [];
-
+	const lineLayer = new PIXI.Container();
+	root.addChildAt(lineLayer, 0);
+	const STEP = SYMBOL_SIZE * 0.16;
+	const RUN_MS = 340;
+	const bandTex = () =>
+		(app.stateApp.loadedAssets as Record<string, unknown> | undefined)?.['fx_molten'] ? tex('fx_molten') : tex('fx_flame');
+	const lerpColor = (a: number, b: number, k: number) => {
+		const ch = (s: number) => Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * k);
+		return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+	};
+	const HEAT = [0xfff4d0, 0xffc45a, EMBER, 0xb8380c];
+	const heatColor = (h: number) => {
+		const x = Math.max(0, Math.min(1, h)) * (HEAT.length - 1);
+		const i = Math.min(HEAT.length - 2, Math.floor(x));
+		return lerpColor(HEAT[i], HEAT[i + 1], x - i);
+	};
+	const pointAt = (l: ActiveLine, d: number) => {
+		let i = 1;
+		while (i < l.cum.length - 1 && l.cum[i] < d) i++;
+		const a = l.pts[i - 1];
+		const b = l.pts[i];
+		const seg = l.cum[i] - l.cum[i - 1] || 1;
+		const k = Math.max(0, Math.min(1, (d - l.cum[i - 1]) / seg));
+		return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, r: Math.atan2(b.y - a.y, b.x - a.x) };
+	};
+	const addLine = (points: FxPoint[], durationMs: number) => {
+		const nodes = [...points].sort((a, b) => a.x - b.x);
+		const pts = [{ x: nodes[0].x - SYMBOL_SIZE * 0.5, y: nodes[0].y }, ...nodes, { x: nodes[nodes.length - 1].x + SYMBOL_SIZE * 0.5, y: nodes[nodes.length - 1].y }];
+		const cum = [0];
+		for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+		const total = cum[cum.length - 1];
+		const t = bandTex();
+		const stamps: Stamp[] = [];
+		for (let d = 0; d <= total; d += STEP) {
+			const sprite = new PIXI.Sprite(t);
+			sprite.anchor.set(0.5);
+			sprite.blendMode = 'add';
+			sprite.alpha = 0;
+			lineLayer.addChild(sprite);
+			stamps.push({ sprite, d, seed: Math.random() * 1000 });
+		}
+		lines.push({ pts, cum, total, nodeAt: cum.slice(1, -1), lit: nodes.map(() => false), stamps, age: 0, durationMs });
+	};
 	const drawLines = () => {
-		lineGfx.clear();
-		for (const line of lines) {
-			const drawT = Math.min(line.age / 260, 1); // draw-on
-			const fadeStart = line.durationMs - 220;
-			const alpha = line.age > fadeStart ? Math.max(0, 1 - (line.age - fadeStart) / 220) : 1;
-			const pts = line.points;
-			if (pts.length < 2 || alpha <= 0) continue;
-			const segs = pts.length - 1;
-			const reach = drawT * segs;
-			const path: FxPoint[] = [pts[0]];
-			for (let i = 0; i < segs; i++) {
-				if (reach <= i) break;
-				const k = Math.min(reach - i, 1);
-				const a = pts[i];
-				const b = pts[i + 1];
-				path.push({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+		for (const l of lines) {
+			const run = Math.min(1, l.age / RUN_MS);
+			const eased = 1 - (1 - run) ** 2;
+			const head = eased * l.total;
+			const fadeStart = l.durationMs - 260;
+			const fade = l.age > fadeStart ? Math.max(0, 1 - (l.age - fadeStart) / 260) : 1;
+			const cool = Math.min(1, l.age / l.durationMs);
+			const t = l.stamps[0]?.sprite.texture;
+			const tw = t?.width || 1;
+			const th = t?.height || 1;
+			for (const s of l.stamps) {
+				if (s.d > head) {
+					s.sprite.alpha = 0;
+					continue;
+				}
+				const p = pointAt(l, s.d);
+				const behind = (head - s.d) / SYMBOL_SIZE; // cells behind the head
+				const flick = 0.82 + 0.18 * Math.sin(l.age / 55 + s.seed);
+				// the flame is painted upright: lay it along the line
+				s.sprite.position.set(p.x, p.y);
+				s.sprite.rotation = p.r + Math.PI / 2;
+				const thick = SYMBOL_SIZE * (0.3 + 0.12 * Math.max(0, 1 - behind)) * flick;
+				s.sprite.scale.set(thick / tw, (STEP * 2.6) / th);
+				s.sprite.tint = heatColor(Math.min(1, behind * 0.35 + cool * 0.55));
+				s.sprite.alpha = fade * (0.55 + 0.35 * flick);
 			}
-			const pulse = 0.85 + 0.15 * Math.sin(line.age / 70);
-			const stroke = (width: number, color: number, a: number) => {
-				lineGfx.moveTo(path[0].x, path[0].y);
-				for (let i = 1; i < path.length; i++) lineGfx.lineTo(path[i].x, path[i].y);
-				lineGfx.stroke({ width, color, alpha: a * alpha, cap: 'round', join: 'round' });
-			};
-			stroke(SYMBOL_SIZE * 0.22, AZURE, 0.18 * pulse);
-			stroke(SYMBOL_SIZE * 0.1, AZURE, 0.55 * pulse);
-			stroke(SYMBOL_SIZE * 0.035, 0xffffff, 0.95);
-			// travelling spark head while drawing
-			if (drawT < 1) {
-				const head = path[path.length - 1];
+			if (run < 1 && fade > 0) {
+				const hp = pointAt(l, head);
 				particles.spawn({
 					texture: tex('fx_spark'),
-					x: head.x,
-					y: head.y,
-					count: 2,
-					speed: [60, 220],
-					life: [250, 500],
+					x: hp.x,
+					y: hp.y,
+					count: 3,
+					speed: [80, 260],
+					gravity: 500,
+					life: [260, 520],
 					size: [10, 22],
-					tint: [AZURE_LIGHT, 0xffffff],
-					drag: 0.1,
+					tint: [0xfff4d0, GOLD, EMBER],
+					alignToVelocity: true,
+					stretch: 2.2,
 				});
 			}
+			l.nodeAt.forEach((at, i) => {
+				if (l.lit[i] || head < at) return;
+				l.lit[i] = true;
+				const p = l.pts[i + 1];
+				spawnRing(p.x, p.y, SYMBOL_SIZE * 0.45, SYMBOL_SIZE * 1.15, 420, GOLD);
+			});
 		}
+	};
+	const dropLine = (l: ActiveLine) => {
+		for (const s of l.stamps) s.sprite.destroy();
 	};
 
 	// ---- shockwave rings --------------------------------------------------
@@ -233,7 +298,7 @@
 				break;
 			}
 			case 'winLine': {
-				if (e.points.length >= 2) lines.push({ points: e.points, age: 0, durationMs: e.durationMs });
+				if (e.points.length >= 2) addLine(e.points, e.durationMs);
 				break;
 			}
 			case 'scatterLand': {
@@ -289,7 +354,12 @@
 		particles.update(dt);
 		updateRings(dt);
 		updateBeams(dt);
-		lines = lines.filter((l) => (l.age += dt) < l.durationMs);
+		lines = lines.filter((l) => {
+			l.age += dt;
+			if (l.age < l.durationMs) return true;
+			dropLine(l);
+			return false;
+		});
 		drawLines();
 		updateShake(dt);
 	};
@@ -319,6 +389,8 @@
 		rings = [];
 		for (const b of beams) b.sprite.destroy();
 		beams = [];
+		for (const l of lines) dropLine(l);
+		lines = [];
 		particles.destroy();
 	});
 </script>

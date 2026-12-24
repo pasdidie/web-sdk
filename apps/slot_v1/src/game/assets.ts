@@ -273,6 +273,18 @@ export default {
 	// Real Gemini-generated + chroma-keyed assets (see stake-slot/docs/ASSETS.md).
 	// Each is its own standalone sprite for now - packing into a real
 	// spritesheet is a later pipeline step (docs/ASSETS.md "reste a faire").
+	// Pre-blurred spin strip (tools/assets/make_blur.py)
+	sym_H1_blur: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_H1_blur.webp', import.meta.url).href },
+	sym_H2_blur: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_H2_blur.webp', import.meta.url).href },
+	sym_H3_blur: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_H3_blur.webp', import.meta.url).href },
+	sym_H4_blur: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_H4_blur.webp', import.meta.url).href },
+	sym_L1_blur: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_L1_blur.webp', import.meta.url).href },
+	sym_L2_blur: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_L2_blur.webp', import.meta.url).href },
+	sym_L3_blur: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_L3_blur.webp', import.meta.url).href },
+	sym_L4_blur: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_L4_blur.webp', import.meta.url).href },
+	sym_L5_blur: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_L5_blur.webp', import.meta.url).href },
+	sym_W_body_blur: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_W_body_blur.webp', import.meta.url).href },
+	sym_S_body_blur: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_S_body_blur.webp', import.meta.url).href },
 	sym_H1: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_H1.png', import.meta.url).href },
 	sym_H2: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_H2.png', import.meta.url).href },
 	sym_H3: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_H3.png', import.meta.url).href },

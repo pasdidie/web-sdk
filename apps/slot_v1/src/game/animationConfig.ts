@@ -65,6 +65,9 @@ export const ANIMATION_CONFIG = {
 		bounceOvershootRatio: 0.08, // ~8% overshoot then settle
 		bounceDurationMs: 175, // midpoint of the 150-200ms spec range
 		anticipationExtraMsPerReel: 800,
+		spinBlur: 4, // light extra smear at full speed: the strip itself is pre-blurred (sym_*_blur)
+		landSquash: 0.16, // peak squash of a column as it lands (fraction of its height)
+		landSquashSeconds: 0.45,
 	},
 	bigWin: {
 		// Thresholds are multiples of total bet; tune against real math once

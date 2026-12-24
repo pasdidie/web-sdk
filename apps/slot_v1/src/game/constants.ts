@@ -206,7 +206,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: h1Static,
 		static: h1Static,
-		spin: h1Static,
+		spin: { type: 'sprite', assetKey: 'sym_H1_blur', sizeRatios: h1Static.sizeRatios },
 		land: h1Static,
 	},
 	H2: {
@@ -218,7 +218,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: h2Static,
 		static: h2Static,
-		spin: h2Static,
+		spin: { type: 'sprite', assetKey: 'sym_H2_blur', sizeRatios: h2Static.sizeRatios },
 		land: h2Static,
 	},
 	H3: {
@@ -230,7 +230,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: h3Static,
 		static: h3Static,
-		spin: h3Static,
+		spin: { type: 'sprite', assetKey: 'sym_H3_blur', sizeRatios: h3Static.sizeRatios },
 		land: h3Static,
 	},
 	H4: {
@@ -242,7 +242,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: h4Static,
 		static: h4Static,
-		spin: h4Static,
+		spin: { type: 'sprite', assetKey: 'sym_H4_blur', sizeRatios: h4Static.sizeRatios },
 		land: h4Static,
 	},
 	H5: {
@@ -267,7 +267,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: l1Static,
 		static: l1Static,
-		spin: l1Static,
+		spin: { type: 'sprite', assetKey: 'sym_L1_blur', sizeRatios: l1Static.sizeRatios },
 		land: l1Static,
 	},
 	L2: {
@@ -279,7 +279,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: l2Static,
 		static: l2Static,
-		spin: l2Static,
+		spin: { type: 'sprite', assetKey: 'sym_L2_blur', sizeRatios: l2Static.sizeRatios },
 		land: l2Static,
 	},
 	L3: {
@@ -291,7 +291,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: l3Static,
 		static: l3Static,
-		spin: l3Static,
+		spin: { type: 'sprite', assetKey: 'sym_L3_blur', sizeRatios: l3Static.sizeRatios },
 		land: l3Static,
 	},
 	L4: {
@@ -303,7 +303,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: l4Static,
 		static: l4Static,
-		spin: l4Static,
+		spin: { type: 'sprite', assetKey: 'sym_L4_blur', sizeRatios: l4Static.sizeRatios },
 		land: l4Static,
 	},
 	L5: {
@@ -315,7 +315,7 @@ export const SYMBOL_INFO_MAP = {
 		},
 		postWinStatic: l5Static,
 		static: l5Static,
-		spin: l5Static,
+		spin: { type: 'sprite', assetKey: 'sym_L5_blur', sizeRatios: l5Static.sizeRatios },
 		land: l5Static,
 	},
 	W: {
@@ -336,13 +336,7 @@ export const SYMBOL_INFO_MAP = {
 			mode: 'idle',
 			sizeRatios: wSizeRatios,
 		},
-		spin: {
-			type: 'sprite-aura',
-			bodyKey: 'sym_W_body',
-			auraKey: 'sym_W_aura',
-			mode: 'idle',
-			sizeRatios: wSizeRatios,
-		},
+		spin: { type: 'sprite', assetKey: 'sym_W_body_blur', sizeRatios: wSizeRatios },
 		win: {
 			type: 'sprite-aura',
 			bodyKey: 'sym_W_body',
@@ -374,13 +368,7 @@ export const SYMBOL_INFO_MAP = {
 			mode: 'idle',
 			sizeRatios: sSizeRatios,
 		},
-		spin: {
-			type: 'sprite-aura',
-			bodyKey: 'sym_S_body',
-			auraKey: 'sym_S_aura',
-			mode: 'idle',
-			sizeRatios: sSizeRatios,
-		},
+		spin: { type: 'sprite', assetKey: 'sym_S_body_blur', sizeRatios: sSizeRatios },
 		win: {
 			type: 'sprite-aura',
 			bodyKey: 'sym_S_body',
