@@ -273,6 +273,30 @@ export default {
 	// Real Gemini-generated + chroma-keyed assets (see stake-slot/docs/ASSETS.md).
 	// Each is its own standalone sprite for now - packing into a real
 	// spritesheet is a later pipeline step (docs/ASSETS.md "reste a faire").
+	// Azure Anvil rework (Gemini lots R1/R2, tools/assets/rework_r1.py)
+	bg_base_far_off: { type: 'sprite', src: new URL('../../assets/sprites/aa/bg_base_far_off.webp', import.meta.url).href },
+	bg_base_mid_off: { type: 'sprite', src: new URL('../../assets/sprites/aa/bg_base_mid_off.webp', import.meta.url).href },
+	bg_free_far_off: { type: 'sprite', src: new URL('../../assets/sprites/aa/bg_free_far_off.webp', import.meta.url).href },
+	door_l: { type: 'sprite', src: new URL('../../assets/sprites/aa/door_l.webp', import.meta.url).href },
+	door_r: { type: 'sprite', src: new URL('../../assets/sprites/aa/door_r.webp', import.meta.url).href },
+	fx_azure: { type: 'sprite', src: new URL('../../assets/sprites/aa/fx_azure.webp', import.meta.url).href },
+	fx_burst: { type: 'sprite', src: new URL('../../assets/sprites/aa/fx_burst.webp', import.meta.url).href },
+	fx_embers: { type: 'sprite', src: new URL('../../assets/sprites/aa/fx_embers.webp', import.meta.url).href },
+	fx_impact: { type: 'sprite', src: new URL('../../assets/sprites/aa/fx_impact.webp', import.meta.url).href },
+	fx_molten: { type: 'sprite', src: new URL('../../assets/sprites/aa/fx_molten.webp', import.meta.url).href },
+	fx_smoke: { type: 'sprite', src: new URL('../../assets/sprites/aa/fx_smoke.webp', import.meta.url).href },
+	torvik_full: { type: 'sprite', src: new URL('../../assets/sprites/aa/torvik_full.webp', import.meta.url).href },
+	ui_bar: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_bar.webp', import.meta.url).href },
+	ui_btn_1: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_btn_1.webp', import.meta.url).href },
+	ui_btn_2: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_btn_2.webp', import.meta.url).href },
+	ui_btn_3: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_btn_3.webp', import.meta.url).href },
+	ui_btn_4: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_btn_4.webp', import.meta.url).href },
+	ui_buy: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_buy.webp', import.meta.url).href },
+	ui_pill_1: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_pill_1.webp', import.meta.url).href },
+	ui_pill_2: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_pill_2.webp', import.meta.url).href },
+	ui_pill_3: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_pill_3.webp', import.meta.url).href },
+	ui_spin_disc: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_spin_disc.webp', import.meta.url).href },
+	ui_spin_ring: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_spin_ring.webp', import.meta.url).href },
 	// Pre-blurred spin strip (tools/assets/make_blur.py)
 	sym_H1_blur: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_H1_blur.webp', import.meta.url).href },
 	sym_H2_blur: { type: 'sprite', src: new URL('../../assets/sprites/gemini/sym_H2_blur.webp', import.meta.url).href },

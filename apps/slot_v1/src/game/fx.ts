@@ -13,7 +13,7 @@ export type FxPoint = { x: number; y: number };
 
 export type FxEvent =
 	| { kind: 'reelLand'; reelIndex: number; heavy?: boolean }
-	| { kind: 'symbolWin'; points: FxPoint[]; special?: boolean }
+	| { kind: 'symbolWin'; points: FxPoint[]; special?: boolean; names?: string[] }
 	| { kind: 'winLine'; points: FxPoint[]; durationMs: number }
 	| { kind: 'scatterLand'; point: FxPoint }
 	/** Vertical light beam up a reel where a wild/scatter just landed. */

@@ -35,7 +35,11 @@
 			}
 		},
 		soundPressGeneral: () => sound.players.once.play({ name: 'sfx_btn_general' }),
-		soundPressBet: () => sound.players.once.play({ name: 'sfx_btn_spin' }),
+		// the hammer is lifted on press and strikes as the first reel drops
+		soundPressBet: () => {
+			sound.players.once.play({ name: 'spin_press' });
+			setTimeout(() => sound.players.once.play({ name: Math.random() < 0.5 ? 'spin_strike_1' : 'spin_strike_2' }), 120);
+		},
 		// scatterCounter
 		soundScatterCounterIncrease: () => (context.stateGame.scatterCounter = context.stateGame.scatterCounter + 1), // prettier-ignore
 		soundScatterCounterClear: () => (context.stateGame.scatterCounter = 0),

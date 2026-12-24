@@ -59,8 +59,13 @@
 	root.addChildAt(lineLayer, 0);
 	const STEP = SYMBOL_SIZE * 0.16;
 	const RUN_MS = 340;
-	const bandTex = () =>
-		(app.stateApp.loadedAssets as Record<string, unknown> | undefined)?.['fx_molten'] ? tex('fx_molten') : tex('fx_flame');
+	const bandTex = () => tex('fx_flame');
+	// the running head: the painted molten streak (fx_molten, head on its left), laid along the line
+	const headSprite = new PIXI.Sprite();
+	headSprite.anchor.set(0.22, 0.5);
+	headSprite.blendMode = 'add';
+	headSprite.visible = false;
+	lineLayer.addChild(headSprite);
 	const lerpColor = (a: number, b: number, k: number) => {
 		const ch = (s: number) => Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * k);
 		return (ch(16) << 16) | (ch(8) << 8) | ch(0);
@@ -127,6 +132,16 @@
 			}
 			if (run < 1 && fade > 0) {
 				const hp = pointAt(l, head);
+				const mt = (app.stateApp.loadedAssets as Record<string, unknown> | undefined)?.['fx_molten'] as PIXI.Texture | undefined;
+				if (mt) {
+					headSprite.texture = mt;
+					headSprite.visible = true;
+					headSprite.position.set(hp.x, hp.y);
+					headSprite.rotation = hp.r + Math.PI; // painted flying right-to-left
+					const k = (SYMBOL_SIZE * 1.3) / (mt.width || 1);
+					headSprite.scale.set(k);
+					headSprite.alpha = 1;
+				}
 				particles.spawn({
 					texture: tex('fx_spark'),
 					x: hp.x,
@@ -354,6 +369,7 @@
 		particles.update(dt);
 		updateRings(dt);
 		updateBeams(dt);
+		if (!lines.some((l) => l.age < RUN_MS)) headSprite.visible = false;
 		lines = lines.filter((l) => {
 			l.age += dt;
 			if (l.age < l.durationMs) return true;

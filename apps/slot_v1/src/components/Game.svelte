@@ -7,7 +7,14 @@
 	import { App, Sprite, REM } from 'pixi-svelte';
 	import { stateModal } from 'state-shared';
 
-	import { UI, UiGameName } from 'components-ui-pixi';
+	import { UI, UiGameName, setUiSkin, setMetalTextTheme } from 'components-ui-pixi';
+	import LayoutDesktopAnvil from './ui/LayoutDesktopAnvil.svelte';
+	import LayoutLandscapeAnvil from './ui/LayoutLandscapeAnvil.svelte';
+	import LayoutPortraitAnvil from './ui/LayoutPortraitAnvil.svelte';
+	import LayoutTabletAnvil from './ui/LayoutTabletAnvil.svelte';
+	import AnvilSpinArt from './ui/AnvilSpinArt.svelte';
+	import AnvilButtonArt from './ui/AnvilButtonArt.svelte';
+	import AnvilPill from './ui/AnvilPill.svelte';
 	import { GameVersion, Modals } from 'components-ui-html';
 	import PayTableContent from './PayTableContent.svelte';
 	import GameRulesContent from './GameRulesContent.svelte';
@@ -17,6 +24,7 @@
 	import EnableGameActor from './EnableGameActor.svelte';
 	import ResumeBet from './ResumeBet.svelte';
 	import Sound from './Sound.svelte';
+	import SoundFx from './SoundFx.svelte';
 	import Background from './BackgroundSprite.svelte';
 	import LoadingScreen from './LoadingScreen.svelte';
 	import BoardFrame from './BoardFrame.svelte';
@@ -30,6 +38,40 @@
 	import SideDecor from './SideDecor.svelte';
 
 	const context = getContext();
+
+	// Bet bar rework (review tag "Poor bet UI bar" x2): one slim strip of oiled
+	// iron with a bronze lip, steel pills, riveted round buttons and the anvil
+	// medallion SPIN whose rune ring turns, all from the Gemini UI kit
+	// (docs/REWORK_PROMPTS_R1.md #2), each piece with its own ambient life.
+	setUiSkin({
+		console: { key: 'ui_bar', slice: { left: 70, right: 70, top: 40, bottom: 40 } },
+		labelKey: 'ui_pill_1',
+		labelRatio: 778 / 227,
+		labelArt: AnvilPill,
+		buttonArt: AnvilButtonArt,
+		spinArt: AnvilSpinArt,
+		tightHitArea: true,
+		reelsSpinning: () => context.stateGame.board.some((reel) => reel.reelState.motion !== 'stopped'),
+		labelText: { label: 1.15, value: 1.4, labelY: 1, valueY: 30, valueFill: 0xffffff, valueMaxWidth: 0.82 },
+		uiFadeMs: 220,
+		uiSlidePx: 24,
+		layouts: {
+			desktop: LayoutDesktopAnvil,
+			landscape: LayoutLandscapeAnvil,
+			portrait: LayoutPortraitAnvil,
+			tablet: LayoutTabletAnvil,
+		},
+	});
+	// shared UI captions (menus, modals): the themed face instead of Cinzel,
+	// warm bronze to ivory, dark stroke so nothing reads gold on gold
+	setMetalTextTheme({
+		fontFamily: 'Metamorphous, serif',
+		colorStops: [0xfff3dc, 0xf0cf96, 0xd59a4c],
+		strokeColor: 0x0b0806,
+		fontWeight: '400',
+		buttonTextWidth: 0.62,
+		buttonGlyphScale: 2.6,
+	});
 	let showFeatureIntro = $state(true);
 
 	onMount(() => {
@@ -39,6 +81,9 @@
 		// FOUT/swap of its own -- if the font isn't loaded yet at draw time it
 		// silently falls back and stays that way until the Text re-renders).
 		document.fonts?.load('700 32px Cinzel');
+		document.fonts?.load('400 32px Metamorphous');
+		document.fonts?.load('700 32px "Barlow Condensed"');
+		document.fonts?.load('600 32px "Barlow Condensed"');
 		document.fonts?.load('600 24px Cinzel');
 	});
 
@@ -70,6 +115,7 @@
 			Ref: https://developer.chrome.com/blog/autoplay
 		-->
 		<Sound />
+		<SoundFx />
 
 		<MainContainer>
 			<SideDecor />

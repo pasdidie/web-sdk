@@ -95,7 +95,7 @@
 			);
 			const isScatterWin = names.includes('S');
 			const special = isScatterWin || names.includes('W');
-			fx.emit({ kind: 'symbolWin', points, special });
+			fx.emit({ kind: 'symbolWin', points, special, names });
 			if (!isScatterWin) {
 				const linePoints = [...points].sort((a, b) => a.x - b.x);
 				fx.emit({ kind: 'winLine', points: linePoints, durationMs: 1100 });
