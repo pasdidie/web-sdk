@@ -37,6 +37,11 @@
 	const iconKey = $derived(`icon_${props.icon}`);
 	const hasIcon = $derived(!!app.stateApp.loadedAssets?.[iconKey]);
 	const s = $derived(props.size);
+	// fit the glyph in a square box without squashing it (the minus is a wide bar)
+	const iconTex = $derived(app.stateApp.loadedAssets?.[iconKey] as { width: number; height: number } | undefined);
+	const ik = $derived(iconTex ? (s * 0.56) / Math.max(iconTex.width, iconTex.height) : 1);
+	const iw = $derived(iconTex ? iconTex.width * ik : s * 0.56);
+	const ih = $derived(iconTex ? iconTex.height * ik : s * 0.56);
 
 	const scale = new Tween(1, { duration: 130, easing: cubicOut });
 	$effect(() => {
@@ -72,10 +77,9 @@
 	/>
 	<Container rotation={spinAngle}>
 		{#if hasIcon}
-			<Sprite anchor={0.5} key={iconKey} width={s * 0.5} height={s * 0.5} tint={props.disabled ? 0x8f8f8f : 0xffffff} />
-			{#if on}
-				<Sprite anchor={0.5} key={iconKey} width={s * 0.5} height={s * 0.5} tint={0x3fb8ff} blendMode="add" alpha={0.6} />
-			{/if}
+			<Sprite anchor={0.5} key={iconKey} width={iw} height={ih} tint={props.disabled ? 0x8f8f8f : 0xffffff} />
+			<!-- the glyph's runes glow: warm at rest, azure when the toggle is on -->
+			<Sprite anchor={0.5} key={iconKey} width={iw} height={ih} tint={on ? 0x3fb8ff : 0x9fdcff} blendMode="add" alpha={on ? 0.65 : 0.18 + hover.current * 0.25} />
 		{:else}
 			<Text
 				anchor={0.5}

@@ -81,9 +81,18 @@
 		// FOUT/swap of its own -- if the font isn't loaded yet at draw time it
 		// silently falls back and stays that way until the Text re-renders).
 		
-		document.fonts?.load('400 32px Metamorphous');
-		document.fonts?.load('700 32px "Barlow Condensed"');
-		document.fonts?.load('600 32px "Barlow Condensed"');
+		// register the art-bible faces from the bundle (works in the game build and in
+		// Storybook, where app.html's @font-face is absent), then let Pixi re-measure
+		const faces: [string, string, string][] = [
+			['Metamorphous', new URL('../../fonts/metamorphous.ttf', import.meta.url).href, '400'],
+			['Barlow Condensed', new URL('../../fonts/barlowcondensed-semibold.ttf', import.meta.url).href, '600'],
+			['Barlow Condensed', new URL('../../fonts/barlowcondensed-bold.ttf', import.meta.url).href, '700'],
+		];
+		for (const [family, url, weight] of faces) {
+			if ([...(document.fonts ?? [])].some((f) => f.family.replace(/"/g, '') === family && f.weight === weight && f.status === 'loaded')) continue;
+			const face = new FontFace(family, `url(${url})`, { weight });
+			face.load().then((f) => document.fonts.add(f)).catch(() => {});
+		}
 		
 	});
 

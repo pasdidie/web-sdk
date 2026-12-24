@@ -81,6 +81,13 @@
 			alpha={flash.current}
 		/>
 	{/if}
+	{#if props.isSpin && has('icon_autoSpin')}
+		<!-- the spin glyph: the engraved twin arrows, turning with the ring's energy -->
+		<Container rotation={-angle * 0.35}>
+			<Sprite anchor={0.5} key="icon_autoSpin" width={D * 0.42} height={D * 0.42} {tint} />
+			<Sprite anchor={0.5} key="icon_autoSpin" width={D * 0.42} height={D * 0.42} tint={0x7fd6ff} blendMode="add" alpha={runeGlow * 0.8} />
+		</Container>
+	{/if}
 	{#if !props.isSpin}
 		<Text
 			anchor={0.5}

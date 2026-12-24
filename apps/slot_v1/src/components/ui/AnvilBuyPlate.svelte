@@ -89,8 +89,8 @@
 				<Sprite
 					anchor={{ x: 0.5, y: 0.92 }}
 					key="fx_azure"
-					x={-W * 0.43}
-					y={-H * 0.2}
+					x={-W * 0.385}
+					y={-H * 0.16}
 					width={W * 0.16 * (0.95 + 0.08 * flick)}
 					height={W * 0.22 * flick}
 					blendMode="add"

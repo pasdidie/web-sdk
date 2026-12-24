@@ -33,7 +33,7 @@
 	const CAP = 24;
 	const VAL = 40;
 	const TY = MID + 10;
-	const BUY_W = 236;
+	const BUY_W = 268;
 </script>
 
 <Container x={20}>
@@ -51,7 +51,7 @@
 		<Container x={150} y={MID + 6} scale={BTN}>
 			{@render props.buttonMenu({ anchor: 0.5 })}
 		</Container>
-		<Container x={360} y={MID + 4}>
+		<Container x={366} y={MID - 26}>
 			<AnvilBuyPlate width={BUY_W} anchor={0.5} />
 		</Container>
 		<AnvilReadout kind="balance" x={620} y={TY} width={250} labelSize={CAP} valueSize={VAL} />

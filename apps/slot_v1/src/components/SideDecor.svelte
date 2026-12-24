@@ -6,7 +6,7 @@
 	 *     Torvik, the rigged forge master (Torvik.svelte), reacting to the game
 	 *     trigger, wild/scatter wins).
 	 * Desktop/landscape: plaque left of the reel frame, mascot right of it.
-	 * Portrait: no side room -> plaque above the frame, mascot hidden.
+	 * Portrait: no side room -> plaque above the frame, a smaller Torvik under the frame's right corner.
  * During free spins the plaque turns into the FREE SPINS "current / total"
  * counter (replaces the template's FreeSpinCounter, which sat on top of it).
 	 * Rendered in a MainContainer *before* BoardFrame so it sits behind it.
@@ -43,11 +43,18 @@
 
 	// ---- mascot geometry -----------------------------------------------------
 	const MASCOT_RATIO = 0.62; // Torvik body width / height (arms swing past it)
-	const mascotH = $derived(Math.min(main.height * 0.64, frameH * 1.02));
+	// desktop / landscape: beside the frame, kept fully on screen (the hammer arm swings left of him)
+	const sideH = $derived(Math.min(main.height * 0.64, frameH * 1.02));
+	const sideX = $derived(
+		Math.min(layout.x + frameW / 2 + Math.max(sideH * MASCOT_RATIO * 0.42, sideRoom * 0.45), main.width - sideH * MASCOT_RATIO * 0.42),
+	);
+	// portrait: smaller, standing under the frame's right corner, above the buy plate row
+	const portraitH = $derived(main.height * 0.24);
+	const mascotH = $derived(portrait ? portraitH : sideH);
 	const mascotW = $derived(mascotH * MASCOT_RATIO);
-	const mascotX = $derived(layout.x + frameW / 2 + Math.max(mascotW * 0.42, sideRoom * 0.45));
-	const mascotBottom = $derived(layout.y + frameH * 0.5);
-	const showMascot = $derived(!portrait && sideRoom > mascotW * 0.5);
+	const mascotX = $derived(portrait ? layout.x + frameW * 0.3 : sideX);
+	const mascotBottom = $derived(portrait ? layout.y + frameH / 2 + main.height * 0.13 : layout.y + frameH * 0.5);
+	const showMascot = $derived(portrait || sideRoom > mascotW * 0.32);
 
 	// ---- free spins counter (same plaque) ------------------------------------
 	let fsActive = $state(false);
@@ -105,8 +112,8 @@
 			y={-plaqueH * 0.17}
 			text={plaqueTop}
 			style={{
-				fontFamily: 'Metamorphous, serif',
-				fontWeight: '400',
+				fontFamily: 'Barlow Condensed, sans-serif',
+				fontWeight: '600',
 				fontSize: plaqueW * 0.1,
 				fill: 0xcfe9ff,
 				letterSpacing: 2,
@@ -134,8 +141,8 @@
 			y={plaqueH * 0.2}
 			text={plaqueBottom}
 			style={{
-				fontFamily: 'Metamorphous, serif',
-				fontWeight: '400',
+				fontFamily: 'Barlow Condensed, sans-serif',
+				fontWeight: '600',
 				fontSize: plaqueW * 0.085,
 				fill: 0xcfe9ff,
 				letterSpacing: 3,
@@ -151,8 +158,8 @@
 			anchor={0.5}
 			text={`${plaqueTop} ${plaqueMain}`}
 			style={{
-				fontFamily: 'Metamorphous, serif',
-				fontWeight: '400',
+				fontFamily: 'Barlow Condensed, sans-serif',
+				fontWeight: '600',
 				fontSize: 30,
 				fill: 0xffe2a0,
 				letterSpacing: 2,

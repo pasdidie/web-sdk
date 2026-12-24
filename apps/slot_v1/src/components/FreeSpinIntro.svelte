@@ -59,7 +59,7 @@
 	const cover = $derived(Math.max(canvas.width / ART_W, canvas.height / ART_H) * push);
 	const plateW = $derived(Math.min(canvas.width * 0.7, 980));
 	const plateH = $derived(plateW * (233 / 1100));
-	const plateY = $derived(canvas.height * (canvas.height > canvas.width ? 0.7 : 0.76));
+	const plateY = $derived(canvas.height * (canvas.height > canvas.width ? 0.62 : 0.6));
 	// the anvil fire (centre bottom of the painting) flickers
 	const fire = $derived(0.35 + 0.25 * Math.sin(uiClock.t * 7.3) + 0.15 * Math.sin(uiClock.t * 13.1 + 1));
 </script>

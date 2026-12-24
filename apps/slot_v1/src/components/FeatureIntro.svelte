@@ -147,9 +147,9 @@
 						y={ph * 0.13}
 						text={panel.lines.join('\n')}
 						style={{
-							fontFamily: 'Metamorphous, serif',
+							fontFamily: 'Barlow Condensed, sans-serif',
 							fontWeight: '600',
-							fontSize: pw * 0.048,
+							fontSize: pw * 0.058,
 							fill: 0xcfe9ff,
 							align: 'center',
 							lineHeight: pw * 0.062,
@@ -165,9 +165,9 @@
 						scale={1 + 0.04 * Math.sin(time / 500)}
 						text={maxWinText}
 						style={{
-							fontFamily: 'Metamorphous, serif',
+							fontFamily: 'Barlow Condensed, sans-serif',
 							fontWeight: '700',
-							fontSize: pw * 0.15,
+							fontSize: pw * 0.17,
 							fill: 0xffe2a0,
 							stroke: { color: 0x120a04, width: 5 },
 							dropShadow: { color: 0x3fb6ff, blur: 16, distance: 0, alpha: 1, angle: 0 },
@@ -181,4 +181,4 @@
 	</Container>
 </MainContainer>
 
-<PressToContinue onpress={() => props.onclose()} />
+<PressToContinue lift={40} onpress={() => props.onclose()} />

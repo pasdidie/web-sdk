@@ -86,7 +86,10 @@
 				</MainContainer>
 
 
-				<PressToContinue onpress={() => (countUpCompleted ? oncomplete() : finishCountUp())} />
+				<!-- small wins count up and leave on their own; only the big win screens wait for a tap -->
+				{#if isBigWin}
+					<PressToContinue onpress={() => (countUpCompleted ? oncomplete() : finishCountUp())} />
+				{/if}
 			{/snippet}
 		</WinCountUpProvider>
 	{/if}

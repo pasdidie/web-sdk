@@ -9,6 +9,8 @@
 
 	type Props = {
 		onpress: () => void;
+		/** px above the bottom (default clears the bet bar) */
+		lift?: number;
 	};
 
 	const props: Props = $props();
@@ -30,12 +32,12 @@
 	<Text
 		anchor={{ x: 0.5, y: 1 }}
 		x={context.stateLayoutDerived.mainLayout().width * 0.5}
-		y={context.stateLayoutDerived.mainLayout().height - 40}
+		y={context.stateLayoutDerived.mainLayout().height - (props.lift ?? 150)}
 		alpha={pulse}
 		text={stateI18nDerived.translate('PRESS ANYWHERE TO CONTINUE')}
 		style={{
 			fontFamily: 'Metamorphous, serif',
-			fontWeight: '700',
+			fontWeight: '400',
 			fontSize: 34,
 			fill: 0xffe2a0,
 			letterSpacing: 4,
