@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * Win counter text in the game's Cinzel/gold style (replaces the template's
+	 * Win counter text in the game's Barlow Condensed style (replaces the template's
 	 * western "gold" bitmap font). Shrinks to fit `maxWidth` so long amounts
 	 * never spill out of the big-win plaque or over its title.
 	 */
@@ -18,7 +18,7 @@
 		anchor={0.5}
 		text={props.text}
 		style={{
-			fontFamily: 'Cinzel, serif',
+			fontFamily: 'Barlow Condensed, sans-serif',
 			fontWeight: '700',
 			fontSize: props.fontSize,
 			fill: 0xffe2a0,

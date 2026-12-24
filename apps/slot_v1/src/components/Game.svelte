@@ -76,15 +76,15 @@
 
 	onMount(() => {
 		context.stateLayout.showLoadingScreen = true;
-		// Kick off the Cinzel fetch in parallel with asset loading so it's
+		// Kick off the font fetch in parallel with asset loading so it's
 		// warm by the time any PixiJS Text actually draws (canvas text has no
 		// FOUT/swap of its own -- if the font isn't loaded yet at draw time it
 		// silently falls back and stays that way until the Text re-renders).
-		document.fonts?.load('700 32px Cinzel');
+		
 		document.fonts?.load('400 32px Metamorphous');
 		document.fonts?.load('700 32px "Barlow Condensed"');
 		document.fonts?.load('600 32px "Barlow Condensed"');
-		document.fonts?.load('600 24px Cinzel');
+		
 	});
 
 	context.eventEmitter.subscribeOnMount({
@@ -118,7 +118,7 @@
 		<SoundFx />
 
 		<MainContainer>
-			<SideDecor />
+			<SideDecor part="plaque" />
 		</MainContainer>
 
 		<MainContainer>
@@ -128,6 +128,11 @@
 		<MainContainer>
 			<Board />
 			<Anticipations />
+		</MainContainer>
+
+		<!-- Torvik stands beside the frame and may overlap it (hammer overhead) -->
+		<MainContainer>
+			<SideDecor part="mascot" />
 		</MainContainer>
 
 		<UI>

@@ -22,10 +22,7 @@
 </script>
 
 {#if transitioning}
-	<TransitionAnimation
-		oncomplete={() => {
-			oncomplete();
-			transitioning = false;
-		}}
-	/>
+	<!-- the flow resumes as soon as the doors are shut (the scene swaps behind them);
+	     the doors then open on their own -->
+	<TransitionAnimation oncovered={() => oncomplete()} oncomplete={() => (transitioning = false)} />
 {/if}

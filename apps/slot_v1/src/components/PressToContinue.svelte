@@ -14,7 +14,7 @@
 	const props: Props = $props();
 	const context = getContext();
 
-	// Our own Cinzel label instead of the SDK example's pre-rendered
+	// Our own Metamorphous label instead of the SDK example's pre-rendered
 	// "press anywhere" sprite (template art in another style).
 	let pulse = $state(1);
 	onMount(() => {
@@ -34,7 +34,7 @@
 		alpha={pulse}
 		text={stateI18nDerived.translate('PRESS ANYWHERE TO CONTINUE')}
 		style={{
-			fontFamily: 'Cinzel, serif',
+			fontFamily: 'Metamorphous, serif',
 			fontWeight: '700',
 			fontSize: 34,
 			fill: 0xffe2a0,

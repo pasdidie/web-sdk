@@ -109,6 +109,9 @@
 	};
 	const ringAlpha = (r: Ring) => (r.age < 0 ? 0 : 1 - r.age / r.life);
 
+	// tiers 1..5 -> the four painted plates (the top tier is LEGENDARY)
+	const PLATE_RATIO = 330 / 1400;
+	const plateKey = $derived(['bigwin_t1', 'bigwin_t2', 'bigwin_t3', 'bigwin_t3', 'bigwin_t4'][tier - 1]);
 	const emberRate = $derived(30 + tier * 28); // particles per second
 	let emberCarry = 0;
 </script>
@@ -191,20 +194,25 @@
 		filters={[glow]}
 	/>
 	{#if props.title}
-		<Container y={-bannerHeight * 0.62} scale={titleScale.current}>
-			<Text
-				anchor={0.5}
-				text={props.title}
-				style={{
-					fontFamily: 'Cinzel, serif',
-					fontWeight: '700',
-					fontSize: SYMBOL_SIZE * (0.62 + tier * 0.05),
-					fill: 0xffe2a0,
-					stroke: { color: 0x1a0d04, width: SYMBOL_SIZE * 0.07 },
-					letterSpacing: 6,
-					dropShadow: { color: 0x3fb6ff, blur: 18, distance: 0, alpha: 0.95, angle: 0 },
-				}}
-			/>
+		<!-- painted tier plate (BIG / MEGA / EPIC / LEGENDARY), swaps with a pop on every tier-up -->
+		<Container y={-bannerHeight * 0.66} scale={titleScale.current}>
+			{#if context.stateApp?.loadedAssets?.[plateKey]}
+				<Sprite anchor={0.5} key={plateKey} width={bannerWidth * 0.92} height={bannerWidth * 0.92 * PLATE_RATIO} />
+				<Sprite anchor={0.5} key={plateKey} width={bannerWidth * 0.92} height={bannerWidth * 0.92 * PLATE_RATIO} blendMode="add" alpha={0.12 + 0.12 * Math.sin(time / 260)} />
+			{:else}
+				<Text
+					anchor={0.5}
+					text={props.title}
+					style={{
+						fontFamily: 'Metamorphous, serif',
+						fontWeight: '400',
+						fontSize: SYMBOL_SIZE * (0.62 + tier * 0.05),
+						fill: 0xffe2a0,
+						stroke: { color: 0x1a0d04, width: SYMBOL_SIZE * 0.07 },
+						letterSpacing: 4,
+					}}
+				/>
+			{/if}
 		</Container>
 	{/if}
 	{@render props.children()}

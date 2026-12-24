@@ -46,7 +46,7 @@
 			anchor={0.5}
 			{text}
 			style={{
-				fontFamily: 'Cinzel, serif',
+				fontFamily: 'Barlow Condensed, sans-serif',
 				fontWeight: '700',
 				fontSize: SYMBOL_SIZE * 0.5,
 				fill: 0xffe2a0,

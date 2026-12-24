@@ -11,6 +11,9 @@
 	import { SECOND } from 'constants-shared/time';
 
 	import AmbientEmbers from './AmbientEmbers.svelte';
+	import LitPlane from './LitPlane.svelte';
+	import { fx } from '../game/fx';
+	import { cubicOut } from 'svelte/easing';
 	import { getContext } from '../game/context';
 	import { ANIMATION_CONFIG, prefersReducedMotion } from '../game/animationConfig';
 
@@ -48,29 +51,43 @@
 	});
 
 	const overWidth = $derived(canvas.width * 1.1);
+
+	// forge flare: the painted fires blaze up with the game (hammer strike on spin,
+	// heavy reel landings, big wins), then settle back to their own flicker
+	const flare = new Tween(0, { duration: 900, easing: cubicOut });
+	const blaze = (v: number) => {
+		flare.set(Math.max(flare.current, v), { duration: 90 }).then(() => flare.set(0, { duration: 1100 }));
+	};
+	$effect(() =>
+		fx.subscribe((e) => {
+			if (e.kind === 'forgeStrike') blaze(0.8);
+			else if (e.kind === 'reelLand' && e.heavy) blaze(0.5);
+			else if (e.kind === 'bigWinStart') blaze(1);
+			else if (e.kind === 'mascotCheer') blaze(0.6);
+		}),
+	);
+	// a spin starts = the hammer strike (the mascot rig listens to the same event)
+	let wasSpinning = false;
+	$effect(() => {
+		const spinning = context.stateGame.board.some((r) => r.reelState.motion !== 'stopped');
+		if (spinning && !wasSpinning) fx.emit({ kind: 'forgeStrike' });
+		wasSpinning = spinning;
+	});
 </script>
 
 <Rectangle {...canvas} backgroundColor={0x000000} zIndex={-3} />
 
 <FadeContainer show={showBase} duration={SECOND} zIndex={-2}>
-	{#if hasAsset('bg_base_far')}
-	<Sprite anchor={0.5} x={canvas.width / 2} y={canvas.height / 2} width={canvas.width} height={canvas.height} key="bg_base_far" />
-	{/if}
-	{#if hasAsset('bg_base_mid')}
-	<Sprite anchor={0.5} x={canvas.width / 2 + midX.current} y={canvas.height / 2} width={overWidth} height={canvas.height} key="bg_base_mid" />
-	{/if}
+	<LitPlane plane="bg_base_far" x={canvas.width / 2} y={canvas.height / 2} width={canvas.width} height={canvas.height} flare={flare.current} />
+	<LitPlane plane="bg_base_mid" x={canvas.width / 2 + midX.current} y={canvas.height / 2} width={overWidth} height={canvas.height} flare={flare.current} />
 	{#if hasAsset('bg_base_near')}
 	<Sprite anchor={0.5} x={canvas.width / 2 + nearX.current} y={canvas.height / 2} width={overWidth} height={canvas.height} key="bg_base_near" />
 	{/if}
 </FadeContainer>
 
 <FadeContainer show={showFree} duration={SECOND} zIndex={-1}>
-	{#if hasAsset('bg_free_far')}
-	<Sprite anchor={0.5} x={canvas.width / 2} y={canvas.height / 2} width={canvas.width} height={canvas.height} key="bg_free_far" />
-	{/if}
-	{#if hasAsset('bg_free_mid')}
-	<Sprite anchor={0.5} x={canvas.width / 2 + midX.current} y={canvas.height / 2} width={overWidth} height={canvas.height} key="bg_free_mid" />
-	{/if}
+	<LitPlane plane="bg_free_far" x={canvas.width / 2} y={canvas.height / 2} width={canvas.width} height={canvas.height} flare={flare.current} />
+	<LitPlane plane="bg_free_mid" x={canvas.width / 2 + midX.current} y={canvas.height / 2} width={overWidth} height={canvas.height} flare={flare.current} />
 	{#if hasAsset('bg_free_near')}
 	<Sprite anchor={0.5} x={canvas.width / 2 + nearX.current} y={canvas.height / 2} width={overWidth} height={canvas.height} key="bg_free_near" />
 	{/if}

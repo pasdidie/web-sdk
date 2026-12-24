@@ -199,7 +199,7 @@
 				anchor={0.5}
 				text={props.label}
 				style={{
-					fontFamily: 'Cinzel, serif',
+					fontFamily: 'Barlow Condensed, sans-serif',
 					fontWeight: '700',
 					fontSize: plateH * 0.62,
 					fill: 0xffe2a0,

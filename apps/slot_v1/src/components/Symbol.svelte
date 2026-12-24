@@ -71,15 +71,14 @@
 {/if}
 
 {#if props.rawSymbol.multiplier}
-	<NumberPopSprite x={props.x} y={props.y}>
-		<Sprite anchor={0.5} key="badge_mult" width={SYMBOL_SIZE * 0.55} height={SYMBOL_SIZE * 0.55} />
-		<BitmapText
-			anchor={0.5}
-			text={`${props.rawSymbol.multiplier}X`}
-			style={{
-				fontFamily: 'gold',
-				fontSize: 50,
-			}}
-		/>
+	<!-- painted forged badge per value (x2 x3 x5 x10, Gemini R2), bottom right of the wild -->
+	{@const badge = `badge_x${props.rawSymbol.multiplier}`}
+	<NumberPopSprite x={(props.x ?? 0) + SYMBOL_SIZE * 0.3} y={(props.y ?? 0) + SYMBOL_SIZE * 0.3}>
+		{#if context.stateApp?.loadedAssets?.[badge]}
+			<Sprite anchor={0.5} key={badge} width={SYMBOL_SIZE * 0.5} height={SYMBOL_SIZE * 0.5} />
+		{:else}
+			<Sprite anchor={0.5} key="badge_mult" width={SYMBOL_SIZE * 0.55} height={SYMBOL_SIZE * 0.55} />
+			<BitmapText anchor={0.5} text={`${props.rawSymbol.multiplier}X`} style={{ fontFamily: 'gold', fontSize: 50 }} />
+		{/if}
 	</NumberPopSprite>
 {/if}

@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-	import { Text } from 'pixi-svelte';
+	import { Container, Sprite, Text } from 'pixi-svelte';
 	import { FadeContainer, WinCountUpProvider } from 'components-pixi';
 	import { stateI18nDerived } from 'state-shared';
 	import { bookEventAmountToCurrencyString } from 'utils-shared/amount';
@@ -17,24 +17,25 @@
 	import { OnMount } from 'components-shared';
 
 	import { getContext } from '../game/context';
-	import FreeSpinAnimation from './FreeSpinAnimationSprite.svelte';
 	import NumberPopSprite from './NumberPopSprite.svelte';
 	import PressToContinue from './PressToContinue.svelte';
 	import WinCoins from './WinCoins.svelte';
 	import WinAmountText from './WinAmountText.svelte';
 
 	const titleStyle = (fontSize: number) => ({
-		fontFamily: 'Cinzel, serif',
-		fontWeight: '700' as const,
+		fontFamily: 'Metamorphous, serif',
 		fontSize,
 		fill: 0xffe2a0,
 		letterSpacing: 3,
 		align: 'center' as const,
 		stroke: { color: 0x1a0d04, width: Math.max(4, fontSize * 0.1) },
-		dropShadow: { color: 0x3fb6ff, blur: 12, distance: 0, alpha: 0.9, angle: 0 },
 	});
 
 	const context = getContext();
+	const canvas = $derived(context.stateLayoutDerived.canvasSizes());
+	const cover = $derived(Math.max(canvas.width / 1920, canvas.height / 1080));
+	const plateW = $derived(Math.min(canvas.width * 0.72, 1000));
+	const plateH = $derived(plateW * (233 / 1100));
 
 	let show = $state(true);
 	let amount = $state(0);
@@ -61,33 +62,34 @@
 			{#snippet children({ countUpAmount, startCountUp, finishCountUp, countUpCompleted })}
 				<OnMount onmount={() => startCountUp()} />
 
-				<CanvasSizeRectangle backgroundColor={0x000000} backgroundAlpha={0.5} />
+				<!-- outro page: the bonus key art, dimmed, the total engraved on the iron plate -->
+				{#if context.stateApp?.loadedAssets?.['bonus_intro']}
+					<Sprite key="bonus_intro" anchor={0.5} x={canvas.width / 2} y={canvas.height / 2} width={1920 * cover} height={1080 * cover} />
+				{/if}
+				<CanvasSizeRectangle backgroundColor={0x05070b} backgroundAlpha={0.55} />
 
-				<FreeSpinAnimation>
-					{#snippet children({ sizes })}
-						<Text
-							anchor={{ x: 0.5, y: 1 }}
-							y={-sizes.width * (isBigWin ? 0.17 : 0.12)}
-							text={stateI18nDerived.translate(isBigWin ? 'FREE SPINS COMPLETE' : 'WIN')}
-							style={titleStyle(sizes.width * 0.06)}
+				<Container x={canvas.width / 2} y={canvas.height * 0.5}>
+					<Text
+						anchor={{ x: 0.5, y: 1 }}
+						y={-plateH * 0.62}
+						text={stateI18nDerived.translate(isBigWin ? 'FREE SPINS COMPLETE' : 'WIN')}
+						style={titleStyle(plateW * 0.07)}
+					/>
+					<Sprite key="fs_plate" anchor={0.5} width={plateW} height={plateH} />
+					<NumberPopSprite>
+						<WinAmountText
+							text={bookEventAmountToCurrencyString(countUpAmount)}
+							fontSize={plateH * 0.62}
+							maxWidth={plateW * 0.72}
 						/>
-
-						<NumberPopSprite>
-							<WinAmountText
-								text={bookEventAmountToCurrencyString(countUpAmount)}
-								fontSize={sizes.width * 0.13}
-								maxWidth={sizes.width * 0.62}
-							/>
-						</NumberPopSprite>
-
-						<Text
-							anchor={{ x: 0.5, y: 0 }}
-							y={sizes.width * 0.14}
-							text={stateI18nDerived.translate('TOTAL WIN')}
-							style={titleStyle(sizes.width * 0.045)}
-						/>
-					{/snippet}
-				</FreeSpinAnimation>
+					</NumberPopSprite>
+					<Text
+						anchor={{ x: 0.5, y: 0 }}
+						y={plateH * 0.62}
+						text={stateI18nDerived.translate('TOTAL WIN')}
+						style={titleStyle(plateW * 0.05)}
+					/>
+				</Container>
 
 				<WinCoins emit={!countUpCompleted} levelAlias={winLevelData?.alias} />
 

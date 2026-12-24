@@ -131,7 +131,7 @@
 					y={ph * 0.08}
 					text={panel.title}
 					style={{
-						fontFamily: 'Cinzel, serif',
+						fontFamily: 'Metamorphous, serif',
 						fontWeight: '700',
 						fontSize: pw * 0.095,
 						fill: 0xffe2a0,
@@ -147,7 +147,7 @@
 						y={ph * 0.13}
 						text={panel.lines.join('\n')}
 						style={{
-							fontFamily: 'Cinzel, serif',
+							fontFamily: 'Metamorphous, serif',
 							fontWeight: '600',
 							fontSize: pw * 0.048,
 							fill: 0xcfe9ff,
@@ -165,7 +165,7 @@
 						scale={1 + 0.04 * Math.sin(time / 500)}
 						text={maxWinText}
 						style={{
-							fontFamily: 'Cinzel, serif',
+							fontFamily: 'Metamorphous, serif',
 							fontWeight: '700',
 							fontSize: pw * 0.15,
 							fill: 0xffe2a0,

@@ -1,0 +1,436 @@
+{
+ "bg_base_far": {
+  "size": [
+   2752,
+   1536
+  ],
+  "off": "bg_base_far_off",
+  "lights": [
+   {
+    "key": "bg_base_far_l0",
+    "box": [
+     0,
+     734,
+     1448,
+     802
+    ],
+    "kind": "lava",
+    "strength": 0.325
+   },
+   {
+    "key": "bg_base_far_l1",
+    "box": [
+     49,
+     614,
+     632,
+     721
+    ],
+    "kind": "fire",
+    "strength": 0.203
+   },
+   {
+    "key": "bg_base_far_l2",
+    "box": [
+     2129,
+     731,
+     476,
+     662
+    ],
+    "kind": "fire",
+    "strength": 0.24
+   },
+   {
+    "key": "bg_base_far_l3",
+    "box": [
+     1654,
+     1308,
+     502,
+     228
+    ],
+    "kind": "lava",
+    "strength": 0.154
+   },
+   {
+    "key": "bg_base_far_l4",
+    "box": [
+     703,
+     822,
+     221,
+     361
+    ],
+    "kind": "fire",
+    "strength": 0.19
+   },
+   {
+    "key": "bg_base_far_l5",
+    "box": [
+     1576,
+     886,
+     209,
+     186
+    ],
+    "kind": "fire",
+    "strength": 0.198
+   },
+   {
+    "key": "bg_base_far_l6",
+    "box": [
+     980,
+     891,
+     181,
+     173
+    ],
+    "kind": "fire",
+    "strength": 0.18
+   },
+   {
+    "key": "bg_base_far_l7",
+    "box": [
+     2287,
+     1278,
+     171,
+     139
+    ],
+    "kind": "lava",
+    "strength": 0.134
+   },
+   {
+    "key": "bg_base_far_l8",
+    "box": [
+     2121,
+     1107,
+     97,
+     113
+    ],
+    "kind": "fire",
+    "strength": 0.326
+   },
+   {
+    "key": "bg_base_far_l9",
+    "box": [
+     2113,
+     1273,
+     120,
+     122
+    ],
+    "kind": "fire",
+    "strength": 0.243
+   },
+   {
+    "key": "bg_base_far_l10",
+    "box": [
+     2113,
+     689,
+     90,
+     92
+    ],
+    "kind": "fire",
+    "strength": 0.223
+   }
+  ]
+ },
+ "bg_base_mid": {
+  "size": [
+   2752,
+   1536
+  ],
+  "off": "bg_base_mid_off",
+  "lights": [
+   {
+    "key": "bg_base_mid_l0",
+    "box": [
+     0,
+     937,
+     624,
+     599
+    ],
+    "kind": "fire",
+    "strength": 0.253
+   },
+   {
+    "key": "bg_base_mid_l1",
+    "box": [
+     103,
+     244,
+     320,
+     394
+    ],
+    "kind": "fire",
+    "strength": 0.306
+   },
+   {
+    "key": "bg_base_mid_l2",
+    "box": [
+     2338,
+     263,
+     272,
+     366
+    ],
+    "kind": "fire",
+    "strength": 0.377
+   },
+   {
+    "key": "bg_base_mid_l3",
+    "box": [
+     1834,
+     549,
+     165,
+     216
+    ],
+    "kind": "fire",
+    "strength": 0.421
+   },
+   {
+    "key": "bg_base_mid_l4",
+    "box": [
+     748,
+     541,
+     158,
+     220
+    ],
+    "kind": "fire",
+    "strength": 0.464
+   },
+   {
+    "key": "bg_base_mid_l5",
+    "box": [
+     351,
+     695,
+     135,
+     153
+    ],
+    "kind": "fire",
+    "strength": 0.258
+   },
+   {
+    "key": "bg_base_mid_l6",
+    "box": [
+     1664,
+     696,
+     114,
+     146
+    ],
+    "kind": "fire",
+    "strength": 0.435
+   },
+   {
+    "key": "bg_base_mid_l7",
+    "box": [
+     987,
+     698,
+     110,
+     143
+    ],
+    "kind": "fire",
+    "strength": 0.435
+   },
+   {
+    "key": "bg_base_mid_l8",
+    "box": [
+     2317,
+     692,
+     122,
+     167
+    ],
+    "kind": "fire",
+    "strength": 0.277
+   },
+   {
+    "key": "bg_base_mid_l9",
+    "box": [
+     2244,
+     745,
+     114,
+     146
+    ],
+    "kind": "fire",
+    "strength": 0.278
+   }
+  ]
+ },
+ "bg_free_far": {
+  "size": [
+   2752,
+   1536
+  ],
+  "off": "bg_free_far_off",
+  "lights": [
+   {
+    "key": "bg_free_far_l0",
+    "box": [
+     0,
+     0,
+     1681,
+     1536
+    ],
+    "kind": "fire",
+    "strength": 0.295
+   },
+   {
+    "key": "bg_free_far_l1",
+    "box": [
+     1753,
+     0,
+     999,
+     1536
+    ],
+    "kind": "fire",
+    "strength": 0.22
+   },
+   {
+    "key": "bg_free_far_l2",
+    "box": [
+     427,
+     30,
+     1121,
+     1506
+    ],
+    "kind": "fire",
+    "strength": 0.219
+   },
+   {
+    "key": "bg_free_far_l3",
+    "box": [
+     1257,
+     38,
+     1075,
+     1498
+    ],
+    "kind": "fire",
+    "strength": 0.224
+   },
+   {
+    "key": "bg_free_far_l4",
+    "box": [
+     1609,
+     1230,
+     696,
+     306
+    ],
+    "kind": "lava",
+    "strength": 0.148
+   },
+   {
+    "key": "bg_free_far_l5",
+    "box": [
+     1527,
+     1064,
+     273,
+     218
+    ],
+    "kind": "lava",
+    "strength": 0.159
+   },
+   {
+    "key": "bg_free_far_l6",
+    "box": [
+     2109,
+     1269,
+     131,
+     130
+    ],
+    "kind": "lava",
+    "strength": 0.219
+   },
+   {
+    "key": "bg_free_far_l7",
+    "box": [
+     2119,
+     1105,
+     102,
+     118
+    ],
+    "kind": "fire",
+    "strength": 0.311
+   },
+   {
+    "key": "bg_free_far_l8",
+    "box": [
+     1700,
+     220,
+     113,
+     118
+    ],
+    "kind": "fire",
+    "strength": 0.217
+   },
+   {
+    "key": "bg_free_far_l9",
+    "box": [
+     647,
+     1191,
+     167,
+     143
+    ],
+    "kind": "lava",
+    "strength": 0.117
+   },
+   {
+    "key": "bg_free_far_l10",
+    "box": [
+     533,
+     732,
+     122,
+     128
+    ],
+    "kind": "fire",
+    "strength": 0.266
+   },
+   {
+    "key": "bg_free_far_l11",
+    "box": [
+     877,
+     488,
+     177,
+     209
+    ],
+    "kind": "fire",
+    "strength": 0.115
+   },
+   {
+    "key": "bg_free_far_l12",
+    "box": [
+     2110,
+     687,
+     96,
+     98
+    ],
+    "kind": "fire",
+    "strength": 0.243
+   },
+   {
+    "key": "bg_free_far_l13",
+    "box": [
+     1633,
+     271,
+     108,
+     107
+    ],
+    "kind": "fire",
+    "strength": 0.16
+   },
+   {
+    "key": "bg_free_far_l14",
+    "box": [
+     0,
+     908,
+     115,
+     249
+    ],
+    "kind": "fire",
+    "strength": 0.132
+   },
+   {
+    "key": "bg_free_far_l15",
+    "box": [
+     589,
+     635,
+     109,
+     107
+    ],
+    "kind": "fire",
+    "strength": 0.177
+   }
+  ]
+ }
+}

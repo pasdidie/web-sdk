@@ -137,7 +137,7 @@
 	.pay-table {
 		color: #f3e6c8;
 		padding: 1rem;
-		font-family: 'Cinzel', serif;
+		font-family: 'Metamorphous', serif;
 	}
 	h2 {
 		margin-top: 1.5rem;

@@ -130,7 +130,7 @@
 	.rules {
 		color: #f3e6c8;
 		padding: 1rem;
-		font-family: 'Cinzel', serif;
+		font-family: 'Metamorphous', serif;
 		max-width: 600px;
 	}
 	h2 {
