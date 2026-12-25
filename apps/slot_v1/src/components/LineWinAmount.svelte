@@ -8,7 +8,8 @@
 	import { onMount } from 'svelte';
 	import { Tween } from 'svelte/motion';
 	import { backOut, cubicIn } from 'svelte/easing';
-	import { Container, Text } from 'pixi-svelte';
+	import { Container } from 'pixi-svelte';
+	import LivelyText from './LivelyText.svelte';
 
 	import { fx } from '../game/fx';
 	import { SYMBOL_SIZE } from '../game/constants';
@@ -42,18 +43,6 @@
 
 {#if alpha.current > 0.01}
 	<Container {x} y={y + rise.current} scale={scale.current} alpha={alpha.current} zIndex={60}>
-		<Text
-			anchor={0.5}
-			{text}
-			style={{
-				fontFamily: 'Barlow Condensed, sans-serif',
-				fontWeight: '700',
-				fontSize: SYMBOL_SIZE * 0.5,
-				fill: 0xffe2a0,
-				letterSpacing: 2,
-				stroke: { color: 0x120a04, width: SYMBOL_SIZE * 0.06 },
-				dropShadow: { color: 0x3fb6ff, blur: 16, distance: 0, alpha: 1, angle: 0 },
-			}}
-		/>
+		<LivelyText {text} fontSize={SYMBOL_SIZE * 0.5} maxWidth={SYMBOL_SIZE * 3} />
 	</Container>
 {/if}

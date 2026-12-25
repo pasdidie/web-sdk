@@ -111,6 +111,13 @@
 
 	// tiers 1..5 -> the four painted plates (the top tier is LEGENDARY)
 	const PLATE_RATIO = 330 / 1400;
+	// relief sweep: 16 frames over 0.8 s, then 0.9 s rest
+	const sweepFrame = $derived.by(() => {
+		const p = (time % 1700) / 800;
+		return p < 1 ? Math.floor(p * 16) : -1;
+	});
+	const sweepKey = $derived(sweepFrame < 0 ? '' : `sweep_${plateKey}_${sweepFrame}`);
+	const hasSweep = $derived(!!sweepKey && !!(context.stateApp?.loadedAssets as Record<string, unknown> | undefined)?.[sweepKey]);
 	const plateKey = $derived(['bigwin_t1', 'bigwin_t2', 'bigwin_t3', 'bigwin_t3', 'bigwin_t4'][tier - 1]);
 	const emberRate = $derived(30 + tier * 28); // particles per second
 	let emberCarry = 0;
@@ -199,6 +206,10 @@
 			{#if context.stateApp?.loadedAssets?.[plateKey]}
 				<Sprite anchor={0.5} key={plateKey} width={bannerWidth * 0.92} height={bannerWidth * 0.92 * PLATE_RATIO} />
 				<Sprite anchor={0.5} key={plateKey} width={bannerWidth * 0.92} height={bannerWidth * 0.92 * PLATE_RATIO} blendMode="add" alpha={0.12 + 0.12 * Math.sin(time / 260)} />
+				<!-- light running over the relief of the painted plate (tools/assets/relief_sweep.py) -->
+				{#if sweepKey && hasSweep}
+					<Sprite anchor={0.5} key={sweepKey} width={bannerWidth * 0.92} height={bannerWidth * 0.92 * PLATE_RATIO} blendMode="add" />
+				{/if}
 			{:else}
 				<Text
 					anchor={0.5}

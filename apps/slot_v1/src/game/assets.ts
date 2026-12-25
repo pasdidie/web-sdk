@@ -430,6 +430,10 @@ export default {
 		type: 'sprite',
 		src: new URL('../../assets/sprites/gemini/frame_reels.png', import.meta.url).href,
 	},
+	sweep_bigwin_t1: { type: 'sprites', src: new URL('../../assets/sprites/aa/anim/sweep_bigwin_t1.json', import.meta.url).href },
+	sweep_bigwin_t2: { type: 'sprites', src: new URL('../../assets/sprites/aa/anim/sweep_bigwin_t2.json', import.meta.url).href },
+	sweep_bigwin_t3: { type: 'sprites', src: new URL('../../assets/sprites/aa/anim/sweep_bigwin_t3.json', import.meta.url).href },
+	sweep_bigwin_t4: { type: 'sprites', src: new URL('../../assets/sprites/aa/anim/sweep_bigwin_t4.json', import.meta.url).href },
 	logo3d: { type: 'sprites', src: new URL('../../assets/sprites/aa/anim/logo3d.json', import.meta.url).href },
 	logo: { type: 'sprite', src: new URL('../../assets/sprites/gemini/logo.png', import.meta.url).href },
 	bigwin_frame: {
