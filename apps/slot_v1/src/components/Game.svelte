@@ -19,6 +19,7 @@
 	import PayTableContent from './PayTableContent.svelte';
 	import Logo3D from './Logo3D.svelte';
 	import GameRulesContent from './GameRulesContent.svelte';
+	import AzurePages from './AzurePages.svelte';
 
 	import { getContext } from '../game/context';
 	import EnableSound from './EnableSound.svelte';
@@ -160,6 +161,7 @@
 	{/if}
 </App>
 
+<AzurePages />
 <Modals>
 	{#snippet version()}
 		<GameVersion version="0.0.0" />
