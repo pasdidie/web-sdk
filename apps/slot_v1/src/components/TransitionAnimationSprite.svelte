@@ -19,7 +19,7 @@
 	import { sound } from '../game/sound';
 	import { prefersReducedMotion } from '../game/animationConfig';
 
-	type Props = { oncovered: () => void; oncomplete: () => void };
+	type Props = { oncovered?: () => void; oncomplete: () => void };
 	const props: Props = $props();
 	const context = getContext();
 	const canvas = $derived(context.stateLayoutDerived.canvasSizes());
@@ -86,7 +86,7 @@
 
 	onMount(() => {
 		if (prefersReducedMotion()) {
-			props.oncovered();
+			props.oncovered?.();
 			props.oncomplete();
 			return;
 		}
@@ -98,7 +98,7 @@
 			if (!slammed && t >= T_CLOSE) {
 				slammed = true;
 				slam();
-				props.oncovered();
+				props.oncovered?.();
 			}
 			if (!opened && t >= T_CLOSE + T_HOLD) {
 				opened = true;
