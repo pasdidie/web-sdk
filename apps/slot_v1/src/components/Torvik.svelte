@@ -4,8 +4,11 @@
 	 * (tools/assets/build_torvik.py, poses and clips in game/torvikPose.ts).
 	 *
 	 *   body   skinned mesh (hips, chest, head bones): breath, lean, nods, jumps, squash
-	 *   arms   angle-skinned meshes (shoulder, elbow, wrist), riding the chest bone,
-	 *          emerging from under the pauldron caps
+	 *   arms   sets of complete painted drawings per arm (rest, raise, shoulder /
+	 *          rest, fist, hip, point: Gemini edits of the same painting, built by
+	 *          tools/assets/build_torvik_arms.py), rotated rigidly about the shoulder
+	 *          on the chest bone and swapped at the fast point of a move (Spine
+	 *          style). No mesh deformation, so an arm can never tear or detach.
 	 *   face   expression patches (blink, laugh, roar, worry) cross-faded on the head bone
 	 *   azure  the azure edit of every part, cross-faded in during free spins
 	 *
@@ -65,19 +68,40 @@
 	};
 	const body = meshOf(parts.torvik_body, 'torvik_body');
 	const bodyAz = meshOf(parts.torvik_body, 'torvik_azure_body', body.geometry);
-	const armL = meshOf(parts.torvik_arm_l, 'torvik_arm_l');
-	const armLAz = meshOf(parts.torvik_arm_l, 'torvik_azure_arm_l', armL.geometry);
-	const armR = meshOf(parts.torvik_arm_r, 'torvik_arm_r');
-	const armRAz = meshOf(parts.torvik_arm_r, 'torvik_azure_arm_r', armR.geometry);
 	// painted azure lights (runes, beads, hammer flame) isolated from the same painting
 	// (tools/assets/torvik_glow.py), drawn additive on the same geometry so they pulse
 	const glow = (m: PIXI.Mesh) => ((m.blendMode = 'add'), m);
 	const bodyGl = glow(meshOf(parts.torvik_body, 'torvik_body_glow', body.geometry));
-	const armLGl = glow(meshOf(parts.torvik_arm_l, 'torvik_arm_l_glow', armL.geometry));
-	const armLFl = glow(meshOf(parts.torvik_arm_l, 'torvik_arm_l_flame', armL.geometry));
-	const armRGl = glow(meshOf(parts.torvik_arm_r, 'torvik_arm_r_glow', armR.geometry));
+	// arm drawings
+	type Drawing = { name: string; c: PIXI.Container; art: PIXI.Sprite; gl: PIXI.Sprite; fl?: PIXI.Sprite; w: number; flame?: [number, number]; hammer?: [number, number] };
+	const DRAW = (RIG as unknown as { drawings: Record<string, { box: number[]; flame?: [number, number]; hammer?: [number, number] }> }).drawings;
+	const keyed = <T extends PIXI.Sprite>(sp: T, key: string) => (((sp as T & { _key?: string })._key = key), sp);
+	const makeSet = (side: 'l' | 'r', names: string[]) => {
+		const group = new PIXI.Container();
+		const set = names.map((name) => {
+			const d = DRAW[`${side}_${name}`];
+			const c = new PIXI.Container();
+			const at = (sp: PIXI.Sprite) => (sp.position.set(d.box[0], d.box[1]), sp);
+			const art = at(keyed(new PIXI.Sprite(PIXI.Texture.EMPTY), `torvik_draw_${side}_${name}`));
+			const gl = at(keyed(new PIXI.Sprite(PIXI.Texture.EMPTY), `torvik_draw_${side}_${name}_glow`));
+			gl.blendMode = 'add';
+			c.addChild(art, gl);
+			let fl: PIXI.Sprite | undefined;
+			if (d.flame) {
+				fl = at(keyed(new PIXI.Sprite(PIXI.Texture.EMPTY), `torvik_draw_${side}_${name}_flame`));
+				fl.blendMode = 'add';
+				c.addChild(fl);
+			}
+			c.alpha = name === 'rest' ? 1 : 0;
+			group.addChild(c);
+			return { name, c, art, gl, fl, w: name === 'rest' ? 1 : 0, flame: d.flame, hammer: d.hammer } as Drawing;
+		});
+		return { group, set };
+	};
+	const armSetL = makeSet('l', ['rest', 'raise', 'shoulder']);
+	const armSetR = makeSet('r', ['rest', 'fist', 'hip', 'point']);
 	const chestLayer = (key: string) => {
-		const b = parts[key.replace('azure_', '')].box;
+		const b = parts[key.replace('azure_', '').replace('_glow', '')].box;
 		const s = new PIXI.Sprite(PIXI.Texture.EMPTY);
 		s.position.set(b[0], b[1]);
 		(s as PIXI.Sprite & { _key?: string })._key = key;
@@ -119,52 +143,30 @@
 	const faceBase = faceSprite('torvik_face_base');
 	const faces = Object.fromEntries(FACES.map((f) => [f, faceSprite(`torvik_face_${f}`)])) as Record<string, PIXI.Sprite>;
 	const faceAz = faceSprite('torvik_face_azure');
-	root.addChild(body, bodyAz, bodyGl, armR, armRAz, armRGl, capsR, armL, armLAz, armLGl, armLFl, flames, capsL, head);
+	root.addChild(body, bodyAz, bodyGl, armSetR.group, capsR, armSetL.group, flames, capsL, head);
 	head.setChildIndex(faceAz, 1);
-	const textured = [body, bodyAz, bodyGl, armL, armLAz, armLGl, armLFl, armR, armRAz, armRGl, capL, capLAz, capLGl, capR, capRAz, capRGl, ...tongues, faceBase, faceAz, ...Object.values(faces)] as (PIXI.Container & { _key?: string; texture: PIXI.Texture })[];
+	const drawingSprites = [...armSetL.set, ...armSetR.set].flatMap((d) => [d.art, d.gl, ...(d.fl ? [d.fl] : [])]);
+	const textured = [body, bodyAz, bodyGl, ...drawingSprites, capL, capLAz, capLGl, capR, capRAz, capRGl, ...tongues, faceBase, faceAz, ...Object.values(faces)] as (PIXI.Container & { _key?: string; texture: PIXI.Texture })[];
 
 	// ------------------------------------------------------------ skinning
 	const bodyRest = Float32Array.from(parts.torvik_body.verts!);
 	const bodyW = parts.torvik_body.weights!;
 	const setMatrix = (c: PIXI.Container, m: M) => c.setFromMatrix(new PIXI.Matrix(m[0], m[1], m[2], m[3], m[4], m[5]));
 
-	const armState = (side: 'l' | 'r') => ({
-		rest: Float32Array.from(parts[`torvik_arm_${side}`].verts!),
-		fr: Float32Array.from(parts[`torvik_arm_${side}`].fractions!),
-		S: J[`${side}_shoulder`],
-		E: J[`${side}_elbow`],
-		W: J[`${side}_wrist`],
-	});
-	const arms = { l: armState('l'), r: armState('r') };
-	const rot = (x: number, y: number, cx: number, cy: number, a: number): [number, number] => {
-		const c = Math.cos(a);
-		const s = Math.sin(a);
-		const dx = x - cx;
-		const dy = y - cy;
-		return [cx + dx * c - dy * s, cy + dx * s + dy * c];
-	};
-	const D = Math.PI / 180;
-	/** rest point of an arm -> chest space for the given angles (ArmMesh, SLAPSTICK) */
-	const armPoint = (a: (typeof arms)['l'], x: number, y: number, fs: number, fe: number, fw: number, up: number, fore: number, hand: number) => {
-		if (fw > 0) [x, y] = rot(x, y, a.W[0], a.W[1], hand * D * fw);
-		if (fe > 0) [x, y] = rot(x, y, a.E[0], a.E[1], fore * D * fe);
-		if (fs > 0) [x, y] = rot(x, y, a.S[0], a.S[1], up * D * fs);
-		return [x, y] as [number, number];
-	};
-	const skinArm = (mesh: PIXI.Mesh, a: (typeof arms)['l'], chest: M, up: number, fore: number, hand: number) => {
-		const pos = mesh.geometry.positions as Float32Array;
-		const n = a.rest.length / 2;
-		for (let i = 0; i < n; i++) {
-			const [x, y] = armPoint(a, a.rest[i * 2], a.rest[i * 2 + 1], a.fr[i * 3], a.fr[i * 3 + 1], a.fr[i * 3 + 2], up, fore, hand);
-			pos[i * 2] = chest[0] * x + chest[2] * y + chest[4];
-			pos[i * 2 + 1] = chest[1] * x + chest[3] * y + chest[5];
+	// drawings swap on one frame, at the fast point of a swing (Spine style): both
+	// share the arm matrix, so a crossfade would ghost the outgoing pose
+	const SWAP_RATE = 1000;
+	const updateSet = (set: Drawing[], active: string, m: M, dt: number) => {
+		for (const d of set) {
+			const goal = d.name === active ? 1 : 0;
+			d.w += (goal - d.w) * Math.min(1, dt * SWAP_RATE);
+			if (reduced) d.w = goal;
+			d.c.alpha = d.w;
+			d.c.visible = d.w > 0.01;
+			setMatrix(d.c, m);
 		}
-		mesh.geometry.getBuffer('aPosition').update();
 	};
-	// the hammer head (rest px), for sparks on impact
-	const HAMMER: [number, number] = [200, 1968];
-	// where the painted flame sits on the hammer head (rest px): arm_l box + flame box from torvik_glow.py
-	const FLAME_BASE: [number, number] = [parts.torvik_arm_l.box[0] + 200, parts.torvik_arm_l.box[1] + 980];
+	const activeOf = (set: Drawing[]) => set.reduce((a, b) => (b.w > a.w ? b : a));
 	let lastFlameBase = { x: 0, y: 0 };
 	let clock = 0;
 	let flare = 0;
@@ -264,31 +266,45 @@
 			pos[i * 2 + 1] = oy;
 		}
 		body.geometry.getBuffer('aPosition').update();
-		skinArm(armL, arms.l, chest, c.lUp.x, c.lFore.x, c.lHand.x);
-		skinArm(armR, arms.r, chest, c.rUp.x, c.rFore.x, c.rHand.x);
+		const ls = J.l_shoulder;
+		const rs = J.r_shoulder;
+		const lM = mul(chest, rotAbout(ls[0], ls[1], c.lUp.x));
+		const rM = mul(chest, rotAbout(rs[0], rs[1], c.rUp.x));
+		updateSet(armSetL.set, brain.draw.l, lM, dt);
+		updateSet(armSetR.set, brain.draw.r, rM, dt);
 		setMatrix(capsL, chest);
 		setMatrix(capsR, chest);
+		// the pauldron caps hide the root of the hanging arms only; the other drawings
+		// were painted with their own shoulder
+		capsL.alpha = armSetL.set[0].w;
+		capsR.alpha = armSetR.set[0].w;
+		capsL.visible = capsL.alpha > 0.01;
+		capsR.visible = capsR.alpha > 0.01;
 		setMatrix(head, headNod);
-		const h = armPoint(arms.l, HAMMER[0], HAMMER[1], 1, 1, 1, c.lUp.x, c.lFore.x, c.lHand.x);
-		lastHammer = apply(chest, h[0], h[1]);
-		const fb = armPoint(arms.l, FLAME_BASE[0], FLAME_BASE[1], 1, 1, 1, c.lUp.x, c.lFore.x, c.lHand.x);
-		lastFlameBase = apply(chest, fb[0], fb[1]);
+		const hl = activeOf(armSetL.set);
+		const hp = hl.hammer ?? DRAW.l_rest.hammer ?? [200, 1968];
+		lastHammer = apply(lM, hp[0], hp[1]);
+		const fp = hl.flame ?? hp;
+		lastFlameBase = apply(lM, fp[0], fp[1]);
 		// faces and azure
 		const az = brain.azure;
-		bodyAz.alpha = armLAz.alpha = armRAz.alpha = capLAz.alpha = capRAz.alpha = az;
-		bodyAz.visible = armLAz.visible = armRAz.visible = capLAz.visible = capRAz.visible = az > 0.01;
+		bodyAz.alpha = capLAz.alpha = capRAz.alpha = az;
+		bodyAz.visible = capLAz.visible = capRAz.visible = az > 0.01;
+		// the arm drawings have no azure edit: a cold tint and brighter runes instead
+		const coldTint = az > 0.01 ? (Math.round(255 - 70 * az) << 16) | (Math.round(255 - 30 * az) << 8) | 255 : 0xffffff;
+		for (const d of [...armSetL.set, ...armSetR.set]) d.art.tint = coldTint;
 		// runes breathe and shimmer (never fully off), flare on strikes and wins
 		clock += dt;
 		flare = Math.max(0, flare - dt * 1.6);
 		const shimmer = reduced ? 0 : 0.12 * Math.sin(clock * 7.3) * Math.sin(clock * 2.9 + 1.3);
 		const rune = Math.min(1, 0.32 + 0.22 * (0.5 + 0.5 * Math.sin(clock * 1.7)) + shimmer + flare * 0.6 + az * 0.25);
 		bodyGl.alpha = rune;
-		armRGl.alpha = rune;
-		armLGl.alpha = Math.min(1, rune * 0.8);
+		for (const d of armSetR.set) d.gl.alpha = Math.min(1, rune * (1 + az * 0.6));
+		for (const d of armSetL.set) d.gl.alpha = Math.min(1, rune * 0.8 * (1 + az * 0.6));
 		capLGl.alpha = capRGl.alpha = Math.min(1, rune * 1.05);
 		// the hammer fire flickers like a real flame (layered noise), and roars on a flare
 		const fl = reduced ? 0.7 : 0.55 + 0.25 * Math.sin(clock * 13.1) * Math.sin(clock * 5.3 + 0.7) + 0.2 * Math.sin(clock * 21.7 + 2.1);
-		armLFl.alpha = Math.min(1, fl + flare * 0.5);
+		for (const d of armSetL.set) if (d.fl) d.fl.alpha = Math.min(1, fl + flare * 0.5);
 		const hd = lastFlameBase;
 		flames.position.set(hd.x, hd.y);
 		tongues.forEach((t, i) => {
@@ -385,7 +401,8 @@
 			case 'bigWinStart':
 				flare = Math.max(flare, e.kind === 'bigWinStart' ? 1 : 0.5);
 				if (e.kind === 'symbolWin') {
-					if (!brain.clip) brain.play('nod');
+					// points at the winning line on the board, or a satisfied nod
+					if (!brain.clip) brain.play(Math.random() < 0.6 ? 'point' : 'nod');
 					break;
 				}
 				if (!brain.clip || brain.clip.name !== 'celebrate') brain.play('celebrate', true);
