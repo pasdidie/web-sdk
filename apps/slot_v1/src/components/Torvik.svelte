@@ -204,6 +204,26 @@
 				stretch: 2.6,
 				blend: 'add',
 			});
+			// the strike feeds the machine: a jet of sparks flies toward the reels
+			sparks.spawn({
+				texture: t('fx_spark'),
+				x: p.x,
+				y: p.y,
+				spreadX: 10,
+				spreadY: 10,
+				count: 18,
+				angle: props.flip ? -0.35 : Math.PI + 0.35,
+				cone: 0.5,
+				speed: [700, 1300],
+				gravity: 600,
+				drag: 0.15,
+				life: [450, 800],
+				size: [8, 16],
+				tint: brain.azure > 0.5 ? [0x3fb8ff, 0xa8e4ff] : [0xffd36b, 0xfff1c9, 0x3fb8ff],
+				alignToVelocity: true,
+				stretch: 3,
+				blend: 'add',
+			});
 			fx.emit({ kind: 'shake', intensity: 0.25, durationMs: 160 });
 		} else if (cue === 'huh') play(pick(['torvik_huh_1', 'torvik_huh_2'] as SoundEffectName[]));
 		else if (cue === 'grunt') play(pick(['torvik_grunt_1', 'torvik_grunt_2'] as SoundEffectName[]));
@@ -326,16 +346,34 @@
 		if (brain.asleep) brain.play('startle', true);
 		brain.wake();
 		clearTimeout(pointerTimer);
-		pointerTimer = setTimeout(() => (brain.pointer.on = false), 2500);
+		pointerTimer = setTimeout(() => {
+			brain.pointer.on = false;
+			pointerTimer = undefined;
+		}, 2500);
 	});
 
 	// ------------------------------------------------------------ game events
 	let cheerTimer: ReturnType<typeof setTimeout> | undefined;
+	let glanceTimer: ReturnType<typeof setTimeout> | undefined;
 	const unsub = fx.subscribe((e) => {
 		switch (e.kind) {
 			case 'forgeStrike':
 				brain.play('strike');
 				break;
+			case 'reelLand': {
+				// he watches the machine: a quick glance toward the reel that just stopped
+				if (pointerTimer && brain.pointer.on) break; // the player's pointer wins
+				const toBoard = props.flip ? 1 : -1;
+				brain.pointer.x = toBoard * (0.55 + 0.1 * (4 - e.reelIndex));
+				brain.pointer.y = 0.25;
+				brain.pointer.on = true;
+				clearTimeout(glanceTimer);
+				glanceTimer = setTimeout(() => {
+					if (!pointerTimer) brain.pointer.on = false;
+				}, 650);
+				if (e.heavy) flare = Math.max(flare, 0.4);
+				break;
+			}
 			case 'mascotCheer':
 				clearTimeout(cheerTimer);
 				if (e.durationMs > 1500) {
@@ -393,6 +431,7 @@
 		unsub();
 		clearTimeout(cheerTimer);
 		clearTimeout(pointerTimer);
+		clearTimeout(glanceTimer);
 		sparks.destroy();
 		root.destroy({ children: true });
 	});
