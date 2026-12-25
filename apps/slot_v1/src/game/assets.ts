@@ -392,6 +392,12 @@ export default {
 	ui_btn_2: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_btn_2.webp', import.meta.url).href },
 	ui_btn_3: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_btn_3.webp', import.meta.url).href },
 	ui_btn_4: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_btn_4.webp', import.meta.url).href },
+	// lot R3 UI (tools/assets/build_r3_ui.py)
+	ui_buy_plate: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui/ui_buy_plate.webp', import.meta.url).href },
+	ui_buy_plate_light: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui/ui_buy_plate_light.webp', import.meta.url).href },
+	ui_side_plaque: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui/ui_side_plaque.webp', import.meta.url).href },
+	ui_side_plaque_light: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui/ui_side_plaque_light.webp', import.meta.url).href },
+	cell_frame: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui/ui_cell_frame.webp', import.meta.url).href },
 	ui_buy: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_buy.webp', import.meta.url).href },
 	ui_pill_1: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_pill_1.webp', import.meta.url).href },
 	ui_pill_2: { type: 'sprite', src: new URL('../../assets/sprites/aa/ui_pill_2.webp', import.meta.url).href },

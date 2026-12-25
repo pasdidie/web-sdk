@@ -29,7 +29,10 @@
 	const still = prefersReducedMotion();
 
 	const W = $derived(props.width ?? 250);
-	const H = $derived(W * (597 / 994));
+	// ui_buy_plate (lot R3): anvil medallion left, stone text window right
+	const H = $derived(W * 0.4952);
+	const TX = 0.166; // text window centre, fraction of W from the plate centre
+	const TW = 0.4; // text window width, fraction of W
 	const sizes = $derived({ width: W, height: H });
 
 	const fs = $derived(stateUi.freeSpinCounterShow);
@@ -83,42 +86,46 @@
 	{#snippet children({ center, hovered, pressed })}
 		{@const k = scaleFor(hovered, pressed) * (1 + pulse.current * 0.06) * breathe}
 		<Container {...center} y={center.y + (pressed ? 2 : 0)} scale={{ x: k, y: k * flipScale }}>
-			<Sprite anchor={0.5} key="ui_buy" width={W} height={H} tint={disabled && !showFs ? 0x8a8a8a : 0xffffff} />
-			{#if lit && hasFlame}
-				<!-- the painted brazier sits at the plate's top-left corner -->
-				<Sprite
-					anchor={{ x: 0.5, y: 0.92 }}
-					key="fx_azure"
-					x={-W * 0.385}
-					y={-H * 0.16}
-					width={W * 0.16 * (0.95 + 0.08 * flick)}
-					height={W * 0.22 * flick}
-					blendMode="add"
-					alpha={0.75 * flick}
-				/>
+			<Sprite anchor={0.5} key="ui_buy_plate" width={W} height={H} tint={disabled && !showFs ? 0x8a8a8a : 0xffffff} />
+			{#if lit}
+				<!-- its painted azure lights (anvil fire, gems, rune border) breathe and flicker -->
+				<Sprite anchor={0.5} key="ui_buy_plate_light" width={W} height={H} blendMode="add" alpha={still ? 0.5 : 0.35 + 0.3 * (0.5 + 0.5 * Math.sin(t * 2.4)) + 0.2 * (flick - 0.86)} />
+				{#if hasFlame}
+					<!-- the anvil's fire burns: the painted azure flame licking up from the medallion -->
+					<Sprite
+						anchor={{ x: 0.5, y: 0.92 }}
+						key="fx_azure"
+						x={-W * 0.3}
+						y={-H * 0.02}
+						width={W * 0.15 * (0.95 + 0.08 * flick)}
+						height={W * 0.2 * flick}
+						blendMode="add"
+						alpha={0.6 * flick}
+					/>
+				{/if}
 			{/if}
 			{#if showFs}
-				<SharpText anchor={0.5} x={W * 0.05} y={-H * 0.13} text={stateI18nDerived.translate('FREE SPINS')} style={{ ...title, fontSize: H * 0.2 }} maxWidth={W * 0.74} />
+				<SharpText anchor={0.5} x={W * TX} y={-H * 0.13} text={stateI18nDerived.translate('FREE SPINS')} style={{ ...title, fontSize: H * 0.2 }} maxWidth={W * TW} />
 				<SharpText
 					anchor={0.5}
-					x={W * 0.05}
+					x={W * TX}
 					y={H * 0.17}
 					text={`${stateUi.freeSpinCounterCurrent} / ${stateUi.freeSpinCounterTotal}`}
 					style={{ ...sub, fontSize: H * 0.26 }}
-					maxWidth={W * 0.7}
+					maxWidth={W * TW}
 				/>
 			{:else}
 				<SharpText
 					anchor={0.5}
-					x={W * 0.05}
+					x={W * TX}
 					y={active ? -H * 0.1 : 0}
 					alpha={disabled ? 0.55 : 1}
-					text={i18nDerived.buyBonus()}
-					style={{ ...title, fontSize: H * 0.24 }}
-					maxWidth={W * 0.74}
+					text={active ? i18nDerived.buyBonus() : i18nDerived.buyBonus().replace(' ', '\n')}
+					style={{ ...title, fontSize: H * (active ? 0.17 : 0.2), align: 'center', lineHeight: H * 0.22 }}
+					maxWidth={W * TW}
 				/>
 				{#if active}
-					<SharpText anchor={0.5} x={W * 0.05} y={H * 0.17} text={i18nDerived.disable()} style={{ ...sub, fontSize: H * 0.16 }} maxWidth={W * 0.7} />
+					<SharpText anchor={0.5} x={W * TX} y={H * 0.17} text={i18nDerived.disable()} style={{ ...sub, fontSize: H * 0.16 }} maxWidth={W * TW} />
 				{/if}
 			{/if}
 		</Container>

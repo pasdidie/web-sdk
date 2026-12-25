@@ -36,8 +36,8 @@
 	const maxWinText = `${config.betModes.base.max_win.toLocaleString('en-US')}×`;
 
 	// ---- plaque geometry ---------------------------------------------------
-	const PANEL_RATIO = 967 / 713; // panel_frame.png h/w
-	const plaqueW = $derived(Math.min(240, sideRoom * 0.82));
+	const PANEL_RATIO = 1.8045; // ui_side_plaque h/w (lot R3: forged iron, anvil crest, chains)
+	const plaqueW = $derived(Math.min(200, sideRoom * 0.7));
 	const plaqueH = $derived(plaqueW * PANEL_RATIO);
 	const plaqueX = $derived(layout.x - frameW / 2 - sideRoom / 2);
 
@@ -93,28 +93,16 @@
 {#if props.part !== 'mascot' && !portrait && sideRoom > 140}
 	<!-- WIN UP TO plaque, left of the frame -->
 	<Container x={plaqueX} y={layout.y - frameH * 0.08}>
-		<Graphics
-			draw={(g) => {
-				g.clear();
-				g.rect(-plaqueW * 0.34, -plaqueH * 0.38, plaqueW * 0.68, plaqueH * 0.76).fill({
-					color: 0x070a10,
-					alpha: 0.88,
-				});
-				g.rect(-plaqueW * 0.34, -plaqueH * 0.38, plaqueW * 0.68, plaqueH * 0.76).fill({
-					color: 0x1b4f7a,
-					alpha: 0.12 + 0.14 * glowPulse,
-				});
-			}}
-		/>
-		<Sprite key="panel_frame" anchor={0.5} width={plaqueW} height={plaqueH} />
+<Sprite key="ui_side_plaque" anchor={0.5} width={plaqueW} height={plaqueH} />
+		<Sprite key="ui_side_plaque_light" anchor={0.5} width={plaqueW} height={plaqueH} blendMode="add" alpha={0.3 + 0.5 * glowPulse} />
 		<Text
 			anchor={0.5}
-			y={-plaqueH * 0.17}
+			y={-plaqueH * 0.13}
 			text={plaqueTop}
 			style={{
 				fontFamily: 'Barlow Condensed, sans-serif',
 				fontWeight: '600',
-				fontSize: plaqueW * 0.1,
+				fontSize: plaqueW * 0.12,
 				fill: 0xcfe9ff,
 				letterSpacing: 2,
 				align: 'center',
@@ -123,13 +111,13 @@
 		/>
 		<Text
 			anchor={0.5}
-			y={plaqueH * 0.03}
+			y={-plaqueH * 0.01}
 			scale={1 + 0.03 * glowPulse}
 			text={plaqueMain}
 			style={{
 				fontFamily: 'Barlow Condensed, sans-serif',
 				fontWeight: '700',
-				fontSize: plaqueW * 0.2,
+				fontSize: plaqueW * 0.22,
 				fill: 0xffe2a0,
 				letterSpacing: 1,
 				stroke: { color: 0x120a04, width: 5 },
@@ -138,12 +126,12 @@
 		/>
 		<Text
 			anchor={0.5}
-			y={plaqueH * 0.2}
+			y={plaqueH * 0.11}
 			text={plaqueBottom}
 			style={{
 				fontFamily: 'Barlow Condensed, sans-serif',
 				fontWeight: '600',
-				fontSize: plaqueW * 0.085,
+				fontSize: plaqueW * 0.1,
 				fill: 0xcfe9ff,
 				letterSpacing: 3,
 				stroke: { color: 0x05080e, width: 4 },

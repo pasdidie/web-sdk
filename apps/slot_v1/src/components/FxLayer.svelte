@@ -188,7 +188,7 @@
 
 	// ---- forged cell frames (painted cell_frame, additive): each winning cell
 	// gets its frame slammed in by the comet, it glows while the line shows
-	type CellFrame = { sprite: PIXI.Sprite; age: number; life: number };
+	type CellFrame = { sprite: PIXI.Sprite; hot: PIXI.Sprite; age: number; life: number };
 	let cellFrames: CellFrame[] = [];
 	const frameLayer = new PIXI.Container();
 	root.addChildAt(frameLayer, 0);
@@ -197,16 +197,21 @@
 		if (!t) return;
 		const sprite = new PIXI.Sprite(t);
 		sprite.anchor.set(0.5);
-		sprite.blendMode = 'add';
 		sprite.position.set(x, y);
-		frameLayer.addChild(sprite);
-		cellFrames.push({ sprite, age: 0, life: Math.max(400, life) });
+		// the same painting, additive: the forged iron glows hot when slammed in, then breathes
+		const hot = new PIXI.Sprite(t);
+		hot.anchor.set(0.5);
+		hot.blendMode = 'add';
+		hot.position.set(x, y);
+		frameLayer.addChild(sprite, hot);
+		cellFrames.push({ sprite, hot, age: 0, life: Math.max(400, life) });
 	};
 	const updateCellFrames = (dt: number) => {
 		cellFrames = cellFrames.filter((f) => {
 			f.age += dt;
 			if (f.age >= f.life) {
 				f.sprite.destroy();
+				f.hot.destroy();
 				return false;
 			}
 			const pop = Math.min(1, f.age / 160);
@@ -214,7 +219,9 @@
 			const size = SYMBOL_SIZE * 1.08 * k;
 			f.sprite.scale.set(size / (f.sprite.texture.width || 1));
 			const out = f.age > f.life - 240 ? (f.life - f.age) / 240 : 1;
-			f.sprite.alpha = out * (0.75 + 0.25 * Math.sin(f.age / 90));
+			f.sprite.alpha = out;
+			f.hot.scale.copyFrom(f.sprite.scale);
+			f.hot.alpha = out * (0.25 + 0.55 * Math.max(0, 1 - f.age / 300) + 0.15 * Math.sin(f.age / 110));
 			return true;
 		});
 	};
