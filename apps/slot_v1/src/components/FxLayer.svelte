@@ -58,7 +58,8 @@
 	const lineLayer = new PIXI.Container();
 	root.addChildAt(lineLayer, 0);
 	const STEP = SYMBOL_SIZE * 0.16;
-	const RUN_MS = 340;
+	const RUN_MS = 520;
+	const SHOW_BAND = false;
 	const bandTex = () => tex('fx_flame');
 	// the running head: the painted molten streak (fx_molten, head on its left), laid along the line
 	const headSprite = new PIXI.Sprite();
@@ -93,7 +94,9 @@
 		const total = cum[cum.length - 1];
 		const t = bandTex();
 		const stamps: Stamp[] = [];
-		for (let d = 0; d <= total; d += STEP) {
+		// the stamped light band along the line was rejected (2026-12-25): only the running
+		// ember comet links the cells, each cell then forges its own frame
+		for (let d = 0; d <= (SHOW_BAND ? total : -1); d += STEP) {
 			const sprite = new PIXI.Sprite(t);
 			sprite.anchor.set(0.5);
 			sprite.blendMode = 'add';
@@ -138,7 +141,7 @@
 					headSprite.visible = true;
 					headSprite.position.set(hp.x, hp.y);
 					headSprite.rotation = hp.r + Math.PI; // painted flying right-to-left
-					const k = (SYMBOL_SIZE * 1.3) / (mt.width || 1);
+					const k = (SYMBOL_SIZE * 0.9) / (mt.width || 1);
 					headSprite.scale.set(k);
 					headSprite.alpha = 1;
 				}
@@ -160,12 +163,60 @@
 				if (l.lit[i] || head < at) return;
 				l.lit[i] = true;
 				const p = l.pts[i + 1];
-				spawnRing(p.x, p.y, SYMBOL_SIZE * 0.45, SYMBOL_SIZE * 1.15, 420, GOLD);
+				spawnCellFrame(p.x, p.y, l.durationMs - l.age);
+				particles.spawn({
+					texture: tex('fx_spark'),
+					x: p.x,
+					y: p.y,
+					spreadX: SYMBOL_SIZE * 0.35,
+					spreadY: SYMBOL_SIZE * 0.35,
+					count: 10,
+					speed: [120, 340],
+					gravity: 420,
+					life: [320, 700],
+					size: [8, 18],
+					tint: [0xfff4d0, GOLD, AZURE_LIGHT],
+					alignToVelocity: true,
+					stretch: 2.4,
+				});
 			});
 		}
 	};
 	const dropLine = (l: ActiveLine) => {
 		for (const s of l.stamps) s.sprite.destroy();
+	};
+
+	// ---- forged cell frames (painted cell_frame, additive): each winning cell
+	// gets its frame slammed in by the comet, it glows while the line shows
+	type CellFrame = { sprite: PIXI.Sprite; age: number; life: number };
+	let cellFrames: CellFrame[] = [];
+	const frameLayer = new PIXI.Container();
+	root.addChildAt(frameLayer, 0);
+	const spawnCellFrame = (x: number, y: number, life: number) => {
+		const t = (app.stateApp.loadedAssets as Record<string, unknown> | undefined)?.['cell_frame'] as PIXI.Texture | undefined;
+		if (!t) return;
+		const sprite = new PIXI.Sprite(t);
+		sprite.anchor.set(0.5);
+		sprite.blendMode = 'add';
+		sprite.position.set(x, y);
+		frameLayer.addChild(sprite);
+		cellFrames.push({ sprite, age: 0, life: Math.max(400, life) });
+	};
+	const updateCellFrames = (dt: number) => {
+		cellFrames = cellFrames.filter((f) => {
+			f.age += dt;
+			if (f.age >= f.life) {
+				f.sprite.destroy();
+				return false;
+			}
+			const pop = Math.min(1, f.age / 160);
+			const k = 1.3 - 0.3 * (1 - Math.pow(1 - pop, 3));
+			const size = SYMBOL_SIZE * 1.08 * k;
+			f.sprite.scale.set(size / (f.sprite.texture.width || 1));
+			const out = f.age > f.life - 240 ? (f.life - f.age) / 240 : 1;
+			f.sprite.alpha = out * (0.75 + 0.25 * Math.sin(f.age / 90));
+			return true;
+		});
 	};
 
 	// ---- shockwave rings --------------------------------------------------
@@ -308,7 +359,7 @@
 						alignToVelocity: true,
 						stretch: 2.2,
 					});
-					spawnRing(p.x, p.y, SYMBOL_SIZE * 0.5, SYMBOL_SIZE * (e.special ? 1.9 : 1.4), 520, e.special ? AZURE : GOLD);
+					if (e.special) spawnRing(p.x, p.y, SYMBOL_SIZE * 0.5, SYMBOL_SIZE * 1.5, 520, AZURE);
 				}
 				break;
 			}
@@ -368,6 +419,7 @@
 		const dt = Math.min(ticker.deltaMS, 50);
 		particles.update(dt);
 		updateRings(dt);
+		updateCellFrames(dt);
 		updateBeams(dt);
 		if (!lines.some((l) => l.age < RUN_MS)) headSprite.visible = false;
 		lines = lines.filter((l) => {
@@ -403,6 +455,8 @@
 		stateFx.shakeY = 0;
 		for (const r of rings) r.sprite.destroy();
 		rings = [];
+		for (const f of cellFrames) f.sprite.destroy();
+		cellFrames = [];
 		for (const b of beams) b.sprite.destroy();
 		beams = [];
 		for (const l of lines) dropLine(l);

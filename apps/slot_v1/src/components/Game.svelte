@@ -17,6 +17,7 @@
 	import AnvilPill from './ui/AnvilPill.svelte';
 	import { GameVersion, Modals } from 'components-ui-html';
 	import PayTableContent from './PayTableContent.svelte';
+	import Logo3D from './Logo3D.svelte';
 	import GameRulesContent from './GameRulesContent.svelte';
 
 	import { getContext } from '../game/context';
@@ -149,7 +150,7 @@
 				<UiGameName name="AZURE ANVIL" />
 			{/snippet}
 			{#snippet logo()}
-				<Sprite anchor={{ x: 1, y: 0 }} key="logo" width={REM * 6} height={REM * 3} />
+				<Logo3D anchor={{ x: 1, y: 0 }} width={REM * 7.5} />
 			{/snippet}
 		</UI>
 		<Win />
