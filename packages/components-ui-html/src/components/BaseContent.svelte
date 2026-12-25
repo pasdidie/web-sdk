@@ -21,6 +21,9 @@
 		align-items: center;
 		z-index: var(--zIndex);
 		max-width: var(--maxWidth);
+		/* stay inside the popup so the inner BaseScrollable can scroll */
+		max-height: 100%;
+		min-height: 0;
 		gap: 1rem;
 	}
 </style>

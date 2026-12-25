@@ -15,6 +15,7 @@
 
 	import { prefersReducedMotion } from '../../game/animationConfig';
 	import { uiClock } from './uiClock.svelte';
+	import { i18nDerived } from 'components-ui-pixi/src/i18n/i18nDerived';
 
 	const props: ButtonArtProps = $props();
 	const app = getContextApp();
@@ -60,11 +61,23 @@
 	});
 	const on = $derived(!!props.active && !props.disabled);
 	const spinAngle = $derived(on && props.icon === 'autoSpin' && !still ? uiClock.t * 2.4 : 0);
+	// turbo on must read at a glance (user 2026-12-25): a turning azure fire halo
+	// behind the plate, the glyph throbs, and a lit TURBO tag hangs under the button
+	const turboOn = $derived(on && props.icon === 'turbo');
+	const tOn = new Tween(0, { duration: 220, easing: cubicOut });
+	$effect(() => {
+		tOn.target = turboOn ? 1 : 0;
+	});
+	const throb = $derived(turboOn && !still ? 1 + 0.07 * Math.sin(uiClock.t * 9) : 1);
 	const tint = $derived(props.disabled ? 0x7c7c7c : 0xffffff);
 	const glyphTint = $derived(props.disabled ? 0x8f8f8f : on ? 0x7fd6ff : 0xf2dcb0);
 </script>
 
 <Container y={props.pressed ? 2 : 0} scale={scale.current}>
+	{#if tOn.current > 0.01}
+		<Sprite anchor={0.5} key="fx_azure" width={s * 1.7} height={s * 1.7} blendMode="add" rotation={still ? 0 : uiClock.t * 1.6} alpha={tOn.current * (0.75 + 0.25 * Math.sin(uiClock.t * 7))} />
+		<Sprite anchor={0.5} key="fx_azure" width={s * 1.45} height={s * 1.45} blendMode="add" rotation={still ? 0 : -uiClock.t * 2.3} alpha={tOn.current * 0.6} />
+	{/if}
 	<Sprite anchor={0.5} key={PLATE[props.icon] ?? 'ui_btn_1'} width={s} height={s} {tint} />
 	<Sprite
 		anchor={0.5}
@@ -75,7 +88,7 @@
 		blendMode="add"
 		alpha={Math.min(0.5, glint * 0.22 + hover.current * 0.16 + (on ? 0.22 + 0.08 * Math.sin(uiClock.t * 3) : 0))}
 	/>
-	<Container rotation={spinAngle}>
+	<Container rotation={spinAngle} scale={throb}>
 		{#if hasIcon}
 			<Sprite anchor={0.5} key={iconKey} width={iw} height={ih} tint={props.disabled ? 0x8f8f8f : 0xffffff} />
 			<!-- the glyph's runes glow: warm at rest, azure when the toggle is on -->
@@ -88,4 +101,13 @@
 			/>
 		{/if}
 	</Container>
+	{#if tOn.current > 0.01}
+		<Text
+			anchor={0.5}
+			y={s * 0.66}
+			alpha={tOn.current}
+			text={i18nDerived.turbo()}
+			style={{ fontFamily: 'Barlow Condensed, sans-serif', fontWeight: '700', fontSize: s * 0.24, letterSpacing: 2, fill: 0xbfeaff, stroke: { color: 0x06121e, width: 4 }, dropShadow: { color: 0x3fb8ff, blur: 8, distance: 0, alpha: 0.9 } }}
+		/>
+	{/if}
 </Container>

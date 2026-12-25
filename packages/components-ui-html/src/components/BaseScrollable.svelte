@@ -34,6 +34,9 @@
 			flex-direction: column;
 			align-items: center;
 			max-height: 100%;
+			min-height: 0;
+			flex: 0 1 auto;
+			overscroll-behavior: contain;
 		}
 
 		&.row {
