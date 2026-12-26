@@ -28,6 +28,7 @@
 	 * Amounts: reel values are bet multiples (shown in currency).
 	 */
 	import { onMount } from 'svelte';
+	import * as PIXI from 'pixi.js';
 	import { Tween } from 'svelte/motion';
 	import { moneyWatch, moneyReset } from '../game/moneyWatch';
 	import { backOut, cubicIn, cubicOut, quadIn } from 'svelte/easing';
@@ -76,6 +77,30 @@
 	// its own blurred film strip and stops in turn (ms timestamps)
 	let spinUntil = $state<Record<string, number>>({});
 	let nowMs = $state(0);
+	// round 11 (C5: the respin wait read as a still board at 920): an empty spinning cell
+	// runs its film frame down through the gate. 12 phase crops of hold_slot, made once
+	// and never destroyed (a destroyed texture source broke Pixi's bind groups, B1)
+	const respinWait = $derived(Object.values(spinUntil).some((u) => u > nowMs));
+	const FILM_N = 12;
+	let filmCache: { a: PIXI.Texture; b: PIXI.Texture; p: number }[] | null = null;
+	const filmPhase = (k: number) => {
+		if (!filmCache) {
+			const base = (context.stateApp.loadedAssets as any)?.hold_slot as PIXI.Texture | undefined;
+			if (!base) return null;
+			const f = base.frame;
+			filmCache = [];
+			for (let i = 1; i < FILM_N; i++) {
+				const p = i / FILM_N;
+				const cut = Math.round(f.height * (1 - p));
+				filmCache.push({
+					p,
+					a: new PIXI.Texture({ source: base.source, frame: new PIXI.Rectangle(f.x, f.y + cut, f.width, f.height - cut) }),
+					b: new PIXI.Texture({ source: base.source, frame: new PIXI.Rectangle(f.x, f.y, f.width, cut) }),
+				});
+			}
+		}
+		return filmCache[((k % (FILM_N - 1)) + FILM_N - 1) % (FILM_N - 1)];
+	};
 	// FULL HOUSE collect: the reel values fly to the TOTAL ticket
 	type Fly = { key: string; x0: number; y0: number; tx?: number; ty?: number; t0: number; dur?: number; text: string; chip?: boolean };
 	// round 6 (N1): a source's value is hidden while its chip is in the air
@@ -261,8 +286,9 @@
 	const canA = new Tween(1, { duration: 180, easing: cubicOut });
 	$effect(() => {
 		const dim = portrait ? 0.08 : 0.28;
-		const under = (banner && bannerPop.target > 0 && !stateBigWin.cardUp) || (ended && stateBigWin.outroUp);
-		canA.target = under ? dim : lastDim ? 0.6 : 1;
+		const under = (banner && bannerPop.target > 0 && !stateBigWin.cardUp) || (ended && stateBigWin.outroUp && !stateBigWin.outroExit); // round 11 (C2): relight as the card starts to leave (390 showed ~0.15 s of dark board)
+		// round 11: the dim waits for the card to come down (two dark frames before it at 390)
+		canA.set(under ? dim : lastDim ? 0.6 : 1, { duration: under ? 380 : 180 });
 	});
 	// the RESPINS plate fades with the end (it popped out in one frame)
 	const plateA = new Tween(1, { duration: 200, easing: cubicOut });
@@ -642,7 +668,16 @@
 			     through the gate (a weave and a flicker), nothing of the canister shows -->
 			{@const spinning = (spinUntil[sl.key] ?? 0) > nowMs}
 			{@const ph = (nowMs / 90 + sl.reel * 0.37 + sl.row * 0.61) % 1}
-			<Sprite key="hold_slot" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row) + (spinning ? (ph - 0.5) * SYMBOL_SIZE * 0.08 : 0)} width={REEL_PITCH * 0.96} height={SYMBOL_SIZE * 0.98} tint={occupied.has(sl.key) ? 0x747474 : spinning ? (ph < 0.5 ? 0xffffff : 0xc8c8c8) : 0xffffff} />
+			{@const fp = spinning && !still ? filmPhase(Math.floor(nowMs / (240 / FILM_N) + sl.reel * 3 + sl.row * 5)) : null}
+			{#if fp}
+				{@const ch = SYMBOL_SIZE * 0.98}
+				{@const top = cellY(sl.row) - ch / 2}
+				{@const ft = ph < 0.5 ? 0xffffff : 0xc8c8c8}
+				<BaseSprite texture={fp.a} anchor={{ x: 0.5, y: 0 }} x={cellX(sl.reel)} y={top} width={REEL_PITCH * 0.96} height={ch * fp.p} tint={ft} />
+				<BaseSprite texture={fp.b} anchor={{ x: 0.5, y: 0 }} x={cellX(sl.reel)} y={top + ch * fp.p} width={REEL_PITCH * 0.96} height={ch * (1 - fp.p)} tint={ft} />
+			{:else}
+				<Sprite key="hold_slot" anchor={0.5} x={cellX(sl.reel)} y={cellY(sl.row) + (spinning ? (ph - 0.5) * SYMBOL_SIZE * 0.08 : 0)} width={REEL_PITCH * 0.96} height={SYMBOL_SIZE * 0.98} tint={occupied.has(sl.key) ? 0x747474 : spinning ? (ph < 0.5 ? 0xffffff : 0xc8c8c8) : 0xffffff} />
+			{/if}
 			{#if !occupied.has(sl.key) && !spinning && !ended}
 				<!-- round 9 (Q7/A5: plain black empty cells, a still board between respins):
 				     an empty slot is a faint engraved lamp ring that breathes on an 800 ms
@@ -674,7 +709,9 @@
 			{@const y = cellY(r.row)}
 			<!-- judge round 13: the reels step back under a FULL HOUSE / DOUBLED! card
 			     (their value strips peeked round its edges) -->
-			<Container {x} y={y + r.drop.current * SYMBOL_SIZE + (r.slam.current - 1) * SYMBOL_SIZE * 0.5} scale={{ x: r.slam.current * (1 + r.pulse * 0.12), y: (2 - r.slam.current) * (1 + r.pulse * 0.12) }} alpha={canA.current}>
+			<!-- round 11 (C5): while the empty cells respin, the held canisters breathe 1.0 to 1.04 (0.3 s sine), out of step -->
+			{@const hp = respinWait && !still ? 1.02 - 0.02 * Math.cos(((nowMs / 300) + r.reel * 0.23 + r.row * 0.41) * Math.PI * 2) : 1}
+			<Container {x} y={y + r.drop.current * SYMBOL_SIZE + (r.slam.current - 1) * SYMBOL_SIZE * 0.5} scale={{ x: r.slam.current * (1 + r.pulse * 0.12) * hp, y: (2 - r.slam.current) * (1 + r.pulse * 0.12) * hp }} alpha={canA.current}>
 				{#if r.kind === 'doubleFeature' || r.kind === 'projectionist' || r.kind === 'major'}
 					<BaseSprite texture={halo} anchor={0.5} width={SYMBOL_SIZE * 1.5} height={SYMBOL_SIZE * 1.5} alpha={0.55 + 0.25 * Math.sin(time * 5)} blendMode="add" />
 				{/if}

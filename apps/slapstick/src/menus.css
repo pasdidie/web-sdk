@@ -148,26 +148,38 @@
 }
 
 :root .sk-panel-body {
+	/* round 11 (C7, user: no scrolling dialogs): the body never scrolls, the
+	   content is paged (InfoPanel.svelte: one CSS column per page) */
+	position: relative;
 	flex: 1;
 	min-height: 0;
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	-webkit-overflow-scrolling: touch;
+	overflow: hidden;
 	touch-action: pan-y;
-	padding: 1rem clamp(0.6rem, 2.6vw, 1.6rem) 1.6rem;
+	padding: 0.8rem clamp(0.6rem, 2.6vw, 1.6rem) 0.4rem;
 	font-family: var(--sk-body);
 	font-size: 0.98rem;
-	line-height: 1.55;
-	scrollbar-width: thin;
-	scrollbar-color: var(--sk-silver) rgba(255, 255, 255, 0.04);
+	line-height: 1.5;
 }
-:root .sk-panel-body::-webkit-scrollbar { width: 10px; }
-:root .sk-panel-body::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); border-radius: 10px; }
-:root .sk-panel-body::-webkit-scrollbar-thumb {
-	background: linear-gradient(90deg, #888888, #fdfdfd 50%, #888888);
-	border-radius: 10px;
-	border: 2px solid #0b0b0a;
+:root .sk-pages {
+	height: 100%;
+	box-sizing: border-box;
+	column-count: 1;
+	column-gap: var(--sk-gap, 48px);
+	column-fill: auto;
+	transition: transform 0.32s cubic-bezier(0.25, 0.8, 0.3, 1);
+	will-change: transform;
 }
+:root .sk-flow-end { display: block; height: 1px; }
+:root .sk-pages .sk-card,
+:root .sk-pages .sk-pay-grid,
+:root .sk-pages .sk-lines,
+:root .sk-pages .sk-modes,
+:root .sk-pages .sk-controls li,
+:root .sk-pages .sk-mode,
+:root .sk-pages p { break-inside: avoid; }
+:root .sk-pages h2.sk-section { break-after: avoid; }
+:root .sk-pages .sk-page-break { break-before: column; }
+:root .sk-pages > :first-child { margin-top: 0 !important; }
 
 :root .sk-panel-body p { margin: 0.35rem 0; color: var(--sk-ink); }
 :root .sk-panel-body b,
@@ -609,13 +621,6 @@
 	:root .ui-popup-standard-content-wrap:has(input.range) input.range { height: 32px; }
 }
 
-/* round 8 (P6: a line sliced by the frame at the foot of the rules): the scrolling
-   body fades out over its last 26 px instead of cutting a line in half */
-:root .sk-panel-body {
-	-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
-	mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
-}
-
 /* round 8 (P6: line captions ~7 px, symbol names 10.5 px on a phone): >= 12 px */
 :root .sk-line { font-size: 13px; }
 @media (max-width: 640px) {
@@ -625,30 +630,6 @@
 	:root .sk-lines { gap: 0.8rem; }
 }
 
-/* round 9 (Q5): the last block scrolls fully into view above the faded foot, and a
-   MORE cue (Limelight on the dark plate) shows while there is more to read */
-:root .sk-panel { position: relative; }
-:root .sk-panel-end { height: 2.6rem; }
-:root .sk-more {
-	position: absolute;
-	left: 50%;
-	bottom: 1.1rem;
-	transform: translate(-50%, 6px);
-	font-family: var(--sk-title);
-	font-size: 13px;
-	letter-spacing: 0.18em;
-	color: #f2f2f2;
-	background: #0b0b0b;
-	border: 1px solid var(--sk-silver-lo);
-	border-radius: 999px;
-	padding: 0.3rem 1.1rem 0.25rem;
-	opacity: 0;
-	pointer-events: none;
-	transition: opacity 160ms ease, transform 160ms ease;
-}
-:root .sk-more.sk-more-on { opacity: 0.92; pointer-events: auto; transform: translate(-50%, 0); animation: sk-more-bob 1.6s ease-in-out infinite; }
-@keyframes sk-more-bob { 0%, 100% { margin-bottom: 0; } 50% { margin-bottom: 4px; } }
-@media (prefers-reduced-motion: reduce) { :root .sk-more.sk-more-on { animation: none; } }
 /* round 9 (Q5): paytable captions >= 11 px at 390 (names, 3x, cash) */
 @media (max-width: 640px) {
 	:root .sk-pay-grid .sk-pay-name { font-size: 12px; }
@@ -665,4 +646,206 @@
 	:root .sk-panel-body h2.sk-section { font-size: 16px; }
 	:root .sk-panel-body p, :root .sk-panel-body li { font-size: max(13px, 1em); }
 	:root .sk-chips li { font-size: 12px; }
+}
+
+/* ------------------------------------------------------------ round 11 (C7): pager of the info panels
+   The bar under the body reads like the buy menu header: silver double rules on
+   both sides, Limelight, the painted round buttons (btn_round) as arrows and a
+   row of silver diamond tabs, one per page. */
+:root .sk-panel:focus { outline: none; }
+:root .sk-panel:focus-visible { box-shadow: 0 30px 70px rgba(0, 0, 0, 0.75), inset 0 0 0 2px rgba(253, 253, 253, 0.35); }
+:root .sk-pager {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	padding: 6px 1.2rem 0;
+	border-top: 1px solid var(--sk-line-strong);
+}
+:root .sk-pager .sk-rule { max-width: 140px; }
+:root .sk-pager-single { visibility: hidden; }
+:root .sk-pager-btn {
+	flex: none;
+	width: 40px;
+	height: 40px;
+	padding: 0 0 4px;
+	border: 0;
+	border-radius: 50%;
+	background: var(--sk-round) center / 100% 100% no-repeat;
+	color: var(--sk-silver-hi);
+	font-family: var(--sk-title);
+	font-size: 28px;
+	line-height: 1;
+	cursor: pointer;
+	transition: transform 0.15s, opacity 0.15s;
+}
+:root .sk-pager-btn:hover:not(:disabled) { transform: scale(1.08); }
+:root .sk-pager-btn:active:not(:disabled) { background-image: var(--sk-round-p); }
+:root .sk-pager-btn:disabled { opacity: 0.3; cursor: default; }
+:root .sk-pager-btn:focus-visible, :root .sk-pager-tab:focus-visible { outline: 2px solid var(--sk-silver-hi); outline-offset: 2px; }
+:root .sk-pager-tabs { display: flex; align-items: center; gap: 2px; }
+:root .sk-pager-tab {
+	position: relative;
+	width: 24px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+}
+:root .sk-pager-tab::before {
+	content: '';
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 8px;
+	height: 8px;
+	transform: translate(-50%, -50%) rotate(45deg);
+	box-shadow: inset 0 0 0 1px var(--sk-silver);
+	background: transparent;
+	transition: background 0.15s, width 0.15s, height 0.15s;
+}
+:root .sk-pager-tab.on::before {
+	width: 11px;
+	height: 11px;
+	background: var(--sk-silver-hi);
+	box-shadow: 0 0 8px rgba(255, 255, 255, 0.45);
+}
+:root .sk-pager-label {
+	min-width: 3.4em;
+	text-align: center;
+	font-family: var(--sk-title);
+	font-size: 15px;
+	letter-spacing: 0.12em;
+	color: var(--sk-silver-hi);
+	white-space: nowrap;
+}
+@media (max-width: 640px) {
+	:root .sk-pager { gap: 4px; padding: 6px 0 0; }
+	:root .sk-pager .sk-rule { display: none; }
+	:root .sk-pager-btn { width: 44px; height: 44px; }
+	:root .sk-pager-tab { width: 20px; height: 44px; }
+	:root .sk-pager-label { font-size: 14px; min-width: 3em; }
+}
+@media (max-height: 640px) {
+	:root .sk-pager { padding-top: 4px; }
+	:root .sk-pager-btn { width: 36px; height: 36px; font-size: 24px; }
+	:root .sk-pager-tab { height: 30px; }
+}
+@media (prefers-reduced-motion: reduce) {
+	:root .sk-pages { transition: none; }
+}
+/* round 11 (C7): paytable page 1, every paying symbol on one row (H1 H2 H3 L1 L2 L3 + Wild) */
+:root .sk-pay-grid.sk-pay-all { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.4rem; }
+:root .sk-pay-all .sk-pay-card { padding: 0.7rem 0.25rem 0.6rem; }
+:root .sk-pay-all .sk-pay-card img { width: min(92px, 100%); height: auto; aspect-ratio: 1; }
+:root .sk-pay-all .sk-pay-name { font-size: 12px; letter-spacing: 0.02em; }
+:root .sk-pay-all .sk-mult small { display: block; margin: 0; }
+:root .sk-pay-foot { text-align: center; margin-top: 0.7rem !important; }
+@media (max-width: 640px) {
+	:root .sk-pay-grid.sk-pay-all { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+	:root .sk-pay-all .sk-pay-wild { grid-column: 2; }
+	:root .sk-pay-all .sk-pay-card img { width: min(72px, 100%); }
+}
+/* round 11 (C7): smaller feature art so a card fits its page */
+@media (max-width: 640px) {
+	:root .sk-feature { grid-template-columns: 64px 1fr; justify-items: stretch; text-align: left; gap: 0.7rem; align-items: start; }
+	:root .sk-feature .sk-chips { justify-content: flex-start; }
+	:root .sk-feature-art { width: 64px; height: 64px; }
+	:root .sk-card { padding: 0.7rem 0.75rem; }
+}
+@media (max-height: 640px) {
+	:root .sk-feature { grid-template-columns: 88px 1fr; gap: 0.9rem; }
+	:root .sk-feature-art { width: 88px; height: 88px; }
+	:root .sk-card { padding: 0.7rem 0.9rem; margin-bottom: 0.6rem; }
+}
+/* round 11 (C7): two text columns a page (rules on a wide body), and the paytable's
+   three special symbols side by side on one page; the art floats beside the title */
+:root .sk-cols-2 .sk-feature,
+:root .sk-duo .sk-feature { display: block; }
+:root .sk-cols-2 .sk-feature-art,
+:root .sk-duo .sk-feature-art { float: left; width: 64px; height: 64px; margin: 0 0.8rem 0.3rem 0; }
+:root .sk-cols-2 .sk-feature h2,
+:root .sk-duo .sk-feature h2 { padding-top: 0.15rem; }
+:root .sk-cols-2 .sk-chips,
+:root .sk-duo .sk-chips { clear: both; }
+:root .sk-cols-2 .sk-controls { grid-template-columns: 1fr; }
+:root .sk-cols-2 .sk-panel-body p,
+:root .sk-cols-2 .sk-card p { text-align: left; }
+@media (min-width: 641px) {
+	:root .sk-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; align-items: stretch; margin-bottom: 0.7rem; }
+	:root .sk-duo .sk-card { margin: 0; font-size: 0.92rem; line-height: 1.45; }
+	:root .sk-duo .sk-note { font-size: 0.86rem; }
+}
+@media (max-width: 640px) {
+	/* round 11 (C7): many pages on a phone, the tabs give way to the 3 / 11 label */
+	:root .sk-pager-many .sk-pager-tabs { display: none; }
+	:root .sk-pager-many .sk-pager-label { min-width: 5.5em; font-size: 16px; }
+	:root .sk-panel-body { font-size: 14px; line-height: 1.45; }
+	:root .sk-panel-body p, :root .sk-panel-body li { font-size: 14px; }
+	:root .sk-pay-all .sk-pay-card { padding: 0.4rem 0.2rem; gap: 0.15rem; }
+	:root .sk-pay-all .sk-pay-card img { width: min(60px, 100%); }
+	:root .sk-pay-all .sk-mult { font-size: 20px; }
+	:root .sk-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+	:root .sk-mode img { aspect-ratio: 16 / 9; }
+	:root .sk-mode dl { font-size: 12.5px; gap: 0 0.35rem; }
+	:root .sk-mode strong { font-size: 14px; }
+}
+
+/* ------------------------------------------------------------ round 11 (C7): Auto Spin dialog
+   The shared ModalAutoSpin (components-ui-html) is skinned here only, so the other
+   games of the fork keep their look. Header like the buy menu: Limelight title
+   between silver double rules; on a phone every control is laid out in px
+   (the root font is scaled down there) and about 1.3x the old size or more. */
+:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) > .ui-modal-title-wrap {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 14px;
+	border-bottom: none;
+	padding-bottom: 0.3rem;
+}
+:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) > .ui-modal-title-wrap::before,
+:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) > .ui-modal-title-wrap::after {
+	content: '';
+	flex: 1;
+	max-width: 140px;
+	height: 6px;
+	border-top: 1px solid var(--sk-silver);
+	border-bottom: 1px solid var(--sk-silver-lo);
+}
+@media (max-width: 640px) {
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) {
+		width: calc(100vw - 1rem);
+		gap: 14px;
+		padding: 4px 6px 10px;
+	}
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) > .ui-modal-title-wrap {
+		font-size: 24px;
+		letter-spacing: 0.12em;
+		gap: 10px;
+	}
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) > .ui-modal-title-wrap::before,
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) > .ui-modal-title-wrap::after { max-width: 54px; }
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) .subtitle,
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) .title,
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) .toggle .content {
+		font-size: 14px;
+		letter-spacing: 0.08em;
+	}
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) .toggle .content:after { font-size: 11px; }
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) .grid { gap: 10px; }
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) .grid .button { height: 48px; }
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) .grid .base-button-content span { font-size: 19px !important; }
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) .grid .base-button-content span.infinity { font-size: 26px !important; }
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) .ui-modal-button-wrap .button { height: 56px; }
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) .ui-modal-button-wrap .base-button-content span { font-size: 19px !important; }
+	:root .ui-popup-standard-content-wrap:has([data-test='number-of-rounds']) div[style*='border: 2px solid white'] { padding: 12px; gap: 10px; }
+}
+:root .sk-pages .sk-head-block { break-inside: avoid; break-after: avoid; }
+:root .sk-head-block .sk-lead { margin-bottom: 0.6rem !important; }
+@media (max-width: 640px) {
+	:root .sk-pay-all .sk-pay-name { text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+	:root .sk-duo .sk-card { margin-bottom: 0.6rem; }
 }

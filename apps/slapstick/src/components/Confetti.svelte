@@ -23,7 +23,7 @@
 	import { prefersReducedMotion } from '../game/animationConfig';
 	import LAYOUT from '../game/audience.json';
 
-	type Props = { mode: 'stage' | 'card'; emit?: boolean; tier?: number; /** round 8 (P2): a change fires one burst from the frame's top corners */ burstKey?: number };
+	type Props = { mode: 'stage' | 'card'; emit?: boolean; tier?: number; /** round 8 (P2): a change fires one burst from the frame's top corners */ burstKey?: number; /** round 11 (B2): burst from these canvas points instead of the frame's top corners */ origin?: { l: { x: number; y: number }; r: { x: number; y: number } } };
 	const props: Props = $props();
 
 	const context = getContext();
@@ -67,7 +67,7 @@
 	};
 
 	const burst = (n: number) => {
-		const f = frameTop();
+		const f = props.origin ?? frameTop();
 		const c = canvas();
 		const v = Math.min(c.width, c.height);
 		for (let i = 0; i < n; i++) {

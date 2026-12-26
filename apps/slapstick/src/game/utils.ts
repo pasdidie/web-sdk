@@ -15,14 +15,40 @@ import type { RawSymbol, SymbolState } from './types';
 
 // general utils
 export const { getEmptyBoard } = createGetEmptyPaddedBoard({ reelsDimensions: BOARD_DIMENSIONS });
-export const { playBookEvent, playBookEvents } = createPlayBookUtils({ bookEventHandlerMap });
+// round 11 (B1): a book event handler that throws must never freeze the round. Each
+// handler is guarded: the error is logged and the next event plays, so finalWin still
+// runs and the UI unlocks. The map is read lazily (circular import with the handlers).
+const guarded = new Map<string, (...a: any[]) => Promise<void>>();
+const guardedHandlerMap = new Proxy({} as typeof bookEventHandlerMap, {
+	get: (_t, type: string) => {
+		const fn = (bookEventHandlerMap as any)[type];
+		if (!fn) return undefined;
+		let g = guarded.get(type);
+		if (!g) {
+			g = async (...a: any[]) => {
+				try {
+					await fn(...a);
+				} catch (err) {
+					console.error(`[slapstick] book event "${type}" failed, round continues`, err);
+				}
+			};
+			guarded.set(type, g);
+		}
+		return g;
+	},
+});
+export const { playBookEvent, playBookEvents } = createPlayBookUtils({ bookEventHandlerMap: guardedHandlerMap });
 export const playBet = async (bet: Bet) => {
 	moneyRoundStart();
 	stateBet.winBookEventAmount = 0;
 	winCut.fn = null;
 	winCut.queued = false;
 	winCut.cut = false;
-	await playBookEvents(bet.state);
+	try {
+		await playBookEvents(bet.state);
+	} catch (err) {
+		console.error('[slapstick] round playback failed, unlocking', err);
+	}
 	winCut.fn = null;
 	eventEmitter.broadcast({ type: 'stopButtonEnable' });
 	// round 7 (T6): the press that cut the win show starts the next spin once the round is closed

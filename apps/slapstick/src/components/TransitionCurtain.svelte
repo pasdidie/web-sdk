@@ -14,6 +14,19 @@
 	// stands in front of it (the max-win plaque) steps away meanwhile
 	// covered: from the moment the cloth is shut until it is 60 % open again (round 7, T3a)
 	export const curtainState = $state({ active: false, closed: false, covered: false, /** round 8 (P3): the closing cloth is past 55 %, the board fades out */ closing: false, /** round 10: the cloth is parting on the new scene */ opening: false, /** round 8 (P3): the board's own alpha (Board.svelte), the crowd waits for 1 */ boardA: 1 });
+
+	// round 11 (B1): one snapshot render texture for the whole session, resized when the
+	// screen changes and never destroyed. A destroyed TextureSource leaves a null slot in
+	// Pixi's cached batch bind groups (WebGPU, graphics batches) and the next change event
+	// of a sibling source in that group (TextureGC unload after ~1 min idle, the mip pass,
+	// a resize) threw "Cannot read properties of null (reading '_resourceId')" mid render.
+	import { RenderTexture } from 'pixi.js';
+	let snapTex: RenderTexture | null = null;
+	export const curtainSnapTexture = (w: number, h: number, resolution: number) => {
+		if (!snapTex) snapTex = RenderTexture.create({ width: w, height: h, resolution });
+		else if (snapTex.width !== w || snapTex.height !== h || snapTex.source.resolution !== resolution) snapTex.source.resize(w, h, resolution);
+		return snapTex;
+	};
 </script>
 
 <script lang="ts">
@@ -225,6 +238,9 @@
 	let cardVel = 0;
 	let rotVel = 0;
 	let cardTarget = -2;
+	// round 11 (C1): THE END drops on a timed 250 ms easeOutBack (not the rope spring)
+	const DROP_MS = 250;
+	let dropT0 = -1;
 	let line1 = '';
 	let line2 = '';
 	let digitPop = 1;
@@ -471,6 +487,17 @@
 			if (still) {
 				cardY = cardTarget;
 				cardRot = 0;
+			} else if (dropT0 >= 0 && exitT0 < 0) {
+				const v = Math.max(0, Math.min(1, (now - dropT0) / DROP_MS));
+				const c1 = 1.70158;
+				const eb = 1 + (c1 + 1) * (v - 1) ** 3 + c1 * (v - 1) ** 2;
+				cardY = -2.2 * (1 - eb);
+				cardVel = 0;
+				rotVel = 0;
+				if (v >= 1) {
+					dropT0 = -1;
+					cardY = 0;
+				}
 			} else if (exitT0 >= 0) {
 				// round 4 (animation supervisor: every feature card left in one frame):
 				// a timed exit, 80 ms dip (sineOut) then 280 ms up (cubicIn) with a trailing tilt
@@ -511,9 +538,11 @@
 	let exitT0 = -1;
 	let holdT0 = -1;
 	let playing = 0;
+	let lastOutroMs = 0;
 	const play = async (call: CurtainCallOptions & { id: number }) => {
 		const title = call.title ?? '';
 		letterKey = '';
+		performance.mark(`sl:curtain:${call.fade ? 'fade' : title || 'none'}`);
 		if (call.fade) {
 			const dip = async (to: number, ms: number) => {
 				const from = dipA;
@@ -534,7 +563,7 @@
 			let snap: PIXI.RenderTexture | null = null;
 			if (pa && !still) {
 				try {
-					snap = PIXI.RenderTexture.create({ width: pa.screen.width, height: pa.screen.height, resolution: pa.renderer.resolution });
+					snap = curtainSnapTexture(pa.screen.width, pa.screen.height, pa.renderer.resolution);
 					pa.renderer.render({ container: pa.stage, target: snap });
 				} catch {
 					snap = null;
@@ -558,7 +587,7 @@
 				dipA = 0;
 				dipLayer.texture = PIXI.Texture.WHITE;
 				dipLayer.tint = 0x000000;
-				snap.destroy(true);
+				performance.mark('sl:fadeOpen');
 				props.onfinish();
 				return;
 			}
@@ -578,6 +607,123 @@
 		// round 1 (judge C: 11 s to the first spin): the opening call (title
 		// screen -> stage) is a short one, ~1.3 s
 		const brisk = title === 'SLAPSTICK';
+		// round 11 (C1: every feature end ran card > close > ~0.4 s of empty cloth > THE END >
+		// empty cloth > reopen, 3 to 4.5 s, the same each time): one gesture. THE END drops
+		// (0.25 s easeOutBack) while the cloth is still closing, the cloth starts to reopen
+		// 0.3 s into the sign's hold, the sign leaves as it parts. A tap (here or on the end
+		// card just before) rushes the whole call.
+		if (title === 'THE END' && !still && !props.onTop) {
+			let rush = stateBigWin.outroRush;
+			stateBigWin.outroRush = false;
+			const onTap = () => {
+				if (rush) return;
+				rush = true;
+				if (target > 0 && rodT < 0.999) moveRod(1, 160);
+			};
+			const onKey = (e: KeyboardEvent) => e.code === 'Space' && onTap();
+			const armT = setTimeout(() => {
+				window.addEventListener('pointerdown', onTap);
+				window.addEventListener('keydown', onKey);
+			}, 60);
+			const nap = (ms: number) => (rush ? Promise.resolve() : wait(ms));
+			context.eventEmitter.broadcast({ type: 'pipRope' } as any);
+			sfx('sfx_slide_down');
+			curtainState.active = true;
+			curtainState.closing = false;
+			await nap(60);
+			hemFrozen = measureHem();
+			context.stateGame.winSpotlight = false;
+			context.stateGame.winAllLines = [];
+			if (rodT < 0.06 && Math.max(...rowV) < 0.06) {
+				rodT = 0.06;
+				for (let r = 0; r < R; r++) {
+					rowV[r] = 0.06;
+					rowVel[r] = 0;
+				}
+			}
+			const closeMs = rush ? 220 : 650;
+			const tClose = performance.now();
+			moveRod(1, closeMs);
+			// the sign starts down while the halves are still travelling, lands as they meet
+			await nap(closeMs - 250 - 30);
+			exitT0 = -1;
+			cardAlpha = 1;
+			line1 = t(title);
+			line2 = '';
+			letterKey = LETTERING[title] ?? '';
+			let landAt = performance.now();
+			if (!rush) {
+				cardY = -2.2;
+				cardVel = 0;
+				cardTarget = 0;
+				dropT0 = performance.now();
+				landAt += DROP_MS;
+				pop();
+				sfx('sfx_youwon_panel');
+				setTimeout(() => context.eventEmitter.broadcast({ type: 'pipCheer' } as any), 200);
+			}
+			holdT0 = performance.now();
+			// the scene changes only once every row is shut
+			{
+				const t0 = performance.now();
+				while (performance.now() - t0 < 400 && Math.min(...rowV) < 0.98) await new Promise((r) => setTimeout(r, 16));
+			}
+			curtainState.closed = true;
+			curtainState.covered = true;
+			await call.onClosed?.();
+			if (hemFrozen > 0) {
+				const Hc = canvas.height;
+				const main = context.stateLayoutDerived.mainLayout();
+				const board = context.stateGameDerived.boardLayout();
+				const foot = (board.y + (FRAME_GEOM.visibleH / 2) * board.scale * 1.02 - main.height / 2) * main.scale + Hc / 2 + Hc * 0.012;
+				const from = hemFrozen;
+				const to = Math.min(Hc, Math.max(from, foot));
+				const t0 = performance.now();
+				const step = () => {
+					const u = Math.min(1, (performance.now() - t0) / 160);
+					if (hemFrozen > 0) hemFrozen = from + (to - from) * (1 - (1 - u) ** 3);
+					if (u < 1 && hemFrozen > 0) requestAnimationFrame(step);
+				};
+				if (to > from + 1) requestAnimationFrame(step);
+			}
+			// reopen 0.3 s into the sign's hold
+			const openAt = rush ? 0 : landAt + 300;
+			while (!rush && performance.now() < openAt) await new Promise((r) => setTimeout(r, 16));
+			context.eventEmitter.broadcast({ type: 'pipRope' } as any);
+			sfx('sfx_slide_up');
+			curtainState.closed = false;
+			curtainState.opening = true;
+			call.onOpening?.();
+			const openMs = rush ? 320 : 650;
+			moveRod(0, openMs);
+			// the sign rides up as the cloth parts (exit 80 ms dip + 280 ms up)
+			if (!rush) await wait(200);
+			dropT0 = -1;
+			holdT0 = -1;
+			exitT0 = performance.now();
+			cardTarget = -2.2;
+			{
+				const t0 = performance.now();
+				while (performance.now() - t0 < openMs + 250 && Math.max(...rowV) > 0.05) await new Promise((r) => setTimeout(r, 16));
+			}
+			clearTimeout(armT);
+			window.removeEventListener('pointerdown', onTap);
+			window.removeEventListener('keydown', onKey);
+			lastOutroMs = performance.now() - tClose;
+			if (import.meta.env.DEV) console.info('[slapstick outro] curtain call', Math.round(lastOutroMs), 'ms', rush ? '(rushed)' : '');
+			performance.mark('sl:outroOpen');
+			cardAlpha = 0;
+			exitT0 = -1;
+			cardY = -2.2;
+			curtainState.active = false;
+			curtainState.closed = false;
+			curtainState.covered = false;
+			curtainState.closing = false;
+			curtainState.opening = false;
+			hemFrozen = -1;
+			props.onfinish();
+			return;
+		}
 		// 1. close: Pip hauls the rope, the halves travel to the centre, the hem swings in after
 		context.eventEmitter.broadcast({ type: 'pipRope' } as any);
 		sfx('sfx_slide_down');
@@ -606,11 +752,37 @@
 			}
 		}
 		moveRod(1, still ? 1 : brisk ? 300 : 700);
-		await wait(still ? 0 : brisk ? 320 : 720);
+		// round 11 (C3: ~0.4 s of empty cloth before a feature sign): the sign drops
+		// (250 ms easeOutBack) while the halves travel and lands as they meet
+		const preDrop = !!title && !still && !brisk && !call.countdown;
+		let landAt = 0;
+		if (preDrop) {
+			await wait(700 - DROP_MS - 20);
+			exitT0 = -1;
+			cardAlpha = 1;
+			cardY = -2.2;
+			cardVel = 0;
+			cardTarget = 0;
+			line1 = t(title);
+			line2 = call.sub ? t(call.sub) : '';
+			letterKey = t(title) === title ? (LETTERING[title] ?? '') : '';
+			dropT0 = performance.now();
+			landAt = dropT0 + DROP_MS;
+			holdT0 = performance.now();
+			pop();
+			sfx('sfx_youwon_panel');
+			if (isPremiere) for (const at of [DROP_MS, DROP_MS + 260, DROP_MS + 420]) setTimeout(() => (flash = 0.5), at);
+			// Pip steps forward and presents the sign as it lands
+			setTimeout(() => {
+				stateBigWin.pipPresent = true;
+				context.eventEmitter.broadcast({ type: 'pipGesture', kind: 'present' } as any);
+			}, DROP_MS);
+			await wait(DROP_MS + 20);
+		} else await wait(still ? 0 : brisk ? 320 : 720);
 		// round 4: the scene only changes once every row of the cloth is shut
 		if (!still) {
 			const t0 = performance.now();
-			while (performance.now() - t0 < (brisk ? 220 : 700) && Math.min(...rowV) < 0.98) await new Promise((r) => setTimeout(r, 16));
+			while (performance.now() - t0 < (brisk ? 220 : preDrop ? 350 : 700) && Math.min(...rowV) < 0.98) await new Promise((r) => setTimeout(r, 16));
 		}
 		context.eventEmitter.broadcast({ type: 'pipCheer' } as any);
 		// round 1 (judge A: the WILD / SCATTER ribbons showed under the hem): the
@@ -654,7 +826,7 @@
 		exitT0 = -1;
 		cardAlpha = 1;
 		cardTarget = 0;
-		holdT0 = performance.now();
+		if (!preDrop) holdT0 = performance.now();
 		if (isReels && !still) reelSpin = 0.001;
 		if (call.countdown && !still) {
 			line2 = '';
@@ -668,13 +840,15 @@
 			}
 			leaderT = -1;
 		}
-		line1 = title ? t(title) : '';
-		line2 = call.sub ? t(call.sub) : '';
-		letterKey = title && t(title) === title ? (LETTERING[title] ?? '') : '';
-		pop();
+		if (!preDrop) {
+			line1 = title ? t(title) : '';
+			line2 = call.sub ? t(call.sub) : '';
+			letterKey = title && t(title) === title ? (LETTERING[title] ?? '') : '';
+			pop();
+		}
 		if (title) {
-			sfx('sfx_youwon_panel');
-			if (isPremiere && !still) {
+			if (!preDrop) sfx('sfx_youwon_panel');
+			if (isPremiere && !still && !preDrop) {
 				// the photographers at the premiere: three flashbulb pops
 				for (const at of [0, 260, 420]) setTimeout(() => (flash = 0.5), at); // round 9: no white blowout
 			}
@@ -683,7 +857,7 @@
 			const holdMs = still ? 900 : brisk ? 140 : title === 'THE END' ? 600 : 1200; // round 9 (Q1): THE END is folded into the curtain call (0.6 s on the closed cloth) // round 7 (T2): 1.2 s, with the bulbs, the breathing and a gesture from Pip
 			// round 8 (P2): on a feature entry card Pip presents it (points at the card, then
 			// sweeps to the board), on THE END he cheers
-			if (!still && !brisk && title !== 'THE END') setTimeout(() => context.eventEmitter.broadcast({ type: 'pipGesture', kind: 'present' } as any), 120);
+			if (!still && !brisk && title !== 'THE END' && !preDrop) setTimeout(() => context.eventEmitter.broadcast({ type: 'pipGesture', kind: 'present' } as any), 120);
 			else if (!still && !brisk) setTimeout(() => context.eventEmitter.broadcast({ type: 'pipCheer' } as any), 520);
 			// round 5 (P7d): every title card (feature entry and exit) leaves on one tap
 			if (title) {
@@ -700,20 +874,24 @@
 						window.addEventListener('pointerdown', finish);
 						window.addEventListener('keydown', onKey, { once: true });
 					}, 150);
-					setTimeout(finish, holdMs);
+					setTimeout(finish, preDrop ? Math.max(150, landAt + 1050 - performance.now()) : holdMs);
 				});
 			} else await wait(holdMs);
 		}
 		// 4. the card is hauled up, the curtain opens on the new scene
 		holdT0 = -1;
+		dropT0 = -1;
+		stateBigWin.pipPresent = false;
 		exitT0 = performance.now();
 		cardTarget = -2.2;
 		context.eventEmitter.broadcast({ type: 'pipRope' } as any);
-		await wait(brisk ? 120 : title === 'THE END' ? 180 : 300);
+		await wait(brisk || preDrop ? 120 : title === 'THE END' ? 180 : 300); // round 11 (C3): the cloth parts as the sign rides up
 		sfx('sfx_slide_up');
 		curtainState.closed = false;
 		curtainState.opening = true;
 		call.onOpening?.();
+		// round 11 (C3): Pip reacts to the new board as the cloth parts
+		if (preDrop) setTimeout(() => context.eventEmitter.broadcast({ type: 'pipCheer' } as any), 260);
 		// the cloth parts in ~0.7 s (cubicOut), the hem follows and overshoots
 		moveRod(0, still ? 1 : brisk ? 460 : 700);
 		await wait(still ? 0 : brisk ? 480 : 860);

@@ -27,6 +27,8 @@
 		autoMs?: number;
 		/** round 4: another caption (TAP TO SKIP while a count runs) */
 		text?: string;
+		/** round 11: called instead of onpress when the card lets itself out (not a player tap) */
+		onauto?: () => void;
 	};
 
 	const props: Props = $props();
@@ -37,7 +39,7 @@
 	const AUTO_DISMISS_MS = 9000;
 	$effect(() => {
 		if (!props.plate || !(props.showText ?? true) || props.text) return;
-		const id = setTimeout(() => props.onpress(), props.autoMs ?? AUTO_DISMISS_MS);
+		const id = setTimeout(() => (props.onauto ?? props.onpress)(), props.autoMs ?? AUTO_DISMISS_MS);
 		return () => clearTimeout(id);
 	});
 

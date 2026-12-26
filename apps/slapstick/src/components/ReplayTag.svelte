@@ -6,6 +6,7 @@
 	 * slow projector flicker. Never interactive.
 	 */
 	import { stateI18nDerived, stateUrlDerived } from 'state-shared';
+	import { getUiSkin, setUiSkin } from 'components-ui-pixi/src/uiSkin';
 
 	import { getContext } from '../game/context';
 	import assets from '../game/assets';
@@ -14,6 +15,15 @@
 	const t = stateI18nDerived.translate;
 	const ticket = (assets as any).ui5_ticket?.src ?? '';
 	const show = $derived(stateUrlDerived.replay() && !context.stateLayout.showLoadingScreen);
+
+	// round 11 (C7, round 10 note: the replay HUD amounts read small): the shared
+	// replay HUD (UIReplay: WIN and BET tickets only) gets larger captions and
+	// values, >= 13 px on a 390 px phone. Set before the HUD's labels are created
+	// (they mount with the Pixi app, after this component); live play untouched.
+	if (stateUrlDerived.replay()) {
+		const lt = getUiSkin().labelText;
+		if (lt) setUiSkin({ labelText: { ...lt, label: lt.label * 1.3, value: lt.value * 1.12, labelY: (lt.labelY ?? 0) - 2, valueY: (lt.valueY ?? 0) + 2 } });
+	}
 </script>
 
 {#if show}

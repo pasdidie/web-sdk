@@ -183,11 +183,14 @@
 				earlyTap = true;
 			};
 			stateBigWin.outroUp = true;
+			stateBigWin.outroExit = false;
 			show = true;
 		},
 		// judge round 8 ("FREE SPINS COMPLETE" ghosting over the stage): the
 		// card is pulled up on its wires in ~200 ms, then the house lights return
 		freeSpinOutroHide: async () => {
+			stateBigWin.outroExit = true;
+			performance.mark('sl:cardExit');
 			if (!prefersReducedMotion()) await exit.set(1, { duration: 200, easing: cubicIn });
 			show = false;
 			stateBigWin.outroUp = false;
@@ -287,7 +290,7 @@
 		</Container>
 
 		{#if exit.current <= 0}
-		<PressToContinue plate autoMs={maxWin ? 9000 : holdMs + 200} showText={landed && maxWin} at={{ x: fit.x, y: fit.captionY }} onpress={() => oncomplete()} />
+		<PressToContinue plate autoMs={maxWin ? 9000 : holdMs + 200} showText={landed && maxWin} at={{ x: fit.x, y: fit.captionY }} onauto={() => oncomplete()} onpress={() => ((stateBigWin.outroRush = true), oncomplete())} />
 		{/if}
 	{/if}
 </FadeContainer>

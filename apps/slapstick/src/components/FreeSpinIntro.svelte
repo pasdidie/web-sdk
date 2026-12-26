@@ -61,7 +61,7 @@
 				<Text
 					anchor={{ x: 0.5, y: 0 }}
 					y={sizes.width * 0.13}
-					text="EVERY WILD STICKS"
+					text="EVERY WILD STICKS WITH ×2 ×3 ×5"
 					style={silverText(sizes.width * 0.035)}
 				/>
 			{/if}

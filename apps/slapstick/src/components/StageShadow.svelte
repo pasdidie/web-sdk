@@ -84,7 +84,7 @@
 	<Container scale={{ x: -1, y: 1 }}>
 	<!-- Pip: occlusion pool under the whole figure (follows the step), then one
 	     contact per boot that follows its foot and fades as it lifts -->
-	<BaseSprite texture={tex} anchor={0.5} x={pipMotion.bodyX + lean * -120} y={FORWARD} width={380 * (1 - air * 0.25)} height={54 * (1 - air * 0.3)} alpha={0.42 * (1 - air * 0.45)} />
+	<BaseSprite texture={tex} anchor={0.5} x={pipMotion.bodyX + lean * -120} y={FORWARD} width={380 * (1 - air * 0.25)} height={54 * (1 - air * 0.3)} alpha={(props.backing ? 0.72 : 0.42) * (1 - air * 0.45)} />
 	{#each BOOTS as b, i (i)}
 		{@const f = i === 0 ? pipMotion.footL : pipMotion.footR}
 		{@const up = Math.min(1, Math.max(0, f.lift / 40))}

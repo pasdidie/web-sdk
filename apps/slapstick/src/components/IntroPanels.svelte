@@ -40,7 +40,7 @@
 	const modes = config.betModes as any;
 	const cards = [
 		{ key: 'prop_pie', title: t('PIE GAG'), body: `${t('Pip pies the screen')}\n${t('up to 3 Wilds')}\n${t('always a win')}` },
-		{ key: 'sym_S_body', title: `${FREE_SPINS_AWARDED} ${t('FREE SPINS')}`, body: `${t('Every Wild adds')}\n${t('+1 ENCORE')}\n${t('retrigger')} +${FREE_SPINS_RETRIGGER}` },
+		{ key: 'sym_S_body', title: `${FREE_SPINS_AWARDED} ${t('FREE SPINS')}`, body: `${t('Every Wild adds')}\n${t('+1 ENCORE')}\n${t('retrigger')} +${FREE_SPINS_RETRIGGER}: ${t('Premiere')}` },
 		...(modes.ante ? [{ key: 'sym_S_body', pair: true, title: t('DOUBLE CHANCE'), body: `${t('Free spins twice')}\n${t('as likely for')}\n${modes.ante.cost}× ${t('the bet')}` }] : []),
 		...(modes.reels ? [{ key: 'hold_reel', title: t('SILVER REELS'), body: `${t('4 canisters start it')}\n${t('3 respins')}\n${t('MINI and MAJOR')}` }] : []),
 		{ key: 'sym_W_body', title: t('PREMIERE'), body: `${t('Every Wild sticks')}\n${t('with ×2 ×3 ×5')}\n${t('to the last spin')}` },

@@ -49,7 +49,7 @@
 	const RELEASE_DELAY_MS = 230; // math v6: 1 spin in 9, the win must show well under 1 s after the reels stop // Pip's wind-up (PipPuppet 'throwPie')
 	const STAGGER_MS = 110;
 	const FLIGHT_MS = 260; // round 7 (T7)
-	const SPLAT_MS = 700;
+	const SPLAT_MS = 460; // round 11 (C8): the pie-to-Wild beat is snappier (was 700)
 
 	const easeOutElastic = (t: number) =>
 		t === 0 || t === 1 ? t : Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) + 1;

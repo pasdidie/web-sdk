@@ -48,7 +48,7 @@
 
 	import { onMount, untrack } from 'svelte';
 	import { Spring } from 'svelte/motion';
-	import { Rectangle } from 'pixi.js';
+	import { Rectangle, ColorMatrixFilter } from 'pixi.js';
 	import { Container, Sprite } from 'pixi-svelte';
 	import rig from '../game/pip3Rig.json';
 	import cam from '../game/camera3.json';
@@ -273,7 +273,15 @@
 	// raised hand ran over the big-win card's edge): on tall screens, while a
 	// card hangs above him, his arms stay at shoulder height and the hat stays
 	// on (eased in and out, never a snap)
-	const cardOver = $derived(tall && (stateBigWin.cardUp || stateBigWin.outroUp || curtainState.active));
+	// round 11 (B2: Pip stood frozen for 3 s in the portrait GRAND FINALE): there he dances
+	// inside the panel with nothing hanging over him, so neither clamp applies
+	const finaleFree = $derived(tall && stateBigWin.finaleUp);
+	// round 11 (C6: on a phone Pip read grey and washed over the lit apron): a little more
+	// contrast so his blacks reach the painting's black level
+	const pipContrast = new ColorMatrixFilter();
+	pipContrast.contrast(0.22, false);
+	pipContrast.brightness(0.94, true);
+	const cardOver = $derived(tall && !finaleFree && (stateBigWin.cardUp || stateBigWin.outroUp || curtainState.active));
 	const guard = new Spring(0, { stiffness: 0.1, damping: 0.7 });
 	$effect(() => {
 		guard.set(cardOver ? 1 : 0);
@@ -282,7 +290,9 @@
 	const capArm = (a: number) => a - Math.max(0, a - ARM_CAP) * guard.current;
 	const CELEBRATION_SET = new Set<Pose>([...CELEBRATIONS, MAX_POSE]);
 	const fitPose = (pose: Pose): Pose =>
-		tall && CELEBRATION_SET.has(pose)
+		finaleFree && CELEBRATION_SET.has(pose)
+			? { ...pose, umbrellaOpen: false, lean: Math.min(pose.lean, 0.12) }
+			: tall && CELEBRATION_SET.has(pose)
 			? { ...pose, umbrellaOpen: false, armUmbrella: -0.45, elbowUmbrella: 0.3, armCrank: Math.max(pose.armCrank, 2.5), lean: Math.min(pose.lean, 0.06) }
 			: pose;
 	// set the spring targets of a pose without changing the mood
@@ -466,8 +476,8 @@
 			if (still) return;
 			lastActivity = time;
 			if (e?.kind === 'hatToss') {
-				hatLift.set(tall ? 150 : 260).then(() => hatLift.set(0)).catch(() => {});
-				hop(tall ? 30 : 60);
+				hatLift.set(tall && !finaleFree ? 150 : 240).then(() => hatLift.set(0)).catch(() => {});
+				hop(tall && !finaleFree ? 30 : 60);
 				cheer();
 				return;
 			}
@@ -1155,7 +1165,7 @@
 	const hatSpin = $derived(bigTier >= 4 ? Math.max(0, Math.sin(time * hopRate - 0.9)) * 0.5 * wBig * Math.sign(Math.sin(time * hopRate * 0.5)) : 0);
 	const HAT_BASE_Y = HAT.at[1] - NECK.y;
 	const HAT_MAX_LIFT = 70; // rig units above the head: keeps the hat clear of the hanging logo
-	const hatY = $derived(HAT_BASE_Y - Math.min(HAT_MAX_LIFT, hatLift.current + TIP_LIFT * tipLift + hatHop) * (1 - guard.current * 0.9));
+	const hatY = $derived(HAT_BASE_Y - Math.min(finaleFree ? 150 : HAT_MAX_LIFT, hatLift.current + TIP_LIFT * tipLift + hatHop) * (1 - guard.current * 0.9));
 	// round 1 (judge B: overlapping action): the hat trails the body sway by ~150 ms
 	const hatLag = $derived(still ? 0 : (Math.sin((time - 0.15) * 0.7) - Math.sin(time * 0.7)) * 0.068 * 2.2 * (1 - wBig));
 	const hatRot = $derived(hatTilt.current - 0.35 * tipLift + hatSpin + hatLag);
@@ -1349,7 +1359,7 @@
 	});
 </script>
 
-<Container x={props.x + dodge.current * scale} y={props.y} scale={scale} zIndex={2}>
+<Container x={props.x + dodge.current * scale} y={props.y} scale={scale} zIndex={2} filters={tall && !finaleFree ? [pipContrast] : []}>
 	{#if camA.current > 0.01}
 		<!-- Hand-cranked camera on its tripod, crank turns while the reels spin -->
 		<!-- the camera judders a little while cranked, its front reel turns -->

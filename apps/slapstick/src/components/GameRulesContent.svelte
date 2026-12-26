@@ -10,8 +10,8 @@
 	 * ternary pattern already used in components-ui-pixi/i18nDerived.ts for
 	 * the BET/BUY BONUS button labels -- not a separate sweeps_<lang> file,
 	 * to stay consistent with how this codebase already does it.
-	 * Layout: framed InfoPanel with its own scrolling body (the shared popup
-	 * could not scroll), feature cards with their art. Styles: menus.css.
+	 * Layout: framed InfoPanel, paged (round 11, C7: no scrolling dialogs),
+	 * feature cards with their art. Styles: menus.css.
 	 */
 	import { stateI18nDerived, stateUrlDerived } from 'state-shared';
 	import config from '../game/config';
@@ -36,14 +36,14 @@
 	const bonusTiers = [
 		{
 			name: 'Matinee',
-			text: 'free spins with the ENCORE multiplier: every Wild that lands adds +1 to it for the rest of the round.',
+			text: 'free spins with the ENCORE multiplier: it starts at ×1 and every Wild that lands adds +1 to it for the rest of the round. A retrigger turns the rest of the round into the Premiere.',
 			cost: config.betModes.bonus.cost,
 			rtp: pct(config.betModes.bonus.rtp),
 			maxWin: config.betModes.bonus.max_win,
 		},
 		{
 			name: 'Premiere',
-			text: 'free spins: every Wild sticks with ×2, ×3 or ×5 until the last spin.',
+			text: 'free spins: every Wild that lands sticks in place with ×2, ×3 or ×5 until the last spin; the multipliers on one line add up. No ENCORE multiplier.',
 			cost: config.betModes.super.cost,
 			rtp: pct(config.betModes.super.rtp),
 			maxWin: config.betModes.super.max_win,
@@ -68,7 +68,7 @@
 	const per = () => (social() ? t('× your spin.') : t('× the bet.'));
 </script>
 
-<InfoPanel title={t('GAME RULES')}>
+<InfoPanel title={t('GAME RULES')} wide>
 	<h2 class="sk-section">{t('How to play')}</h2>
 	<p>
 		{config.numReels}{t('-reel,')} {config.numRows[0]}{t('-row grid,')} {numPaylines}
@@ -97,8 +97,17 @@
 			<h2>{t('Wild')}</h2>
 			<p>
 				{t('The Wild substitutes for all symbols except Scatter and Film canister.')}
-				{t('In the free spins (Matinee), every Wild that lands adds +1 to the ENCORE multiplier, which starts at ×1 and multiplies every win until the end of the round. In Premiere, each Wild carries a multiplier')}
-				({WILD_MULTIPLIERS.map((m) => `×${m}`).join(', ')}){t('; multiple wild multipliers on the same line add up.')}
+				{t('Matinee (free spins): every Wild that lands adds +1 to the ENCORE multiplier, which starts at ×1 and multiplies every win of that spin and of the rest of the round.')}
+			</p>
+		</div>
+	</div>
+	<div class="sk-card sk-feature">
+		<img class="sk-feature-art" src={art('sym_W_body')} alt="" />
+		<div>
+			<h2>{t('Premiere Wilds')}</h2>
+			<p>
+				{t('Premiere: every Wild that lands sticks in place until the last spin with a multiplier')}
+				({WILD_MULTIPLIERS.map((m) => `×${m}`).join(', ')}){t('; the multipliers of the Wilds on one line add up.')}
 				{t('Example, in a Premiere reached from the Matinee: a line with a ×5 Wild while ENCORE shows ×4 pays ×20 its line value.')}
 			</p>
 		</div>
@@ -128,9 +137,9 @@
 			<h2>{t('Scatter and free spins')}</h2>
 			<p>
 				{t('Scatters can land anywhere on the grid and do not form lines.')}
-				{t('3 Scatters trigger')} {FREE_SPINS_AWARDED} {t('free spins. During free spins, 3 Scatters add')} +{FREE_SPINS_RETRIGGER}
+				{t('3 Scatters trigger')} {FREE_SPINS_AWARDED} {t('free spins, the Matinee. During free spins, 3 Scatters add')} +{FREE_SPINS_RETRIGGER}
 				{t('extra spins, within the same round.')}
-				{t('In the Matinee, that retrigger also turns the rest of the round into the Premiere: from the next spin every Wild that lands locks in place with its ×2, ×3 or ×5 multiplier, and the ENCORE multiplier keeps growing and applying.')}
+				{t('In the Matinee, the first retrigger also turns the rest of the round into the Premiere: from the next spin every Wild that lands locks in place with its ×2, ×3 or ×5 multiplier, and the ENCORE multiplier is kept and still grows +1 for each new Wild (locked Wilds are not counted again).')}
 			</p>
 		</div>
 	</div>
@@ -146,10 +155,12 @@
 		</div>
 	</div>
 
-	<h2 class="sk-section">{social() ? t('Bonus') : t('Bonus buy')}</h2>
-	<p class="sk-lead">
-		{social() ? t('Skip straight to the free spins:') : t('Buy direct access to the free spins:')}
-	</p>
+	<div class="sk-head-block">
+		<h2 class="sk-section">{social() ? t('Bonus') : t('Bonus buy')}</h2>
+		<p class="sk-lead">
+			{social() ? t('Skip straight to the free spins:') : t('Buy direct access to the free spins:')}
+		</p>
+	</div>
 	{#each bonusTiers as tier, i}
 		<div class="sk-card sk-feature">
 			<img class="sk-feature-art" src={i === 0 ? bonusArt.bonus : bonusArt.super} alt="" />
@@ -169,12 +180,26 @@
 					{t('4 or more Film canisters on a base game spin start Silver Reels with those canisters locked; it can also be bought. Film canisters pay nothing on lines: their values pay inside Silver Reels or when the projector collects them.')}
 					{t('A hold & win feature. Film canisters carrying a value lock on the screen and you get 3 respins. Every respin, each empty cell can land a new canister; each new canister locks in and resets the respins to 3. The feature ends when no respin is left or all 9 cells are filled.')}
 				</p>
+			</div>
+		</div>
+		<div class="sk-card sk-feature">
+			<img class="sk-feature-art" src={art('sym_C')} alt="" />
+			<div>
+				<h2>{t('Silver Reels values')}</h2>
 				<p>
 					{t(`Each canister pays the value it shows at the end: ${hold.minValue}× to ${hold.maxValue}×, MINI ${hold.prizes.mini}× or MAJOR ${hold.prizes.major}×. Filling all 9 cells adds a ${hold.fullHouse}× full house bonus.`)}
-					{t('Double Feature: a ×2 canister carries its own value and, when it lands, doubles once every other value already in its row. Projectionist: a projector lands empty and takes the sum of every value on the screen as its own value; the collected canisters keep theirs. A MINI or MAJOR can be doubled and collected like any value.')}
 					{t('Cost:')} {reels.cost}{per()}
 				</p>
 				<ul class="sk-chips"><li>RTP {reels.rtp}%</li><li>{t('Max win')} {num(reels.maxWin)}×</li></ul>
+			</div>
+		</div>
+		<div class="sk-card sk-feature">
+			<img class="sk-feature-art" src={art('sym_C')} alt="" />
+			<div>
+				<h2>{t('Special canisters')}</h2>
+				<p>
+					{t('Double Feature: a ×2 canister carries its own value and, when it lands, doubles once every other value already in its row. Projectionist: a projector lands empty and takes the sum of every value on the screen as its own value; the collected canisters keep theirs. A MINI or MAJOR can be doubled and collected like any value.')}
+				</p>
 			</div>
 		</div>
 	{/if}

@@ -29,6 +29,13 @@ export const stateBigWin = $state({
 	// round 3: the Silver Reels FULL HOUSE card already told this total (book units)
 	holdTold: 0,
 	outroUp: false,
+	// round 11 (C1): a tap during the feature end card skips the whole outro; the
+	// curtain call that follows reads it (fast close, no THE END hold, fast open)
+	outroRush: false,
+	// round 11 (C2): the end card has started to leave (the board under it relights at once)
+	outroExit: false,
+	// round 11 (C3): a feature entry sign has landed, Pip steps forward and presents it
+	pipPresent: false,
 	tier: -1,
 	from: 0,
 	maxWin: false,

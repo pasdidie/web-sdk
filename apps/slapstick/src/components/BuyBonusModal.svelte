@@ -411,7 +411,7 @@
 		background: #0b0b0a;
 		color: #fdfdfd;
 		font-family: 'Limelight', serif;
-		font-size: 13px; /* round 8 (P6): >= 12 px on screen */
+		font-size: 17px; /* round 11: the menu scales down more at 390 (larger captions): 17 px keeps >= 12 px on screen */
 		letter-spacing: 0.12em;
 		box-shadow: 0 0 0 1px #cacaca;
 	}
@@ -708,9 +708,13 @@
 		}
 		.body p {
 			min-height: 0;
-			font-size: 14.5px;
+			/* round 11 (C7): >= 12 px on screen at 390x844 after the panel's fit scale */
+			font-size: 17.5px;
 			line-height: 1.25;
 			color: #e7e7e7;
+		}
+		.mult {
+			font-size: 19px;
 		}
 		.price {
 			font-size: 27px;

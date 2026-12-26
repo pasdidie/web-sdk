@@ -64,8 +64,8 @@
 	<!-- round 8 (P5: the menu fly-out covered the plate, "UY BONUS" left): it steps out while the menu is open -->
 	<!-- round 9 (Q2: BUY BONUS pasted over the front row's hats): the sign sits on a
 	     ledge of the desk's own console plate (stage left), the crowd keeps the right half -->
-	<UiConsole x={X(-80)} y={H - 640 * props.K} width={700 * props.K} height={150 * props.K} />
-	<Container x={X(262)} y={H - 560 * props.K} scale={1.6 * props.K} visible={!stateUi.menuOpen}>
+	<!-- round 11 (C6: the sign read pasted over the hats): it stands on the console's top rail, no ledge plate -->
+	<Container x={X(262)} y={H - 512 * props.K} scale={1.6 * props.K} visible={!stateUi.menuOpen}>
 		<BuyBonusSign anchor={0.5} />
 	</Container>
 

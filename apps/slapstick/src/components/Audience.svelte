@@ -114,7 +114,7 @@
 		const sprite = new PIXI.Sprite(PIXI.Texture.EMPTY);
 		// in the dark of the house, lit from the stage: a step under the painting's
 		// own values (the nearest seats darker still)
-		sprite.tint = house ? 0xaeaeae : NEAR.includes(k) ? 0xb8b8b8 : 0xcecece;
+		sprite.tint = finaleMode ? 0xd8d8d8 : house ? 0xaeaeae : NEAR.includes(k) ? 0xb8b8b8 : 0xcecece; // round 11 (B2: the finale crowd read as a dark mass)
 		return {
 			k,
 			near: NEAR.includes(k),
@@ -300,7 +300,8 @@
 			// row along the two-row desk, in the base game and in the features
 			// (phones keep the stage view), behind Pip
 			const top = toMainY(canvas.height - 470 * stdScale);
-			const roomP = Math.min((canvas.height * 0.14) / main.scale, top - frameBottom + FRAME_GEOM.visibleH * 0.03 * board.scale);
+			// round 11 (C6: an empty stage floor between the board and the desk): the front row rises higher
+			const roomP = Math.min((canvas.height * 0.19) / main.scale, top - frameBottom + FRAME_GEOM.visibleH * 0.03 * board.scale);
 			return { ok: roomP > 30, portrait: true, room: roomP, left: toMainX(0), deskTop: top, frameBottom, frameRight: toMainX(canvas.width), deskRight: toMainX(canvas.width), boardX: board.x, boardY: board.y, boardScale: board.scale };
 		}
 		if (finaleMode) {

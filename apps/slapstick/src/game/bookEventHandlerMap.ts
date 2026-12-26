@@ -158,6 +158,9 @@ const animateSymbols = async ({ positions }: { positions: Position[] }) => {
 	});
 };
 
+// round 11 (C1): THE END sign only for a feature round of 20x the bet or more (never below a bought round's price)
+const THE_END_X = 20;
+
 export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContext> = {
 	reveal: async (bookEvent: BookEventOfType<'reveal'>, { bookEvents }: BookEventContext) => {
 		// lazy art (wide house, free-spins stage, gag FX, Silver Reels) is normally in
@@ -223,6 +226,17 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			eventEmitter.broadcast({ type: 'audienceReact', kind: 'gasp' } as any);
 			animateSymbols({ positions: canisters });
 		}
+		// round 11 (C8): two projectors on a spin that does not trigger: a short near-miss
+		// beat (they light, the house gasps), no wait added
+		const projectors = bookEvent.board.flatMap((col, reel) =>
+			col.slice(1, -1).flatMap((sym, i) => (sym.name === 'S' ? [{ reel, row: i + 1 }] : [])),
+		);
+		const nearMissS = bookEvent.gameType === 'basegame' && projectors.length === 2 && !stateBet.isTurbo && !bookEvents.some((e) => e.type === 'freeSpinTrigger' || e.type === 'holdStart');
+		if (nearMissS) {
+			eventEmitter.broadcast({ type: 'soundOnce', name: 'sfx_scatter_stop_2' });
+			eventEmitter.broadcast({ type: 'audienceReact', kind: 'gasp' } as any);
+			animateSymbols({ positions: projectors });
+		}
 		eventEmitter.broadcast({ type: 'soundScatterCounterClear' });
 		// round 1 (judge B: a multiplier Wild landing in free spins got no
 		// moment, the next spin started at once): Pip points at it, a knock and
@@ -250,6 +264,13 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		pieCue.armed = false;
 		if (gag === 'dizzy') eventEmitter.broadcast({ type: 'pipDizzy' });
 		if (gag === 'boo') eventEmitter.broadcast({ type: 'audienceBoo' });
+		// round 11 (C8: the house only reacted to one loss in two or three): on most other
+		// losing spins the house has a beat of its own, a groan or a laugh at Pip
+		else if (lost && !stateBet.isTurbo && !nearMissS && canisters.length < 2) {
+			const r = Math.random();
+			if (r < 0.55) eventEmitter.broadcast({ type: 'audienceReact', kind: 'groan' } as any);
+			else if (r < 0.8) eventEmitter.broadcast({ type: 'audienceReact', kind: 'laugh' } as any);
+		}
 	},
 	winInfo: async (bookEvent: BookEventOfType<'winInfo'>, { bookEvents }: BookEventContext) => {
 		syncCap(bookEvents);
@@ -506,7 +527,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			type: 'transition',
 			countdown: false,
 			title: premiere ? 'PREMIERE' : `${bookEvent.totalFs} FREE SPINS`,
-			sub: premiere ? `${bookEvent.totalFs} FREE SPINS · EVERY WILD STICKS WITH ×2 ×3 ×5` : 'EVERY WILD ADDS +1 TO THE ENCORE MULTIPLIER',
+			sub: premiere ? `${bookEvent.totalFs} FREE SPINS · EVERY WILD STICKS WITH ×2 ×3 ×5` : 'EVERY WILD ADDS +1 TO ENCORE · A RETRIGGER BRINGS THE PREMIERE',
 			onClosed: () => {
 				stateGame.gameType = 'freegame';
 				// round 3b: the gala plays on the house painting's own stage (one
@@ -666,7 +687,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 		});
 		winLevelSoundsStop();
 		// round 9 (A2): a fade exit freezes the last frame: the card is gone first
-		if (roundTotal < 15 * BOOK_AMOUNT_MULTIPLIER || under) await eventEmitter.broadcastAsync({ type: 'freeSpinOutroHide' });
+		if (roundTotal < THE_END_X * BOOK_AMOUNT_MULTIPLIER || under) await eventEmitter.broadcastAsync({ type: 'freeSpinOutroHide' });
 		else eventEmitter.broadcast({ type: 'freeSpinOutroHide' });
 		}
 		stateBet.winBookEventAmount = capTold ? Math.max(stateBet.winBookEventAmount, roundTotal) : roundTotal;
@@ -683,7 +704,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			type: 'transition',
 			title: 'THE END',
 			// round 8 (P2): THE END only for a 15x+ round that also paid its price
-			fade: roundTotal < 15 * BOOK_AMOUNT_MULTIPLIER || under,
+			fade: roundTotal < THE_END_X * BOOK_AMOUNT_MULTIPLIER || under,
 			onClosed: () => {
 				stateGame.gameType = 'basegame';
 				setHouseStage(false);
@@ -833,7 +854,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 				belowCost: under,
 				feature: 'silverReels',
 			});
-			if (amount < 15 * BOOK_AMOUNT_MULTIPLIER || under) await eventEmitter.broadcastAsync({ type: 'freeSpinOutroHide' });
+			if (amount < THE_END_X * BOOK_AMOUNT_MULTIPLIER || under) await eventEmitter.broadcastAsync({ type: 'freeSpinOutroHide' });
 			else eventEmitter.broadcast({ type: 'freeSpinOutroHide' });
 			}
 			eventEmitter.broadcast({ type: 'pipMood', mood: 'idle' });
@@ -842,7 +863,7 @@ export const bookEventHandlerMap: BookEventHandlerMap<BookEvent, BookEventContex
 			await eventEmitter.broadcastAsync({
 				type: 'transition',
 				title: 'THE END',
-				fade: amount < 15 * BOOK_AMOUNT_MULTIPLIER || under,
+				fade: amount < THE_END_X * BOOK_AMOUNT_MULTIPLIER || under,
 				onClosed: async () => {
 					setHouseStage(false);
 					await eventEmitter.broadcastAsync({ type: 'holdHide', instant: true } as any);

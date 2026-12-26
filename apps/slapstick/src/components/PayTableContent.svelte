@@ -5,6 +5,7 @@
 	 * nothing is hand-typed. Laid out in the framed InfoPanel: symbol cards
 	 * sorted by value with the win for the current amount, Wild / Scatter
 	 * feature cards, the 5 paylines drawn as tiny 3x3 frames, the modes.
+	 * round 11 (C7): paged, no scrolling (InfoPanel); page 1 = all paying symbols.
 	 * Static strings go through stateI18nDerived.translate(), social-safe
 	 * wording via stateUrlDerived.social() (same convention as GameRulesContent).
 	 * Styles: menus.css (.sk-*).
@@ -65,43 +66,40 @@
 </script>
 
 <InfoPanel title={social() ? t('WIN TABLE') : t('PAYTABLE')}>
+	<!-- round 11 (C7): page 1 = every paying symbol on one row at 920 (3 x 3 on a phone) -->
 	<p class="sk-lead">
 		{t('3 matching symbols on a line, left to right. Values are multiples of the')}
 		{social() ? t('spin amount') : t('total bet')}{t(', shown here for the current amount.')}
 	</p>
-
-	<h2 class="sk-section">{t('High symbols')}</h2>
-	<div class="sk-pay-grid">
-		{#each highSymbols as sym, i (sym.name)}
-			<div class="sk-pay-card sk-high" style="--i: {i}">
+	<div class="sk-pay-grid sk-pay-all">
+		{#each [...highSymbols, ...lowSymbols] as sym, i (sym.name)}
+			<div class="sk-pay-card" class:sk-high={i < highSymbols.length} style="--i: {i}">
 				<img src={iconSrc(sym.name)} alt={t(NAMES[sym.name])} />
 				<span class="sk-pay-name">{t(NAMES[sym.name])}</span>
 				<span class="sk-mult"><small>3×</small>{sym.pay}×</span>
 				<span class="sk-cash">{cash(sym.pay)}</span>
 			</div>
 		{/each}
-	</div>
-
-	<h2 class="sk-section">{t('Low symbols')}</h2>
-	<div class="sk-pay-grid">
-		{#each lowSymbols as sym, i (sym.name)}
-			<div class="sk-pay-card" style="--i: {i + 3}">
-				<img src={iconSrc(sym.name)} alt={t(NAMES[sym.name])} />
-				<span class="sk-pay-name">{t(NAMES[sym.name])}</span>
-				<span class="sk-mult"><small>3×</small>{sym.pay}×</span>
-				<span class="sk-cash">{cash(sym.pay)}</span>
+		{#if wild}
+			<div class="sk-pay-card sk-high sk-pay-wild" style="--i: 6">
+				<img src={iconSrc('W')} alt={t('Wild')} />
+				<span class="sk-pay-name">{t('Wild')}</span>
+				<span class="sk-mult"><small>3×</small>{wild.pay}×</span>
+				<span class="sk-cash">{cash(wild.pay)}</span>
 			</div>
-		{/each}
+		{/if}
 	</div>
+	<p class="sk-note sk-pay-foot">{t('The Wild substitutes for all symbols except Scatter and Film canister.')}</p>
 
 	<h2 class="sk-section">{t('Special symbols')}</h2>
+	<div class="sk-duo">
 	{#if wild}
 		<div class="sk-card sk-feature">
-			<img class="sk-feature-art" src={iconSrc('W')} alt="Wild" />
+			<img class="sk-feature-art" src={iconSrc('W')} alt="" />
 			<div>
 				<h2>{t("Wild: Pip's top hat")}</h2>
-				<p>{t('The Wild substitutes for all symbols except Scatter and Film canister. Three Wilds on a line:')} <strong>{wild.pay}×</strong> ({cash(wild.pay)}).</p>
-				<p class="sk-note">{t('Matinee free spins: every Wild that lands adds +1 to the ENCORE multiplier for the rest of the round. Premiere: each Wild carries a multiplier; several on the same line add up.')}</p>
+				<p>{t('Three Wilds on a line:')} <strong>{wild.pay}×</strong> ({cash(wild.pay)}).</p>
+				<p class="sk-note">{t('Matinee: every Wild that lands adds +1 to the ENCORE multiplier (starts at ×1), which multiplies every win until the end of the round. Premiere: every Wild that lands sticks in place with ×2, ×3 or ×5 until the last spin; several on one line add up.')}</p>
 				<ul class="sk-chips">
 					<li>{t('ENCORE')} +1</li>
 					{#each WILD_MULTIPLIERS as m}<li>×{m}</li>{/each}
@@ -110,16 +108,16 @@
 		</div>
 	{/if}
 	<div class="sk-card sk-feature">
-		<img class="sk-feature-art" src={iconSrc('S')} alt="Scatter" />
+		<img class="sk-feature-art" src={iconSrc('S')} alt="" />
 		<div>
 			<h2>{t('Scatter: the projector')}</h2>
-			<p>{t('Lands anywhere and is not part of a line.')} <strong>3</strong> {t('Scatters start')} <strong>{FREE_SPINS_AWARDED}</strong> {t('free spins.')}</p>
-			<p class="sk-note">{t('3 Scatters during the free spins add')} +{FREE_SPINS_RETRIGGER} {t('spins.')} {t('In the Matinee they also turn the rest of the round into the Premiere: every new Wild sticks with ×2, ×3 or ×5 until the last spin, and the ENCORE multiplier is kept and still grows.')}</p>
+			<p>{t('Lands anywhere and is not part of a line.')} <strong>3</strong> {t('Scatters start')} <strong>{FREE_SPINS_AWARDED}</strong> {t('free spins (the Matinee).')}</p>
+			<p class="sk-note">{t('3 Scatters during the free spins add')} +{FREE_SPINS_RETRIGGER} {t('spins.')} {t('In the Matinee this also turns the rest of the round into the Premiere: from the next spin every new Wild sticks with ×2, ×3 or ×5 until the last spin, and the ENCORE multiplier is kept and still grows.')}</p>
 		</div>
 	</div>
-
+	</div>
 	<div class="sk-card sk-feature">
-		<img class="sk-feature-art" src={iconSrc('C')} alt="Film canister" />
+		<img class="sk-feature-art" src={iconSrc('C')} alt="" />
 		<div>
 			<h2>{t('Film canister')}</h2>
 			<p>{t(`Carries a value from ${config.hold.minValue}× to ${config.hold.maxValue}×, MINI ${config.hold.prizes.mini}× or MAJOR ${config.hold.prizes.major}×, and is not part of a line.`)} <strong>{config.hold.trigger}</strong> {t('or more start Silver Reels, where the values pay.')}</p>
@@ -140,7 +138,7 @@
 		{/each}
 	</div>
 
-	<h2 class="sk-section">{t('Features')}</h2>
+	<h2 class="sk-section sk-page-break">{t('Features')}</h2>
 	<div class="sk-modes">
 		{#each modes as mode (mode.key)}
 			<div class="sk-mode">
@@ -154,7 +152,7 @@
 			</div>
 		{/each}
 	</div>
-	<p class="sk-note" style="text-align: center; margin-top: 1rem;">
+	<p class="sk-note" style="text-align: center; margin-top: 0.8rem;">
 		{t('Base game RTP:')} {pct(config.betModes.base.rtp)}% · {t('Max win:')} {num(config.betModes.base.max_win)}×
 	</p>
 </InfoPanel>

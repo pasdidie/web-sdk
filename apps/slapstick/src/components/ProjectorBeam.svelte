@@ -1,3 +1,8 @@
+<script lang="ts" module>
+	import type { Texture } from 'pixi.js';
+	const shared: { beam?: Texture; dot?: Texture } = {};
+</script>
+
 <script lang="ts">
 	/**
 	 * Top right: the projection beam. In a picture palace the film comes from
@@ -29,7 +34,11 @@
 	// cone texture: x = along the beam (0 at the port), y = across
 	const TW = 512;
 	const TH = 256;
-	const beamTexture = (() => {
+	// round 11 (B1): both canvas textures are shared by every beam and never destroyed.
+	// Destroying a TextureSource that has been drawn leaves a null slot in Pixi's cached
+	// batch bind groups; the next change on a sibling source in that group (TextureGC
+	// unload, mip pass, resize) then threw "reading '_resourceId'" inside the render.
+	const beamTexture = (shared.beam ??= (() => {
 		const c = document.createElement('canvas');
 		c.width = TW;
 		c.height = TH;
@@ -59,7 +68,7 @@
 		}
 		ctx.putImageData(img, 0, 0);
 		return PIXI.Texture.from(c);
-	})();
+	})());
 
 	let spinning = $state(false);
 	context.eventEmitter.subscribeOnMount({
@@ -72,7 +81,7 @@
 	let level = 0.5;
 	let flicker = $state(0.5);
 	type Mote = { u: number; v: number; s: number; vu: number; vv: number; ph: number; sp: PIXI.Sprite };
-	const dot = (() => {
+	const dot = (shared.dot ??= (() => {
 		const c = document.createElement('canvas');
 		c.width = c.height = 16;
 		const g = c.getContext('2d')!;
@@ -83,7 +92,7 @@
 		g.fillStyle = r;
 		g.fillRect(0, 0, 16, 16);
 		return PIXI.Texture.from(c);
-	})();
+	})());
 	const dustLayer = new PIXI.Container({ eventMode: 'none', visible: !still });
 	const motes: Mote[] = Array.from({ length: 70 }, () => {
 		const sp = new PIXI.Sprite({ texture: dot, anchor: 0.5, blendMode: 'add' });
@@ -100,7 +109,6 @@
 	});
 	onDestroy(() => {
 		dustLayer.destroy({ children: true });
-		dot.destroy(true);
 	});
 
 	const dx = $derived(props.to.x - props.from.x);

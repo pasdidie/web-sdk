@@ -143,7 +143,7 @@
 			<SharpText
 				anchor={0.5}
 				y={TH * 0.13}
-				text={tr('FREE SPINS ×2')}
+				text={tr('FREE SPINS 2× AS OFTEN')}
 				style={{ fontFamily: 'Limelight, serif', fontSize: TH * 0.3, fill: 0xffe7a3, letterSpacing: 2, stroke: { color: 0x0b0a08, width: 2 } }}
 				maxWidth={TW * 0.8}
 			/>

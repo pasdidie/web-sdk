@@ -151,6 +151,11 @@
 	$effect(() => {
 		pipStepIn.target = stateBigWin.cardUp || stateBigWin.outroUp ? 1 : 0;
 	});
+	// round 11 (C3): on a feature entry sign Pip steps forward (0.4 s easeOutCubic)
+	const presentStep = new Tween(0, { duration: 400, easing: (t: number) => 1 - (1 - t) ** 3 });
+	$effect(() => {
+		presentStep.target = stateBigWin.pipPresent ? 1 : 0;
+	});
 	const pipPlacement = $derived.by(() => {
 		const board = context.stateGameDerived.boardLayout();
 		if (context.stateLayoutDerived.layoutType() === 'portrait') {
@@ -176,7 +181,9 @@
 			// runs under it), head under the frame
 			// round 5 (P1a): boots clear of the bar's rim
 			// round 9 (Q2: Pip ~40 px wide off to the right): his soles come down onto the apron's front edge (30 px over the desk)
-			const y = deskTop - 30 / main.scale; // round 6 (M7): 20 px higher, off the crowd's hats; round 7b (T11): the stage line 38 px higher still, his boots clear of the hats and the BUY BONUS sign
+			// round 11 (C6: Pip pushed hard right, small, over an empty floor): his boots stand on the
+			// footlights, 20 px lower, he is ~20 % taller (hat brim down to the cells' foot)
+			const y = deskTop - 10 / main.scale; // round 6 (M7): 20 px higher, off the crowd's hats; round 7b (T11): the stage line 38 px higher still, his boots clear of the hats and the BUY BONUS sign
 			// pass H2: the rig's hat top sits ~6 % under its nominal height, so
 			// the whole gap is used (hat brim up to the frame's lower moulding)
 			// round 5 (P1a): a little under the frame, his hat no longer under the cards' captions
@@ -184,7 +191,7 @@
 			// frame: he stands a head shorter, under them
 			// round 9 (Q2): his hat brim may come up to the frame's bottom moulding (not the cells)
 			const cellsBottom = board.y + (FRAME_GEOM.openH * 0.5 + (FRAME_GEOM.visibleH - FRAME_GEOM.openH) * 0.15) * board.scale;
-			const height = Math.max(0, (y - (context.stateGame.holdActive ? frameBottom : cellsBottom)) * (context.stateGame.holdActive ? 0.8 : 0.9));
+			const height = Math.max(0, (y - (context.stateGame.holdActive ? frameBottom : cellsBottom)) * (context.stateGame.holdActive ? 0.8 : 1.0));
 			const u = height / 1000;
 			// the WIN ticket stands on the left of the floor: Pip takes the empty
 			// right half (his body reaches ~0.3 of his height to screen-right; the
@@ -192,7 +199,8 @@
 			// ticket's level only briefly)
 			// round 3 (judges: his outstretched hand left the screen in big wins and
 			// the finale): he steps in a little while a full-screen card is up
-			const x = visibleLeft + visibleW - height * (0.3 + 0.16 * pipStepIn.current) - 8 / main.scale;
+			// round 11 (C6): centre-right (about 64 % across), still steps in for the cards
+			const x = Math.min(visibleLeft + visibleW * 0.64, visibleLeft + visibleW - height * 0.3 - 8 / main.scale) - height * (0.16 * pipStepIn.current + 0.1 * presentStep.current);
 			// his camera stands to his screen-right: only if it stays on screen
 			const showCamera = x + (PIP_CAMERA.x + 180) * u < visibleLeft + visibleW - 4;
 			return { x, y, height, showCamera };
@@ -255,7 +263,7 @@
 		// pass I: the big-win cheers throw the raised umbrella further out (judge round 5: off screen at 1920x1080)
 		const reach = context.stateGame.gameType === 'freegame' ? 520 : 400;
 		const shift = phoneLandscape ? 0 : Math.max(0, visibleLeft + 12 - (at.x - reach * u));
-		const x = phoneLandscape ? Math.min(at.x, frameLeft + 6 - height * 0.34) : at.x + shift;
+		const x = (phoneLandscape ? Math.min(at.x, frameLeft + 6 - height * 0.34) : at.x + shift) + height * 0.09 * presentStep.current;
 		// visible half-width of the frame art (its sprite has a transparent margin)
 		const frameHalf = FRAME_GEOM.visibleW * 0.5 * board.scale;
 		const cameraRight = x + (PIP_CAMERA.x + 180) * u;
@@ -360,6 +368,20 @@
 			} catch {}
 		}
 	};
+	// round 11 (B1): Pixi's ticker stops requesting frames when one of its callbacks
+	// throws (the render froze ~14 s on a phone until something re-added a listener).
+	// The error still surfaces in the console; the stage keeps drawing.
+	onMount(() => {
+		const id = setInterval(() => {
+			const t = context.stateApp.pixiApplication?.ticker as any;
+			if (t && t.started && t._requestId === null) {
+				t.stop();
+				t.start();
+			}
+		}, 400);
+		return () => clearInterval(id);
+	});
+
 	// lazy assets keep arriving after the start: a few passes over the first minute
 	onMount(() => {
 		// round 6 (M1): menu, paytable and rules art decoded before any panel opens

@@ -29,7 +29,7 @@
 		['3 PROJECTORS', '10 FREE SPINS', 0.066],
 		['4 CANISTERS', 'SILVER REELS', 0.066],
 		['EVERY WILD', '+1 ENCORE', 0.07],
-		['DOUBLE CHANCE', 'FREE SPINS ×2', 0.066],
+		['DOUBLE CHANCE', 'FREE SPINS 2× AS OFTEN', 0.066],
 	];
 	const HOLD = 4.2;
 	let swing = $state(0);
